@@ -1,0 +1,294 @@
+using System;
+using System.Collections.Generic;
+
+namespace Multiplayer.Core;
+
+/// <summary>What reading a message from another player gave: the message, or why it could not be read.</summary>
+public abstract record Decoded;
+
+public sealed record Readable(Message Message) : Decoded;
+
+public sealed record Unreadable(string Why) : Decoded;
+
+/// <summary>
+/// Turns messages into bytes and back. A message is one byte for its kind, then its fields. The connection keeps
+/// messages apart, so there is no length in front. Hello and Refuse keep their kind numbers and layouts forever.
+/// </summary>
+public static class Protocol
+{
+    private enum Kind : byte
+    {
+        Hello = 1,
+        Welcome = 2,
+        Refuse = 3,
+        SaveChunk = 4,
+        Poses = 10,
+        Shows = 11,
+        AgentBytes = 12,
+        Command = 20,
+        Ping = 30,
+        Pong = 31,
+        Bye = 32,
+    }
+
+    private enum ShowKind : byte
+    {
+        MoveGear = 1,
+        TriggerState = 2,
+        SetState = 3,
+        PlayState = 4,
+        RestoreIdle = 5,
+        StartAction = 6,
+        EndAction = 7,
+        BreakAction = 8,
+    }
+
+    /// <summary>The fewest bytes one agent's pose takes: its id, its map, then the pose.</summary>
+    private const int LeastPoseBytes = 2 + Pose.Bytes;
+
+    /// <summary>The fewest bytes one show event takes: its kind and one number.</summary>
+    private const int LeastShowBytes = 2;
+
+    public static byte[] Encode(Message message)
+    {
+        var wire = new WireWriter();
+
+        switch (message)
+        {
+            case Hello hello:
+                wire.Byte((byte)Kind.Hello);
+                wire.String(hello.ModVersion);
+                wire.String(hello.GameBuild);
+                wire.String(hello.Name);
+                break;
+
+            case Welcome welcome:
+                wire.Byte((byte)Kind.Welcome);
+                wire.VarInt(welcome.YourBody);
+                wire.VarInt(welcome.SaveLength);
+                wire.ULong(welcome.SaveHash);
+                break;
+
+            case Refuse refuse:
+                wire.Byte((byte)Kind.Refuse);
+                wire.Byte((byte)refuse.Reason);
+                wire.String(refuse.HostHas);
+                break;
+
+            case SaveChunk chunk:
+                wire.Byte((byte)Kind.SaveChunk);
+                wire.VarInt(chunk.Offset);
+                wire.Bytes(chunk.Bytes);
+                break;
+
+            case Poses poses:
+                wire.Byte((byte)Kind.Poses);
+                wire.VarInt(poses.HostMs);
+                WritePoses(wire, poses.Agents);
+                break;
+
+            case Shows shows:
+                wire.Byte((byte)Kind.Shows);
+                wire.VarInt(shows.HostMs);
+                WriteShows(wire, shows.Events);
+                break;
+
+            case AgentBytes agent:
+                wire.Byte((byte)Kind.AgentBytes);
+                wire.VarInt(agent.Agent);
+                wire.Bytes(agent.Save);
+                break;
+
+            case Command command:
+                wire.Byte((byte)Kind.Command);
+                wire.String(command.Action);
+                wire.String(command.Json);
+                break;
+
+            case Ping ping:
+                wire.Byte((byte)Kind.Ping);
+                wire.VarUInt(ping.Stamp);
+                break;
+
+            case Pong pong:
+                wire.Byte((byte)Kind.Pong);
+                wire.VarUInt(pong.Stamp);
+                break;
+
+            case Bye:
+                wire.Byte((byte)Kind.Bye);
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(message), message.GetType().Name, "no layout for this message");
+        }
+
+        return wire.ToArray();
+    }
+
+    public static Decoded Decode(byte[] data)
+    {
+        try
+        {
+            var wire = new WireReader(data);
+            var message = ReadMessage(wire);
+
+            if (!wire.IsAtEnd) return new Unreadable($"{wire.Left} bytes left over after a {message.GetType().Name}");
+
+            return new Readable(message);
+        }
+        catch (WireException broken)
+        {
+            return new Unreadable(broken.Message);
+        }
+    }
+
+    private static Message ReadMessage(WireReader wire)
+    {
+        var kind = (Kind)wire.Byte();
+
+        return kind switch
+        {
+            Kind.Hello => new Hello(wire.String(), wire.String(), wire.String()),
+            Kind.Welcome => new Welcome(wire.VarInt(), wire.Int(), wire.ULong()),
+            Kind.Refuse => new Refuse(ReadReason(wire), wire.String()),
+            Kind.SaveChunk => new SaveChunk(wire.Int(), wire.Bytes()),
+            Kind.Poses => new Poses(wire.Int(), ReadPoses(wire)),
+            Kind.Shows => new Shows(wire.Int(), ReadShows(wire)),
+            Kind.AgentBytes => new AgentBytes(wire.VarInt(), wire.Bytes()),
+            Kind.Command => new Command(wire.String(), wire.String()),
+            Kind.Ping => new Ping(wire.UInt()),
+            Kind.Pong => new Pong(wire.UInt()),
+            Kind.Bye => new Bye(),
+            _ => throw new WireException($"message kind {(byte)kind} is not one this version knows"),
+        };
+    }
+
+    private static RefuseReason ReadReason(WireReader wire)
+    {
+        var reason = (RefuseReason)wire.Byte();
+
+        if (!Enum.IsDefined(reason)) throw new WireException($"refuse reason {(byte)reason} is not one this version knows");
+
+        return reason;
+    }
+
+    private static void WritePoses(WireWriter wire, IReadOnlyList<AgentPose> agents)
+    {
+        wire.VarUInt((ulong)agents.Count);
+
+        foreach (var agent in agents)
+        {
+            wire.VarInt(agent.Agent);
+            wire.VarInt(agent.Map);
+            agent.Pose.Write(wire);
+        }
+    }
+
+    private static List<AgentPose> ReadPoses(WireReader wire)
+    {
+        var count = wire.Items(LeastPoseBytes);
+        var agents = new List<AgentPose>(count);
+
+        for (var i = 0; i < count; i++) agents.Add(new AgentPose(wire.VarInt(), wire.Int(), Pose.Read(wire)));
+
+        return agents;
+    }
+
+    private static void WriteShows(WireWriter wire, IReadOnlyList<ShowEvent> events)
+    {
+        wire.VarUInt((ulong)events.Count);
+
+        foreach (var shown in events) WriteShow(wire, shown);
+    }
+
+    private static void WriteShow(WireWriter wire, ShowEvent shown)
+    {
+        switch (shown)
+        {
+            case MoveGear gear:
+                wire.Byte((byte)ShowKind.MoveGear);
+                wire.VarInt(gear.Agent);
+                wire.VarInt(gear.Gear);
+                break;
+
+            case TriggerState state:
+                wire.Byte((byte)ShowKind.TriggerState);
+                wire.VarInt(state.Agent);
+                wire.VarInt(state.State);
+                break;
+
+            case SetState state:
+                wire.Byte((byte)ShowKind.SetState);
+                wire.VarInt(state.Agent);
+                wire.VarInt(state.State);
+                wire.Bool(state.IsOn);
+                break;
+
+            case PlayState state:
+                wire.Byte((byte)ShowKind.PlayState);
+                wire.VarInt(state.Agent);
+                wire.String(state.Name);
+                break;
+
+            case RestoreIdle idle:
+                wire.Byte((byte)ShowKind.RestoreIdle);
+                wire.VarInt(idle.Agent);
+                break;
+
+            case StartAction start:
+                wire.Byte((byte)ShowKind.StartAction);
+                wire.VarInt(start.Agent);
+                wire.Bool(start.Target.HasValue);
+
+                if (start.Target is { } target) wire.VarInt(target);
+
+                wire.VarInt(start.ConfigId);
+                wire.VarInt(start.ActionId);
+                start.Spot.Write(wire);
+                break;
+
+            case EndAction end:
+                wire.Byte((byte)ShowKind.EndAction);
+                wire.VarInt(end.ActionId);
+                break;
+
+            case BreakAction stop:
+                wire.Byte((byte)ShowKind.BreakAction);
+                wire.VarInt(stop.Agent);
+                wire.String(stop.ConfigName);
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(shown), shown.GetType().Name, "no layout for this show event");
+        }
+    }
+
+    private static List<ShowEvent> ReadShows(WireReader wire)
+    {
+        var count = wire.Items(LeastShowBytes);
+        var events = new List<ShowEvent>(count);
+
+        for (var i = 0; i < count; i++) events.Add(ReadShow(wire));
+
+        return events;
+    }
+
+    private static ShowEvent ReadShow(WireReader wire)
+    {
+        var kind = (ShowKind)wire.Byte();
+
+        return kind switch
+        {
+            ShowKind.MoveGear => new MoveGear(wire.VarInt(), wire.Int()),
+            ShowKind.TriggerState => new TriggerState(wire.VarInt(), wire.Int()),
+            ShowKind.SetState => new SetState(wire.VarInt(), wire.Int(), wire.Bool()),
+            ShowKind.PlayState => new PlayState(wire.VarInt(), wire.String()),
+            ShowKind.RestoreIdle => new RestoreIdle(wire.VarInt()),
+            ShowKind.StartAction => new StartAction(wire.VarInt(), wire.Bool() ? wire.VarInt() : null, wire.Int(), wire.VarInt(), Pose.Read(wire)),
+            ShowKind.EndAction => new EndAction(wire.VarInt()),
+            ShowKind.BreakAction => new BreakAction(wire.VarInt(), wire.String()),
+            _ => throw new WireException($"show event kind {(byte)kind} is not one this version knows"),
+        };
+    }
+}

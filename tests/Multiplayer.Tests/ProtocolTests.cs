@@ -1,0 +1,181 @@
+using Multiplayer.Core;
+using Xunit;
+
+namespace Multiplayer.Tests;
+
+public class ProtocolTests
+{
+    private static readonly Pose Turned = new(12.5f, -0.75f, 300f, 0f, 0.7071068f, 0f, 0.7071068f);
+
+    private static readonly ShowEvent[] EveryShow =
+    {
+        new MoveGear(7, 2),
+        new TriggerState(7, -3),
+        new SetState(8, 4, true),
+        new SetState(8, 4, false),
+        new PlayState(9, "Sit_Idle 坐"),
+        new RestoreIdle(9),
+        new StartAction(7, 3_000_000_000_001L, 1205, 88, Turned),
+        new StartAction(7, null, 1205, 89, Pose.Origin),
+        new EndAction(88),
+        new BreakAction(7, "Chop_Tree"),
+    };
+
+    private static readonly Message[] EveryMessage =
+    {
+        new Hello("0.1.0", "1.1.21271", "Ann 安"),
+        new Welcome(3_000_000_000_001L, 412_345, 0xFEDC_BA98_7654_3210UL),
+        new Refuse(RefuseReason.DifferentModVersion, "0.2.0"),
+        new Refuse(RefuseReason.DifferentGameBuild, "1.1.30000"),
+        new Refuse(RefuseReason.Full, ""),
+        new SaveChunk(65_536, new byte[] { 0, 255, 17 }),
+        new Poses(123_456, new[] { new AgentPose(7, 1, Turned), new AgentPose(-2, 0, Pose.Origin) }),
+        new Poses(0, Array.Empty<AgentPose>()),
+        new Shows(2_000_000_000, EveryShow),
+        new AgentBytes(7, new byte[] { 1, 2, 3, 4 }),
+        new Command("BagUseItem", "{\"id\":5,\"name\":\"水\"}"),
+        new Ping(uint.MaxValue),
+        new Pong(42),
+        new Bye(),
+    };
+
+    public static TheoryData<Message> Messages()
+    {
+        var data = new TheoryData<Message>();
+
+        foreach (var message in EveryMessage) data.Add(message);
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Messages))]
+    public void Every_message_comes_back_as_it_was_sent(Message sent)
+    {
+        var decoded = Protocol.Decode(Protocol.Encode(sent));
+
+        AssertSame(sent, Assert.IsType<Readable>(decoded).Message);
+    }
+
+    [Theory]
+    [MemberData(nameof(Messages))]
+    public void A_message_cut_short_anywhere_is_unreadable(Message sent)
+    {
+        var bytes = Protocol.Encode(sent);
+
+        for (var length = 0; length < bytes.Length; length++) Assert.IsType<Unreadable>(Protocol.Decode(bytes[..length]));
+    }
+
+    [Fact]
+    public void Every_message_and_show_event_has_a_round_trip_case()
+    {
+        var core = typeof(Message).Assembly.GetTypes().Where(type => type.Namespace == typeof(Message).Namespace && type.IsSealed).ToList();
+        var messageTypes = core.Where(type => type.IsSubclassOf(typeof(Message)));
+        var showTypes = core.Where(type => type.IsSubclassOf(typeof(ShowEvent)));
+
+        Assert.All(messageTypes, type => Assert.Contains(EveryMessage, message => message.GetType() == type));
+        Assert.All(showTypes, type => Assert.Contains(EveryShow, shown => shown.GetType() == type));
+    }
+
+    [Fact]
+    public void Hello_keeps_its_layout_so_any_host_can_read_it()
+    {
+        var bytes = Protocol.Encode(new Hello("0.1", "1.2", "A"));
+
+        Assert.Equal(new byte[] { 1, 3, (byte)'0', (byte)'.', (byte)'1', 3, (byte)'1', (byte)'.', (byte)'2', 1, (byte)'A' }, bytes);
+    }
+
+    [Fact]
+    public void Refuse_keeps_its_layout_so_any_friend_can_read_why()
+    {
+        var bytes = Protocol.Encode(new Refuse(RefuseReason.DifferentGameBuild, "9"));
+
+        Assert.Equal(new byte[] { 3, 2, 1, (byte)'9' }, bytes);
+    }
+
+    [Fact]
+    public void Nothing_at_all_is_unreadable()
+    {
+        Assert.IsType<Unreadable>(Protocol.Decode(Array.Empty<byte>()));
+    }
+
+    [Fact]
+    public void A_message_kind_from_a_newer_version_is_unreadable()
+    {
+        Assert.IsType<Unreadable>(Protocol.Decode(new byte[] { 99, 0, 0 }));
+    }
+
+    [Fact]
+    public void Bytes_left_over_after_a_message_make_it_unreadable()
+    {
+        var bytes = Protocol.Encode(new Ping(5)).Append((byte)0).ToArray();
+
+        Assert.IsType<Unreadable>(Protocol.Decode(bytes));
+    }
+
+    [Fact]
+    public void A_refuse_reason_from_a_newer_version_is_unreadable()
+    {
+        Assert.IsType<Unreadable>(Protocol.Decode(new byte[] { 3, 77, 0 }));
+    }
+
+    [Fact]
+    public void A_show_event_kind_from_a_newer_version_is_unreadable()
+    {
+        Assert.IsType<Unreadable>(Protocol.Decode(new byte[] { 11, 0, 1, 99, 0 }));
+    }
+
+    [Fact]
+    public void A_pose_count_bigger_than_the_message_is_unreadable()
+    {
+        var wire = new WireWriter();
+
+        wire.Byte(10);
+        wire.VarInt(0);
+        wire.VarUInt(1_000_000_000);
+        wire.Byte(0);
+
+        Assert.IsType<Unreadable>(Protocol.Decode(wire.ToArray()));
+    }
+
+    [Fact]
+    public void Sending_a_message_with_no_layout_fails_loudly()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Protocol.Encode(new NotOnTheWire()));
+    }
+
+    private sealed record NotOnTheWire : Message;
+
+    /// <summary>Records compare lists and byte arrays by reference, so those fields are compared item by item.</summary>
+    private static void AssertSame(Message sent, Message received)
+    {
+        Assert.Equal(sent.GetType(), received.GetType());
+
+        switch (sent, received)
+        {
+            case (SaveChunk chunk, SaveChunk back):
+                Assert.Equal(chunk.Offset, back.Offset);
+                Assert.Equal(chunk.Bytes, back.Bytes);
+                break;
+
+            case (AgentBytes agent, AgentBytes back):
+                Assert.Equal(agent.Agent, back.Agent);
+                Assert.Equal(agent.Save, back.Save);
+                break;
+
+            case (Poses poses, Poses back):
+                Assert.Equal(poses.HostMs, back.HostMs);
+                Assert.Equal(poses.Agents, back.Agents);
+                break;
+
+            case (Shows shows, Shows back):
+                Assert.Equal(shows.HostMs, back.HostMs);
+                Assert.Equal(shows.Events, back.Events);
+                break;
+
+            default:
+                Assert.Equal(sent, received);
+                break;
+        }
+    }
+}
