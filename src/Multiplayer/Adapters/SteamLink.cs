@@ -10,7 +10,7 @@ namespace Multiplayer.Adapters;
 /// Messages to and from other players through Steam's relay, and the friends list for finding hosts. Steam picks the
 /// route and gets through home routers, so nobody opens a port.
 /// </summary>
-internal sealed unsafe class SteamLink : ILink
+internal sealed unsafe class SteamLink : IHostLink
 {
     private const int Channel = 0;
     private const int MostAtOnce = 64;
@@ -64,7 +64,6 @@ internal sealed unsafe class SteamLink : ILink
         if (result != ResultOk) NoteFailedSend(player, result);
     }
 
-    /// <summary>Hands every message that arrived since the last call to <paramref name="heard"/>, as who sent it and its bytes.</summary>
     public void Receive(Action<ulong, byte[]> heard)
     {
         foreach (var (from, bytes) in TakeArrived()) heard(from, bytes);
@@ -105,7 +104,6 @@ internal sealed unsafe class SteamLink : ILink
     /// <summary>Asks Steam for a friend's presence now, for a friend whose hosting hasn't shown up yet.</summary>
     public void AskPresence(ulong player) => SteamAPI_ISteamFriends_RequestFriendRichPresence(_friends, player);
 
-    /// <summary>Tells friends this player is hosting, on <paramref name="modVersion"/>.</summary>
     public void StartHosting(string modVersion) => SteamAPI_ISteamFriends_SetRichPresence(_friends, Hosts.PresenceKey, modVersion);
 
     public void StopHosting() => SteamAPI_ISteamFriends_SetRichPresence(_friends, Hosts.PresenceKey, "");

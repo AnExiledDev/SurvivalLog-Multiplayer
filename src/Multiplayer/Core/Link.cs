@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace Multiplayer.Core;
 
 /// <summary>The connection to other players. Players are named by their Steam id.</summary>
@@ -8,4 +11,24 @@ public interface ILink
     /// soon anyway, like poses and pings, and may be lost or arrive late.
     /// </summary>
     void Send(ulong player, byte[] bytes, bool isReliable);
+}
+
+/// <summary>What a host needs from Steam besides sending messages.</summary>
+public interface IHostLink : ILink
+{
+    /// <summary>This game's Steam app.</summary>
+    uint App { get; }
+
+    /// <summary>Hands every message that arrived since the last call to <paramref name="heard"/>, as who sent it and its bytes.</summary>
+    void Receive(Action<ulong, byte[]> heard);
+
+    List<SteamFriend> Friends();
+
+    /// <summary>Lets through the messages a player already sent. Does nothing for a player who hasn't sent any yet.</summary>
+    void Accept(ulong player);
+
+    /// <summary>Tells friends this player is hosting, on <paramref name="modVersion"/>.</summary>
+    void StartHosting(string modVersion);
+
+    void StopHosting();
 }

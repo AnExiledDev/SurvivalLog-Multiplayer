@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Still early. It can't connect to anyone yet and does nothing in game.
+- Adds the host's side of connecting over Steam: friends see that you're hosting, and the ones playing Survival Log are let in. Nothing starts hosting yet.
+- Made for Survival Log 1.1.21271.
+
 ## 0.3.0
 
 - Still early. It can't connect to anyone yet and does nothing in game.
