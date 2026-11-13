@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Still early. It can't connect to anyone yet and does nothing in game.
+- Adds how a friend joins: the host lets them in or tells them why not, then sends them the save one piece at a time.
+- Both sides notice when the other has gone quiet for 30 seconds, and the friend's side measures how long a message takes to get to the host and back.
+- Made for Survival Log 1.1.21271.
+
 ## 0.1.0
 
 - First version, early in development. It can't connect to anyone yet and does nothing in game.

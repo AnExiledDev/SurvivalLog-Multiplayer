@@ -1,0 +1,267 @@
+using Multiplayer.Core;
+using Xunit;
+
+namespace Multiplayer.Tests;
+
+public class HostSessionTests
+{
+    private const string ModVersion = "0.2.0";
+    private const string GameBuild = "1.1.21271";
+    private const ulong Ann = 76561198000000001;
+    private const ulong Bob = 76561198000000002;
+
+    private readonly FakeLink _link = new();
+    private readonly FakeHostGame _game = new();
+    private readonly List<string> _log = new();
+
+    private HostSession Host(int mostFriends = 3) => new(_link, _game, ModVersion, GameBuild, mostFriends, now: 1000, _log.Add);
+
+    private static byte[] Bytes(Message message) => Protocol.Encode(message);
+
+    private static byte[] HelloFrom(string name, string modVersion = ModVersion) => Bytes(new Hello(modVersion, GameBuild, name));
+
+    /// <summary>Lets a friend in and sends them the whole save.</summary>
+    private static void Join(HostSession host, ulong player, string name, double now = 1000)
+    {
+        host.Heard(player, HelloFrom(name), now);
+
+        while (host.Friends.Any(f => f.Player == player && !f.HasSave)) host.Tick(now);
+    }
+
+    [Fact]
+    public void A_friend_on_the_same_versions_is_welcomed_with_their_character_and_the_saves_size_and_hash()
+    {
+        var host = Host();
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        var welcome = Assert.Single(_link.To<Welcome>(Ann));
+        Assert.Equal(_game.Bodies[Ann], welcome.YourBody);
+        Assert.Equal(_game.SaveBytes.Length, welcome.SaveLength);
+        Assert.Equal(Joining.Hash(_game.SaveBytes), welcome.SaveHash);
+        Assert.True(_link.Sent.Single().IsReliable);
+    }
+
+    [Fact]
+    public void A_friend_on_another_mod_version_is_refused_and_not_added()
+    {
+        var host = Host();
+
+        host.Heard(Ann, HelloFrom("Ann", modVersion: "0.1.0"), now: 1000);
+
+        Assert.Equal(new Refuse(RefuseReason.DifferentModVersion, ModVersion), Assert.Single(_link.To<Refuse>(Ann)));
+        Assert.Empty(host.Friends);
+        Assert.Empty(_game.Bodies);
+    }
+
+    [Fact]
+    public void A_full_game_refuses_the_next_friend()
+    {
+        var host = Host(mostFriends: 1);
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        host.Heard(Bob, HelloFrom("Bob"), now: 1000);
+
+        Assert.Equal(RefuseReason.Full, Assert.Single(_link.To<Refuse>(Bob)).Reason);
+        Assert.Single(host.Friends);
+    }
+
+    [Fact]
+    public void The_save_goes_out_one_piece_per_tick_in_order_and_on_the_reliable_channel()
+    {
+        var host = Host();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        _link.Take();
+
+        host.Tick(1000);
+        var first = Assert.Single(_link.Take());
+        host.Tick(1000);
+        host.Tick(1000);
+        host.Tick(1000);
+
+        var pieces = new[] { first }.Concat(_link.Take()).ToList();
+        var chunks = pieces.Select(p => Assert.IsType<SaveChunk>(p.Message)).ToList();
+        Assert.All(pieces, p => Assert.True(p.IsReliable));
+        Assert.Equal(new[] { 0, Joining.ChunkBytes, 2 * Joining.ChunkBytes }, chunks.Select(c => c.Offset));
+        Assert.Equal(_game.SaveBytes, chunks.SelectMany(c => c.Bytes).ToArray());
+    }
+
+    [Fact]
+    public void A_friend_has_the_save_only_once_the_last_piece_went_out()
+    {
+        var host = Host();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        host.Tick(1000);
+        host.Tick(1000);
+        Assert.False(host.Friends.Single().HasSave);
+
+        host.Tick(1000);
+        Assert.True(host.Friends.Single().HasSave);
+    }
+
+    [Fact]
+    public void Updates_go_only_to_friends_who_have_the_whole_save()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Heard(Bob, HelloFrom("Bob"), now: 1000);
+        _link.Take();
+
+        host.ToEveryone(new Poses(5, Array.Empty<AgentPose>()), isReliable: false);
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(Ann, sent.To);
+        Assert.False(sent.IsReliable);
+    }
+
+    [Fact]
+    public void A_friends_command_runs_as_their_character()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Heard(Ann, Bytes(new Command("ui.eat", "{\"item\":7}")), now: 1001);
+
+        Assert.Equal((_game.Bodies[Ann], new Command("ui.eat", "{\"item\":7}")), Assert.Single(_game.Ran));
+    }
+
+    [Fact]
+    public void A_command_from_a_friend_still_getting_the_save_is_ignored()
+    {
+        var host = Host();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        host.Heard(Ann, Bytes(new Command("ui.eat", "{}")), now: 1000);
+
+        Assert.Empty(_game.Ran);
+    }
+
+    [Fact]
+    public void A_command_from_someone_who_never_joined_is_ignored()
+    {
+        var host = Host();
+
+        host.Heard(Bob, Bytes(new Command("ui.eat", "{}")), now: 1000);
+
+        Assert.Empty(_game.Ran);
+        Assert.Empty(_link.Sent);
+    }
+
+    [Fact]
+    public void A_ping_is_answered_with_the_same_stamp_on_the_unreliable_channel()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        _link.Take();
+
+        host.Heard(Ann, Bytes(new Ping(123456)), now: 1001);
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(new Pong(123456), sent.Message);
+        Assert.False(sent.IsReliable);
+    }
+
+    [Fact]
+    public void A_friend_who_says_bye_is_removed_and_the_game_is_told()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Heard(Ann, Bytes(new Bye()), now: 1001);
+
+        Assert.Empty(host.Friends);
+        Assert.Equal(new[] { _game.Bodies[Ann] }, _game.LeftBodies);
+    }
+
+    [Fact]
+    public void A_friend_heard_from_recently_stays()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Heard(Ann, Bytes(new Ping(1)), now: 1020);
+        host.Tick(1000 + HostSession.SilentSeconds + 5);
+
+        Assert.Single(host.Friends);
+        Assert.Empty(_game.LeftBodies);
+    }
+
+    [Fact]
+    public void A_friend_silent_too_long_is_dropped_and_the_game_is_told()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Tick(1000 + HostSession.SilentSeconds + 0.1);
+
+        Assert.Empty(host.Friends);
+        Assert.Equal(new[] { _game.Bodies[Ann] }, _game.LeftBodies);
+    }
+
+    [Fact]
+    public void A_friend_who_joins_again_starts_over_with_the_same_character()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        var body = _game.Bodies[Ann];
+        _link.Take();
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1010);
+
+        Assert.Equal(new[] { body }, _game.LeftBodies);
+        Assert.Equal(body, Assert.Single(_link.To<Welcome>(Ann)).YourBody);
+        Assert.False(Assert.Single(host.Friends).HasSave);
+    }
+
+    [Fact]
+    public void A_friend_joining_again_does_not_count_against_the_limit()
+    {
+        var host = Host(mostFriends: 1);
+        Join(host, Ann, "Ann");
+        _link.Take();
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1010);
+
+        Assert.Empty(_link.To<Refuse>(Ann));
+        Assert.Single(_link.To<Welcome>(Ann));
+    }
+
+    [Fact]
+    public void A_message_that_cannot_be_read_is_dropped_and_logged()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        _link.Take();
+
+        host.Heard(Ann, new byte[] { 0xEE, 1, 2 }, now: 1001);
+
+        Assert.Empty(_link.Sent);
+        Assert.Single(host.Friends);
+        Assert.Contains(_log, line => line.Contains("can't be read"));
+    }
+
+    [Fact]
+    public void Stopping_says_bye_to_everyone_and_leaves_their_characters_alone()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Heard(Bob, HelloFrom("Bob"), now: 1000);
+        _link.Take();
+
+        host.Stop();
+
+        Assert.Equal(new[] { Ann, Bob }, _link.Sent.Where(s => s.Message is Bye).Select(s => s.To).Order());
+        Assert.Empty(host.Friends);
+        Assert.Empty(_game.LeftBodies);
+    }
+
+    [Fact]
+    public void Host_time_counts_milliseconds_from_when_hosting_started()
+    {
+        var host = Host();
+
+        Assert.Equal(0, host.HostMs(1000));
+        Assert.Equal(2500, host.HostMs(1002.5));
+    }
+}

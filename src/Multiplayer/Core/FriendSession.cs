@@ -1,0 +1,217 @@
+using System;
+
+namespace Multiplayer.Core;
+
+/// <summary>What the friend's side needs from the friend's game.</summary>
+public interface IFriendGame
+{
+    /// <summary>Loads the host's save and makes <paramref name="body"/> the player. Call <see cref="FriendSession.Loaded"/> once it is in.</summary>
+    void Load(byte[] save, long body);
+}
+
+public enum FriendState
+{
+    /// <summary>Hello sent, waiting for the host's answer.</summary>
+    Asking,
+
+    /// <summary>Let in, and the save is arriving.</summary>
+    Receiving,
+
+    /// <summary>The whole save arrived and the game is loading it.</summary>
+    Loading,
+
+    Playing,
+
+    /// <summary>Over: <see cref="FriendSession.Ended"/> says why.</summary>
+    Ended,
+}
+
+public enum EndReason
+{
+    /// <summary>The host turned the friend away; <see cref="FriendSession.Refusal"/> says why.</summary>
+    Refused,
+
+    /// <summary>The host's welcome gave a save size no real save could have.</summary>
+    BrokenWelcome,
+
+    /// <summary>The save arrived wrong: a piece out of place, too much of it, or a hash that doesn't match.</summary>
+    BrokenSave,
+
+    HostLeft,
+    HostSilent,
+    Quit,
+}
+
+/// <summary>
+/// A friend's side of the connection: asking to join, putting the host's save back together, handing it to the game,
+/// then passing what the host sends to <see cref="World"/>. Times are in seconds on this machine's clock.
+/// </summary>
+public sealed class FriendSession
+{
+    public const double PingSeconds = 1;
+
+    /// <summary>When the host is quiet this long, it is gone. The host answers every ping, so a working host is never this quiet.</summary>
+    public const double SilentSeconds = HostSession.SilentSeconds;
+
+    private readonly ILink _link;
+    private readonly IFriendGame _game;
+    private readonly ulong _host;
+    private readonly Action<string> _log;
+    private SaveAssembly? _save;
+    private double _lastHeard;
+    private double _lastPing;
+
+    /// <summary>Asks <paramref name="host"/> to join, with <paramref name="hello"/>.</summary>
+    public FriendSession(ILink link, IFriendGame game, ulong host, Hello hello, double now, Action<string>? log = null)
+    {
+        _link = link;
+        _game = game;
+        _host = host;
+        _log = log ?? (_ => { });
+        _lastHeard = now;
+        _lastPing = now;
+
+        _link.Send(host, Protocol.Encode(hello), isReliable: true);
+    }
+
+    public FriendState State { get; private set; } = FriendState.Asking;
+
+    public EndReason? Ended { get; private set; }
+
+    /// <summary>The host's refusal, when it turned the friend away.</summary>
+    public Refuse? Refusal { get; private set; }
+
+    /// <summary>The friend's character in the host's world, once let in.</summary>
+    public long? Body { get; private set; }
+
+    /// <summary>How much of the save has arrived, from 0 to 1.</summary>
+    public float SaveProgress => _save?.Part ?? 0;
+
+    /// <summary>How long the last ping took to come back, or null before one did.</summary>
+    public double? RoundTripSeconds { get; private set; }
+
+    public FriendWorld World { get; } = new();
+
+    public void Heard(ulong player, byte[] bytes, double now)
+    {
+        if (player != _host || State == FriendState.Ended) return;
+
+        var decoded = Protocol.Decode(bytes);
+
+        if (decoded is Unreadable unreadable)
+        {
+            _log($"Dropped a message from the host that can't be read: {unreadable.Why}");
+            return;
+        }
+
+        _lastHeard = now;
+
+        switch (((Readable)decoded).Message)
+        {
+            case Welcome welcome when State == FriendState.Asking:
+                Begin(welcome);
+                break;
+            case Refuse refuse when State == FriendState.Asking:
+                Refusal = refuse;
+                End(EndReason.Refused);
+                break;
+            case SaveChunk chunk when State == FriendState.Receiving:
+                Take(chunk);
+                break;
+            // What happened while the save loads is already out of date by the time it is in, so it is skipped.
+            case Poses poses when State == FriendState.Playing:
+                World.Heard(poses, now);
+                break;
+            case Shows shows when State == FriendState.Playing:
+                World.Heard(shows, now);
+                break;
+            case Pong pong:
+                RoundTripSeconds = unchecked(Stamp(now) - pong.Stamp) / 1000.0;
+                break;
+            case Bye:
+                End(EndReason.HostLeft);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Pings the host, and ends the session when the host went silent. Call it once a frame, after every message that
+    /// arrived that frame went to <see cref="Heard"/>, so a long frame (like the one loading the save) doesn't make
+    /// the host look silent.
+    /// </summary>
+    public void Tick(double now)
+    {
+        if (State == FriendState.Ended) return;
+
+        if (now - _lastHeard > SilentSeconds)
+        {
+            End(EndReason.HostSilent);
+            return;
+        }
+
+        if (now - _lastPing < PingSeconds) return;
+
+        _lastPing = now;
+
+        _link.Send(_host, Protocol.Encode(new Ping(Stamp(now))), isReliable: false);
+    }
+
+    /// <summary>The game finished loading the host's save.</summary>
+    public void Loaded()
+    {
+        if (State == FriendState.Loading) State = FriendState.Playing;
+    }
+
+    public void Quit()
+    {
+        if (State == FriendState.Ended) return;
+
+        _link.Send(_host, Protocol.Encode(new Bye()), isReliable: true);
+        End(EndReason.Quit);
+    }
+
+    private void Begin(Welcome welcome)
+    {
+        _save = SaveAssembly.For(welcome);
+
+        if (_save is null)
+        {
+            _log($"The host announced a save of {welcome.SaveLength} bytes, which can't be right");
+            End(EndReason.BrokenWelcome);
+            return;
+        }
+
+        Body = welcome.YourBody;
+        State = FriendState.Receiving;
+    }
+
+    private void Take(SaveChunk chunk)
+    {
+        var result = _save!.Add(chunk);
+
+        if (result == ChunkResult.Added) return;
+
+        if (result != ChunkResult.Complete)
+        {
+            _log($"The save arrived wrong ({result}) after {_save.Received} of {_save.Length} bytes");
+            End(EndReason.BrokenSave);
+            return;
+        }
+
+        // Set before telling the game, since a game that loads at once calls Loaded straight away.
+        State = FriendState.Loading;
+
+        _game.Load(_save.Save!, Body!.Value);
+    }
+
+    private void End(EndReason reason)
+    {
+        State = FriendState.Ended;
+        Ended = reason;
+
+        _log($"Session ended: {reason}");
+    }
+
+    /// <summary>The time in milliseconds, wrapping around, for pings: only the difference between two stamps matters.</summary>
+    private static uint Stamp(double now) => unchecked((uint)(long)Math.Round(now * 1000));
+}

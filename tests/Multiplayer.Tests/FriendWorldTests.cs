@@ -1,0 +1,47 @@
+using Multiplayer.Core;
+using Xunit;
+
+namespace Multiplayer.Tests;
+
+public class FriendWorldTests
+{
+    private static Pose At(float x) => new(x, 0, 0, 0, 0, 0, 1);
+
+    [Fact]
+    public void Each_character_keeps_its_own_positions()
+    {
+        var world = new FriendWorld();
+
+        world.Heard(new Poses(1000, new[] { new AgentPose(1, 0, At(1)), new AgentPose(2, 3, At(2)) }), now: 50);
+
+        Assert.Equal(new[] { 1L, 2L }, world.Agents.Order());
+        Assert.Equal(new Placed(0, At(1)), world.Track(1)?.At(1.0));
+        Assert.Equal(new Placed(3, At(2)), world.Track(2)?.At(1.0));
+        Assert.Null(world.Track(3));
+    }
+
+    [Fact]
+    public void Animations_wait_in_the_queue_and_set_the_hosts_clock()
+    {
+        var world = new FriendWorld();
+
+        world.Heard(new Shows(4000, new ShowEvent[] { new RestoreIdle(1) }), now: 10);
+
+        Assert.Equal(1, world.Shows.Count);
+        Assert.Equal(4.0, world.Clock.HostNow(10));
+    }
+
+    [Fact]
+    public void Dropping_old_positions_keeps_what_is_needed_to_show_the_time_asked_for()
+    {
+        var world = new FriendWorld();
+        world.Heard(new Poses(1000, new[] { new AgentPose(1, 0, At(0)) }), now: 50);
+        world.Heard(new Poses(2000, new[] { new AgentPose(1, 0, At(1)) }), now: 51);
+        world.Heard(new Poses(3000, new[] { new AgentPose(1, 0, At(2)) }), now: 52);
+
+        world.DropBefore(2.5);
+
+        Assert.Equal(2, world.Track(1)?.Count);
+        Assert.Equal(new Placed(0, At(1)), world.Track(1)?.At(2.0));
+    }
+}

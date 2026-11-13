@@ -1,0 +1,323 @@
+using Multiplayer.Core;
+using Xunit;
+
+namespace Multiplayer.Tests;
+
+public class FriendSessionTests
+{
+    private const ulong HostId = 76561198000000009;
+    private const ulong Stranger = 76561198000000005;
+    private const long Body = 101;
+
+    private static readonly Hello Hello = new("0.2.0", "1.1.21271", "Ann");
+    private static readonly byte[] SaveBytes = Enumerable.Range(0, 70_000).Select(i => (byte)(i * 3)).ToArray();
+
+    private readonly FakeLink _link = new();
+    private readonly FakeFriendGame _game = new();
+
+    private FriendSession Ask(double now = 1000) => new(_link, _game, HostId, Hello, now);
+
+    private static byte[] Bytes(Message message) => Protocol.Encode(message);
+
+    private static Welcome WelcomeFor(byte[] save) => new(Body, save.Length, Joining.Hash(save));
+
+    private static void Receive(FriendSession friend, byte[] save, double now = 1000)
+    {
+        friend.Heard(HostId, Bytes(WelcomeFor(save)), now);
+
+        foreach (var chunk in Joining.Split(save)) friend.Heard(HostId, Bytes(chunk), now);
+    }
+
+    private static FriendSession Playing(FriendSession friend)
+    {
+        Receive(friend, SaveBytes);
+        friend.Loaded();
+
+        return friend;
+    }
+
+    [Fact]
+    public void Starting_asks_the_host_to_join_on_the_reliable_channel()
+    {
+        Ask();
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(HostId, sent.To);
+        Assert.Equal(Hello, sent.Message);
+        Assert.True(sent.IsReliable);
+    }
+
+    [Fact]
+    public void A_welcome_starts_the_save_and_names_the_friends_character()
+    {
+        var friend = Ask();
+
+        friend.Heard(HostId, Bytes(WelcomeFor(SaveBytes)), now: 1000);
+
+        Assert.Equal(FriendState.Receiving, friend.State);
+        Assert.Equal(Body, friend.Body);
+    }
+
+    [Fact]
+    public void The_whole_save_arriving_hands_it_to_the_game_with_the_friends_character()
+    {
+        var friend = Ask();
+
+        Receive(friend, SaveBytes);
+
+        Assert.Equal(FriendState.Loading, friend.State);
+        var load = Assert.Single(_game.Loads);
+        Assert.Equal(SaveBytes, load.Save);
+        Assert.Equal(Body, load.Body);
+    }
+
+    [Fact]
+    public void Progress_follows_the_pieces_as_they_arrive()
+    {
+        var friend = Ask();
+        friend.Heard(HostId, Bytes(WelcomeFor(SaveBytes)), now: 1000);
+
+        friend.Heard(HostId, Bytes(Joining.Split(SaveBytes).First()), now: 1000);
+
+        Assert.Equal((float)Joining.ChunkBytes / SaveBytes.Length, friend.SaveProgress);
+        Assert.Empty(_game.Loads);
+    }
+
+    [Fact]
+    public void The_game_finishing_the_load_starts_play()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+
+        friend.Loaded();
+
+        Assert.Equal(FriendState.Playing, friend.State);
+    }
+
+    [Fact]
+    public void A_game_that_loads_at_once_still_ends_up_playing()
+    {
+        var friend = Ask();
+        _game.OnLoad = friend.Loaded;
+
+        Receive(friend, SaveBytes);
+
+        Assert.Equal(FriendState.Playing, friend.State);
+    }
+
+    [Fact]
+    public void Loaded_before_any_save_does_nothing()
+    {
+        var friend = Ask();
+
+        friend.Loaded();
+
+        Assert.Equal(FriendState.Asking, friend.State);
+    }
+
+    [Fact]
+    public void A_refusal_ends_the_session_and_keeps_the_hosts_reason()
+    {
+        var friend = Ask();
+
+        friend.Heard(HostId, Bytes(new Refuse(RefuseReason.DifferentGameBuild, "1.1.30000")), now: 1000);
+
+        Assert.Equal(EndReason.Refused, friend.Ended);
+        Assert.Equal(new Refuse(RefuseReason.DifferentGameBuild, "1.1.30000"), friend.Refusal);
+    }
+
+    [Fact]
+    public void A_welcome_announcing_an_empty_save_ends_the_session()
+    {
+        var friend = Ask();
+
+        friend.Heard(HostId, Bytes(new Welcome(Body, 0, 0)), now: 1000);
+
+        Assert.Equal(EndReason.BrokenWelcome, friend.Ended);
+    }
+
+    [Fact]
+    public void A_piece_out_of_place_ends_the_session_without_loading_anything()
+    {
+        var friend = Ask();
+        friend.Heard(HostId, Bytes(WelcomeFor(SaveBytes)), now: 1000);
+
+        friend.Heard(HostId, Bytes(Joining.Split(SaveBytes).Skip(1).First()), now: 1000);
+
+        Assert.Equal(EndReason.BrokenSave, friend.Ended);
+        Assert.Empty(_game.Loads);
+    }
+
+    [Fact]
+    public void A_save_that_does_not_match_its_hash_is_never_loaded()
+    {
+        var friend = Ask();
+        var other = SaveBytes.ToArray();
+        other[^1] ^= 0xFF;
+        friend.Heard(HostId, Bytes(WelcomeFor(SaveBytes)), now: 1000);
+
+        foreach (var chunk in Joining.Split(other)) friend.Heard(HostId, Bytes(chunk), now: 1000);
+
+        Assert.Equal(EndReason.BrokenSave, friend.Ended);
+        Assert.Empty(_game.Loads);
+    }
+
+    [Fact]
+    public void Save_pieces_before_a_welcome_are_ignored()
+    {
+        var friend = Ask();
+
+        friend.Heard(HostId, Bytes(Joining.Split(SaveBytes).First()), now: 1000);
+
+        Assert.Equal(FriendState.Asking, friend.State);
+    }
+
+    [Fact]
+    public void Messages_from_anyone_but_the_host_are_ignored()
+    {
+        var friend = Ask();
+
+        friend.Heard(Stranger, Bytes(WelcomeFor(SaveBytes)), now: 1000);
+        friend.Heard(Stranger, Bytes(new Bye()), now: 1000);
+
+        Assert.Equal(FriendState.Asking, friend.State);
+    }
+
+    [Fact]
+    public void Positions_reach_the_world_once_playing()
+    {
+        var friend = Playing(Ask());
+        var pose = new Pose(1, 2, 3, 0, 0, 0, 1);
+
+        friend.Heard(HostId, Bytes(new Poses(2000, new[] { new AgentPose(7, 0, pose) })), now: 1001);
+
+        Assert.Equal(new Placed(0, pose), friend.World.Track(7)?.At(2.0));
+    }
+
+    [Fact]
+    public void Positions_and_animations_sent_while_loading_are_skipped()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+
+        friend.Heard(HostId, Bytes(new Poses(2000, new[] { new AgentPose(7, 0, Pose.Origin) })), now: 1001);
+        friend.Heard(HostId, Bytes(new Shows(2000, new ShowEvent[] { new RestoreIdle(7) })), now: 1001);
+        friend.Loaded();
+
+        Assert.Empty(friend.World.Agents);
+        Assert.Equal(0, friend.World.Shows.Count);
+    }
+
+    [Fact]
+    public void The_host_saying_bye_ends_the_session()
+    {
+        var friend = Playing(Ask());
+
+        friend.Heard(HostId, Bytes(new Bye()), now: 1001);
+
+        Assert.Equal(EndReason.HostLeft, friend.Ended);
+    }
+
+    [Fact]
+    public void Nothing_is_taken_in_once_the_session_ended()
+    {
+        var friend = Playing(Ask());
+        friend.Heard(HostId, Bytes(new Bye()), now: 1001);
+
+        friend.Heard(HostId, Bytes(new Poses(2000, new[] { new AgentPose(7, 0, Pose.Origin) })), now: 1002);
+
+        Assert.Empty(friend.World.Agents);
+    }
+
+    [Fact]
+    public void Pings_go_out_once_a_second_on_the_unreliable_channel()
+    {
+        var friend = Ask(now: 1000);
+        _link.Take();
+
+        friend.Tick(1000.5);
+        friend.Tick(1001);
+        friend.Tick(1001.5);
+        friend.Tick(1002);
+
+        var pings = _link.Take();
+        Assert.Equal(2, pings.Count);
+        Assert.All(pings, p => Assert.IsType<Ping>(p.Message));
+        Assert.All(pings, p => Assert.False(p.IsReliable));
+    }
+
+    [Fact]
+    public void A_pong_measures_the_round_trip()
+    {
+        var friend = Ask(now: 1000);
+        friend.Tick(1001);
+        var ping = Assert.IsType<Ping>(_link.Sent.Last().Message);
+
+        friend.Heard(HostId, Bytes(new Pong(ping.Stamp)), now: 1001.08);
+
+        Assert.Equal(0.08, friend.RoundTripSeconds!.Value, precision: 3);
+    }
+
+    [Fact]
+    public void The_round_trip_is_right_when_the_stamp_wraps_around()
+    {
+        // 4294967.296 seconds is where a millisecond stamp in a uint wraps to zero.
+        var sentAt = 4294967.2;
+        var friend = Ask(now: sentAt - 1);
+        friend.Tick(sentAt);
+        var ping = Assert.IsType<Ping>(_link.Sent.Last().Message);
+
+        friend.Heard(HostId, Bytes(new Pong(ping.Stamp)), now: sentAt + 0.2);
+
+        Assert.Equal(0.2, friend.RoundTripSeconds!.Value, precision: 3);
+    }
+
+    [Fact]
+    public void A_host_heard_from_recently_is_still_there()
+    {
+        var friend = Playing(Ask(now: 1000));
+
+        friend.Heard(HostId, Bytes(new Pong(0)), now: 1020);
+        friend.Tick(1000 + FriendSession.SilentSeconds + 5);
+
+        Assert.Null(friend.Ended);
+    }
+
+    [Fact]
+    public void A_host_silent_too_long_ends_the_session()
+    {
+        var friend = Playing(Ask(now: 1000));
+
+        friend.Tick(1000 + FriendSession.SilentSeconds + 0.1);
+
+        Assert.Equal(EndReason.HostSilent, friend.Ended);
+    }
+
+    [Fact]
+    public void Quitting_says_bye_and_ends_the_session()
+    {
+        var friend = Playing(Ask());
+        _link.Take();
+
+        friend.Quit();
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.IsType<Bye>(sent.Message);
+        Assert.True(sent.IsReliable);
+        Assert.Equal(EndReason.Quit, friend.Ended);
+    }
+
+    [Fact]
+    public void An_ended_session_sends_nothing_more()
+    {
+        var friend = Ask();
+        friend.Heard(HostId, Bytes(new Bye()), now: 1000);
+        _link.Take();
+
+        friend.Tick(1005);
+        friend.Quit();
+
+        Assert.Empty(_link.Sent);
+        Assert.Equal(EndReason.HostLeft, friend.Ended);
+    }
+}
