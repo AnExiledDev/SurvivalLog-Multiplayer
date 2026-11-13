@@ -4,7 +4,7 @@ Summary: Play Survival Log with friends. One player hosts, friends join over Ste
 Description (BBCode):
 Play Survival Log with friends. One player hosts, and friends join that world over Steam, each with their own character.
 
-[b]Multiplayer is early in development.[/b] Version 0.2.0 can't connect to anyone yet and does nothing in game. It holds the groundwork: the messages the games will send each other, and how the host's save gets to a friend who joins.
+[b]Multiplayer is early in development.[/b] Version 0.3.0 can't connect to anyone yet and does nothing in game. It holds the groundwork: the messages the games will send each other, and how the host's save gets to a friend who joins.
 
 [size=5]How it will work[/size]
 [list]
@@ -47,7 +47,7 @@ Open source under MIT.
 
 和朋友一起玩《Survival Log》。由一名玩家开主机，朋友们通过 Steam 加入这个世界，每人操控自己的角色。
 
-[b]多人联机目前处于开发早期。[/b]0.2.0 版还不能连接任何人，在游戏里也没有任何作用。这个版本只打好了基础：各个玩家的游戏之间要互相发送的消息，以及朋友加入时如何把主机的存档发给他。
+[b]多人联机目前处于开发早期。[/b]0.3.0 版还不能连接任何人，在游戏里也没有任何作用。这个版本只打好了基础：各个玩家的游戏之间要互相发送的消息，以及朋友加入时如何把主机的存档发给他。
 
 [size=5]以后会怎样运作[/size]
 [list]

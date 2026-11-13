@@ -2,7 +2,7 @@
 
 Play Survival Log with friends. One player hosts, and friends join that world over Steam, each with their own character.
 
-**Multiplayer is early in development. Version 0.2.0 can't connect to anyone yet and does nothing in game.** It holds the groundwork: the messages the games will send each other, and how the host's save gets to a friend who joins.
+**Multiplayer is early in development. Version 0.3.0 can't connect to anyone yet and does nothing in game.** It holds the groundwork: the messages the games will send each other, and how the host's save gets to a friend who joins.
 
 ## How it will work
 

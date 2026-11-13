@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Still early. It can't connect to anyone yet and does nothing in game.
+- Adds the Steam side: sending messages to other players through Steam, and finding friends who are hosting through their Steam status. Nothing uses it yet.
+- Made for Survival Log 1.1.21271.
+
 ## 0.2.0
 
 - Still early. It can't connect to anyone yet and does nothing in game.
