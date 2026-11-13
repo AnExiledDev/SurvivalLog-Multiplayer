@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- Still early. It can't connect to anyone yet and does nothing in game.
+- Adds opening the host's save on a friend's game. The friend plays a copy kept apart from their saves, so it never shows in their save list or replaces their Continue. Nothing opens it yet.
+- Adds the list of friends who are hosting, and the friend's side of staying connected.
+- Now needs Exiled's Toolkit 0.21.0 or newer.
+- Made for Survival Log 1.1.21271.
+
 ## 0.4.0
 
 - Still early. It can't connect to anyone yet and does nothing in game.

@@ -13,8 +13,8 @@ public interface ILink
     void Send(ulong player, byte[] bytes, bool isReliable);
 }
 
-/// <summary>What a host needs from Steam besides sending messages.</summary>
-public interface IHostLink : ILink
+/// <summary>What both a host and a friend need from Steam besides sending messages.</summary>
+public interface ISteamLink : ILink
 {
     /// <summary>This game's Steam app.</summary>
     uint App { get; }
@@ -23,7 +23,11 @@ public interface IHostLink : ILink
     void Receive(Action<ulong, byte[]> heard);
 
     List<SteamFriend> Friends();
+}
 
+/// <summary>What only a host needs from Steam.</summary>
+public interface IHostLink : ISteamLink
+{
     /// <summary>Lets through the messages a player already sent. Does nothing for a player who hasn't sent any yet.</summary>
     void Accept(ulong player);
 

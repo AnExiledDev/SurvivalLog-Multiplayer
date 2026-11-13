@@ -1,0 +1,114 @@
+using System;
+using ExiledToolkit.Game;
+using GameCore.HotUpdate;
+using GameCore.HotUpdate.ReduxUI;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+
+namespace Multiplayer.Adapters;
+
+/// <summary>
+/// Getting the host's save to a friend. The host saves and sends the bytes; the friend's game writes them to a separate
+/// file and opens it the way Continue opens a save. Every call catches its errors and says why in its answer or the log.
+/// </summary>
+internal static class Saves
+{
+    /// <summary>
+    /// The file a friend plays the host's save from. A save stores its file name inside it, and the game writes autosaves
+    /// and snapshots under that name, so the copy is renamed to this before it opens: nothing the game writes while
+    /// joined can land on one of the friend's saves. It never shows in the friend's save list or becomes their
+    /// Continue, since only a new game or loading from the menu sets that.
+    /// </summary>
+    public const string JoinedFile = "Multiplayer.bytes";
+
+    private static GameSaveManager? Manager => GameSingleton.Existing<GameSaveManager>();
+
+    /// <summary>
+    /// The host's run saved now, as bytes, or null when no run is loaded. It saves the host's file too, the same way
+    /// quitting to the menu does.
+    /// </summary>
+    public static byte[]? HostSave(Action<string> log)
+    {
+        var manager = Manager;
+
+        if (manager == null || !manager.IsInBattle)
+        {
+            log("Can't send the save: no run is loaded");
+            return null;
+        }
+
+        try
+        {
+            manager.SaveGame();
+
+            var save = manager.GetGameSave();
+            var bytes = save == null ? null : MemoryPackToolsExpand.SerializeObject<GameSaveData>(save);
+
+            if (bytes == null) log("Can't send the save: the game gave no save");
+
+            return bytes?.AsSpan().ToArray();
+        }
+        catch (Exception e)
+        {
+            log($"Can't send the save: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>Opens the host's save from the title screen. Gives null when the game started loading it, or why not.</summary>
+    public static string? PlayHostSave(byte[] bytes)
+    {
+        var manager = Manager;
+
+        if (manager == null) return "the save manager isn't loaded";
+        if (manager.IsInBattle) return "a run is already loaded";
+
+        var entrance = GameSingleton.Existing<MainAction>()?.Entrance;
+
+        if (entrance == null) return "the game can't start a run yet";
+
+        try
+        {
+            var save = MemoryPackToolsExpand.DeserializeObject<GameSaveData>(new Il2CppStructArray<byte>(bytes));
+
+            if (save == null) return "the game can't read the host's save";
+
+            save.FileName = JoinedFile;
+            TemporaryFile.WritFile(TemporaryFile.GetFilePath(JoinedFile), MemoryPackToolsExpand.SerializeObject<GameSaveData>(save), false);
+
+            // What the menu's Continue does, except setting the last played save, so the friend's Continue stays theirs.
+            Ac_MainUI_Close.SendAction();
+            entrance.EnterBattle(JoinedFile, true, false, true, false, 0, false);
+
+            return null;
+        }
+        catch (Exception e)
+        {
+            return $"the host's save can't be opened here: {e.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Deletes the copy of the host's save and every file the game made for it, once the friend is back at the title
+    /// screen. Also clears one left behind by a crash. Gives null when it's gone, or why not.
+    /// </summary>
+    public static string? ForgetHostSave()
+    {
+        var manager = Manager;
+
+        if (manager == null) return "the save manager isn't loaded";
+
+        try
+        {
+            if (!TemporaryFile.IsFileExists(TemporaryFile.GetFilePath(JoinedFile))) return null;
+
+            // The game's delete also takes it off the save list, in case a snapshot put it there.
+            var deleted = manager.DeleteGameSave(JoinedFile);
+
+            return deleted.Item1 ? null : $"the game kept it: {deleted.Item2}";
+        }
+        catch (Exception e)
+        {
+            return $"it can't be deleted: {e.Message}";
+        }
+    }
+}

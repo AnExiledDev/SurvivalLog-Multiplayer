@@ -70,13 +70,9 @@ public sealed class FakeFriendGame : IFriendGame
     }
 }
 
-/// <summary>
-/// Steam as a host sees it. Like Steam, it holds a player's messages until the host accepts them, and accepting a
-/// player who hasn't sent anything yet does nothing.
-/// </summary>
-public sealed class FakeHostLink : IHostLink
+/// <summary>Steam as a friend sees it: every message that reaches Steam is read on the next receive.</summary>
+public class FakeSteam : ISteamLink
 {
-    private readonly HashSet<ulong> _accepted = new();
     private readonly List<(ulong From, byte[] Bytes)> _waiting = new();
 
     public FakeLink Out { get; } = new();
@@ -87,19 +83,16 @@ public sealed class FakeHostLink : IHostLink
 
     public int FriendReads { get; private set; }
 
-    /// <summary>What this player shows friends in the hosting key, or empty when not hosting.</summary>
-    public string Hosting { get; private set; } = "";
-
     public void Send(ulong player, byte[] bytes, bool isReliable) => Out.Send(player, bytes, isReliable);
 
-    /// <summary>A message from <paramref name="player"/> reaching Steam, to be read once they are accepted.</summary>
+    /// <summary>A message from <paramref name="player"/> reaching Steam, read once Steam lets it through.</summary>
     public void Arrive(ulong player, Message message) => _waiting.Add((player, Protocol.Encode(message)));
 
     public void Receive(Action<ulong, byte[]> heard)
     {
-        var ready = _waiting.Where(w => _accepted.Contains(w.From)).ToList();
+        var ready = _waiting.Where(w => IsLetThrough(w.From)).ToList();
 
-        _waiting.RemoveAll(w => _accepted.Contains(w.From));
+        _waiting.RemoveAll(w => IsLetThrough(w.From));
 
         foreach (var (from, bytes) in ready) heard(from, bytes);
     }
@@ -111,12 +104,30 @@ public sealed class FakeHostLink : IHostLink
         return SteamFriends.ToList();
     }
 
+    protected bool HasWaiting(ulong player) => _waiting.Any(w => w.From == player);
+
+    protected virtual bool IsLetThrough(ulong player) => true;
+}
+
+/// <summary>
+/// Steam as a host sees it. Like Steam, it holds a player's messages until the host accepts them, and accepting a
+/// player who hasn't sent anything yet does nothing.
+/// </summary>
+public sealed class FakeHostLink : FakeSteam, IHostLink
+{
+    private readonly HashSet<ulong> _accepted = new();
+
+    /// <summary>What this player shows friends in the hosting key, or empty when not hosting.</summary>
+    public string Hosting { get; private set; } = "";
+
     public void Accept(ulong player)
     {
-        if (_waiting.Any(w => w.From == player)) _accepted.Add(player);
+        if (HasWaiting(player)) _accepted.Add(player);
     }
 
     public void StartHosting(string modVersion) => Hosting = modVersion;
 
     public void StopHosting() => Hosting = "";
+
+    protected override bool IsLetThrough(ulong player) => _accepted.Contains(player);
 }
