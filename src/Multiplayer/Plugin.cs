@@ -12,7 +12,7 @@ namespace Multiplayer;
 public sealed class Plugin : BasePlugin
 {
     private const string Guid = "com.dev.survivallog.multiplayer";
-    private const string Version = "0.6.6";
+    private const string Version = "0.6.7";
 
     /// <summary>Exiled's Toolkit: menu buttons, messages, hooks, the log and live settings come from it.</summary>
     private const string ToolkitGuid = "com.dev.survivallog.exiledtoolkit";
@@ -24,6 +24,7 @@ public sealed class Plugin : BasePlugin
         var log = new ModLog(Log, "multiplayer.log") { WritesAtOnce = true };
 
         log.Write($"===== Multiplayer {Version} started");
+        WebCache.UseOwnFolderIfShared(log.Write);
 
         var hooks = new PatchKit(new Harmony(Guid), log.Write);
 

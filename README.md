@@ -2,7 +2,7 @@
 
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-**Multiplayer is early in development.** Version 0.6.6 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
+**Multiplayer is early in development.** Version 0.6.7 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 ## How to play
 

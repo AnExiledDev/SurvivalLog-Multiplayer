@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.7
+
+- A second copy of the game on the same PC now has its menus. Before, it showed the title screen with no buttons, since both copies tried to use the same folder for their menus.
+- Made for Survival Log 1.1.21271.
+
 ## 0.6.6
 
 - The log line every half minute now also counts the zombies made on a friend's screen, the ones removed and any that failed.
