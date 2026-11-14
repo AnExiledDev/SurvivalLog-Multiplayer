@@ -30,10 +30,16 @@ public class FriendReportTests
         report.MoveFailed();
         report.Sent(3);
         report.Sent(1);
+        report.ZombieMade();
+        report.ZombieMade();
+        report.ZombieMade();
+        report.ZombieGone();
+        report.ZombieFailed();
+        report.ZombieFailed();
 
         var line = report.Line(FriendReport.EverySeconds, new long[] { 7, 8 }, _ => true, 0.004);
 
-        Assert.Equal("Last 30 s: characters sent: 2, moving here: 2; animations played: 2, no model here: 1, failed: 1; moves failed: 1; orders sent: 4; round trip: 4 ms", line);
+        Assert.Equal("Last 30 s: characters sent: 2, moving here: 2; animations played: 2, no model here: 1, failed: 1; moves failed: 1; orders sent: 4; zombies made: 3, gone: 1, failed: 2; round trip: 4 ms", line);
     }
 
     [Fact]
@@ -43,12 +49,16 @@ public class FriendReportTests
 
         report.Played();
         report.Sent(2);
+        report.ZombieMade();
+        report.ZombieGone();
+        report.ZombieFailed();
         report.Line(FriendReport.EverySeconds, NoOne, _ => true, null);
 
         var line = report.Line(2 * FriendReport.EverySeconds, NoOne, _ => true, null);
 
         Assert.Contains("animations played: 0", line);
         Assert.Contains("orders sent: 0", line);
+        Assert.Contains("zombies made: 0, gone: 0, failed: 0", line);
     }
 
     [Fact]

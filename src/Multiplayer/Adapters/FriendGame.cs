@@ -364,6 +364,7 @@ internal sealed class FriendGame : IFriendGame
         catch (Exception ex)
         {
             _zombieFailures++;
+            _report.ZombieFailed();
 
             if (_zombieFailures == 1) _log($"Couldn't follow the host's zombie {host}: {ex}");
         }
@@ -377,6 +378,7 @@ internal sealed class FriendGame : IFriendGame
         if (made == null)
         {
             _log($"The game made no zombie for {zombie.Agent} from the host");
+            _report.ZombieFailed();
             return;
         }
 
@@ -384,6 +386,7 @@ internal sealed class FriendGame : IFriendGame
         _missing.Remove(zombie.Agent);
         ShowHealth(made, zombie);
         _zombiesMade++;
+        _report.ZombieMade();
 
         if (_zombiesMade == 1) _log($"Made the host's zombie {zombie.Agent} here as {made.InstanceId}");
     }
@@ -416,6 +419,7 @@ internal sealed class FriendGame : IFriendGame
 
         agents.RemoveZombie(local, false);
         _zombies.Bury(show, now);
+        _report.ZombieGone();
     }
 
     /// <summary>

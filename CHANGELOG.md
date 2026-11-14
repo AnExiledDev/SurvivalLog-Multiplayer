@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.6
+
+- The log line every half minute now also counts the zombies made on a friend's screen, the ones removed and any that failed.
+- Made for Survival Log 1.1.21271.
+
 ## 0.6.5
 
 - A friend now sees the host's zombies, with their health bars. A zombie that dies lies there for a moment, then fades out like it does on the host.

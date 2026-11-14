@@ -22,6 +22,9 @@ public sealed class FriendReport
     private int _showFailures;
     private int _moveFailures;
     private int _orders;
+    private int _zombiesMade;
+    private int _zombiesGone;
+    private int _zombieFailures;
 
     /// <summary>One of the host's animations played on a model here.</summary>
     public void Played() => _played++;
@@ -34,6 +37,15 @@ public sealed class FriendReport
     public void MoveFailed() => _moveFailures++;
 
     public void Sent(int orders) => _orders += orders;
+
+    /// <summary>One of the host's zombies was made here.</summary>
+    public void ZombieMade() => _zombiesMade++;
+
+    /// <summary>A zombie here was removed because the host no longer has it.</summary>
+    public void ZombieGone() => _zombiesGone++;
+
+    /// <summary>Making, updating or removing one of the host's zombies here failed.</summary>
+    public void ZombieFailed() => _zombieFailures++;
 
     /// <summary>
     /// The line to log, or null until <see cref="EverySeconds"/> have passed since the last one. The first call starts
@@ -50,7 +62,7 @@ public sealed class FriendReport
 
         if (now - since < EverySeconds) return null;
 
-        var line = $"Last {Math.Round(now - since)} s: {Characters(heard, isMoving)}; {Shows()}; moves failed: {_moveFailures}; orders sent: {_orders}; {RoundTrip(roundTripSeconds)}";
+        var line = $"Last {Math.Round(now - since)} s: {Characters(heard, isMoving)}; {Shows()}; moves failed: {_moveFailures}; orders sent: {_orders}; {Zombies()}; {RoundTrip(roundTripSeconds)}";
 
         Restart(now);
 
@@ -88,6 +100,8 @@ public sealed class FriendReport
 
     private string Shows() => $"animations played: {_played}, no model here: {_skipped}, failed: {_showFailures}";
 
+    private string Zombies() => $"zombies made: {_zombiesMade}, gone: {_zombiesGone}, failed: {_zombieFailures}";
+
     private static string RoundTrip(double? seconds) =>
         seconds is { } known ? $"round trip: {Math.Round(known * 1000).ToString(CultureInfo.InvariantCulture)} ms" : "no round trip yet";
 
@@ -99,5 +113,8 @@ public sealed class FriendReport
         _showFailures = 0;
         _moveFailures = 0;
         _orders = 0;
+        _zombiesMade = 0;
+        _zombiesGone = 0;
+        _zombieFailures = 0;
     }
 }
