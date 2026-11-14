@@ -11,6 +11,8 @@
   <!-- The pure core is compiled straight in, so the tests need none of the game or BepInEx assemblies. -->
   <ItemGroup>
     <Compile Include="..\..\src\Multiplayer\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+    <!-- The local network link uses plain sockets and no game code, so it is tested over real loopback connections. -->
+    <Compile Include="..\..\src\Multiplayer\Adapters\Lan.cs" Link="Adapters\Lan.cs" />
   </ItemGroup>
 
   <ItemGroup>

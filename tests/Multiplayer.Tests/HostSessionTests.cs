@@ -37,8 +37,8 @@ public class HostSessionTests
 
         var welcome = Assert.Single(_link.To<Welcome>(Ann));
         Assert.Equal(_game.Bodies[Ann], welcome.YourBody);
-        Assert.Equal(_game.SaveBytes.Length, welcome.SaveLength);
-        Assert.Equal(Joining.Hash(_game.SaveBytes), welcome.SaveHash);
+        Assert.Equal(_game.SaveBytes!.Length, welcome.SaveLength);
+        Assert.Equal(Joining.Hash(_game.SaveBytes!), welcome.SaveHash);
         Assert.True(_link.Sent.Single().IsReliable);
     }
 
@@ -75,7 +75,6 @@ public class HostSessionTests
 
         host.Tick(1000);
         var first = Assert.Single(_link.Take());
-        host.Tick(1000);
         host.Tick(1000);
         host.Tick(1000);
 
@@ -263,5 +262,121 @@ public class HostSessionTests
 
         Assert.Equal(0, host.HostMs(1000));
         Assert.Equal(2500, host.HostMs(1002.5));
+    }
+
+    [Fact]
+    public void A_friends_orders_go_to_their_character_in_the_order_given()
+    {
+        var host = Host();
+        var steps = new Order[] { new ClearQueued(), new QueueAction(1, -1, Pose.Origin), new StartQueued() };
+
+        Join(host, Ann, "Ann");
+        host.Heard(Ann, Bytes(new Orders(steps)), now: 1000);
+
+        Assert.Equal(steps.Select(step => (_game.Bodies[Ann], step)), _game.Ordered);
+    }
+
+    [Fact]
+    public void A_map_jump_action_from_a_friend_is_never_run_since_it_would_move_the_host()
+    {
+        var host = Host();
+        var walk = new QueueAction(1, -1, Pose.Origin);
+
+        Join(host, Ann, "Ann");
+        host.Heard(Ann, Bytes(new Orders(new Order[] { new QueueAction(QueueAction.MapJump, -1, Pose.Origin), walk })), now: 1000);
+
+        Assert.Equal(new[] { (_game.Bodies[Ann], (Order)walk) }, _game.Ordered);
+    }
+
+    [Fact]
+    public void Orders_from_a_friend_still_getting_the_save_are_ignored()
+    {
+        var host = Host();
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        host.Heard(Ann, Bytes(new Orders(new Order[] { new StartQueued() })), now: 1000);
+
+        Assert.Empty(_game.Ordered);
+    }
+
+    [Fact]
+    public void Once_the_save_is_sent_a_friend_gets_their_own_character_since_saves_leave_it_out()
+    {
+        var host = Host();
+
+        Join(host, Ann, "Ann");
+        _link.Take();
+        host.Tick(1000);
+
+        var body = Assert.Single(_link.To<AgentBytes>(Ann));
+        Assert.Equal(_game.Bodies[Ann], body.Agent);
+        Assert.Equal(FakeHostGame.BodyBytes(body.Agent), body.Save);
+        Assert.True(_link.Sent.Single().IsReliable);
+    }
+
+    [Fact]
+    public void Each_character_is_sent_once()
+    {
+        var host = Host();
+
+        Join(host, Ann, "Ann");
+        host.Tick(1000);
+        _link.Take();
+        host.Tick(1000);
+        host.Tick(1000);
+
+        Assert.Empty(_link.To<AgentBytes>(Ann));
+    }
+
+    [Fact]
+    public void Friends_get_each_others_characters_whoever_joined_first()
+    {
+        var host = Host();
+
+        Join(host, Ann, "Ann");
+        host.Tick(1000);
+        Join(host, Bob, "Bob");
+        host.Tick(1000);
+
+        Assert.Equal(new[] { _game.Bodies[Ann], _game.Bodies[Bob] }, _link.To<AgentBytes>(Ann).Select(a => a.Agent).OrderBy(a => a));
+        Assert.Equal(new[] { _game.Bodies[Ann], _game.Bodies[Bob] }, _link.To<AgentBytes>(Bob).Select(a => a.Agent).OrderBy(a => a));
+    }
+
+    [Fact]
+    public void A_character_that_fails_to_save_is_skipped_and_the_rest_still_go()
+    {
+        var host = Host();
+
+        Join(host, Ann, "Ann");
+        Join(host, Bob, "Bob");
+        _game.BrokenBodies.Add(_game.Bodies[Ann]);
+        host.Tick(1000);
+
+        Assert.Equal(new[] { _game.Bodies[Bob] }, _link.To<AgentBytes>(Bob).Select(a => a.Agent));
+        Assert.Contains(_log, line => line.Contains("Couldn't save Ann's character"));
+    }
+
+    [Fact]
+    public void A_host_that_cannot_make_a_character_refuses_the_friend()
+    {
+        var host = Host();
+
+        _game.CanMakeBodies = false;
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        Assert.Equal(RefuseReason.NoCharacter, Assert.Single(_link.To<Refuse>(Ann)).Reason);
+        Assert.Empty(host.Friends);
+    }
+
+    [Fact]
+    public void A_host_that_cannot_save_refuses_the_friend()
+    {
+        var host = Host();
+
+        _game.SaveBytes = null;
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        Assert.Equal(RefuseReason.NoSave, Assert.Single(_link.To<Refuse>(Ann)).Reason);
+        Assert.Empty(host.Friends);
     }
 }

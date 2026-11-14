@@ -34,6 +34,10 @@ public class ProtocolTests
         new Shows(2_000_000_000, EveryShow),
         new AgentBytes(7, new byte[] { 1, 2, 3, 4 }),
         new Command("BagUseItem", "{\"id\":5,\"name\":\"水\"}"),
+        new Orders(new Order[] { new ClearQueued(), new QueueAction(1, -1, Turned), new QueueAction(40, 3000000000001, Pose.Origin), new QueueAction(7, 12884947300, Turned, 3, 105), new StartQueued(), new GoToMap(102, 101) }),
+        new Orders(Array.Empty<Order>()),
+        new Refuse(RefuseReason.NoCharacter, ""),
+        new Refuse(RefuseReason.NoSave, ""),
         new Ping(uint.MaxValue),
         new Pong(42),
         new Bye(),
@@ -173,9 +177,36 @@ public class ProtocolTests
                 Assert.Equal(shows.Events, back.Events);
                 break;
 
+            case (Orders orders, Orders back):
+                Assert.Equal(orders.Steps, back.Steps);
+                break;
+
             default:
                 Assert.Equal(sent, received);
                 break;
         }
+    }
+}
+
+public class OrderProtocolTests
+{
+    [Fact]
+    public void An_order_kind_this_version_does_not_know_is_unreadable()
+    {
+        var bytes = Protocol.Encode(new Orders(new Order[] { new StartQueued() }));
+
+        bytes[^1] = 99;
+
+        Assert.IsType<Unreadable>(Protocol.Decode(bytes));
+    }
+
+    [Fact]
+    public void Orders_claiming_more_steps_than_their_bytes_hold_are_unreadable()
+    {
+        var bytes = Protocol.Encode(new Orders(new Order[] { new StartQueued() }));
+
+        bytes[1] = 50;
+
+        Assert.IsType<Unreadable>(Protocol.Decode(bytes));
     }
 }

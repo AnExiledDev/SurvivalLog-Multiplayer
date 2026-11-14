@@ -26,6 +26,12 @@ public enum RefuseReason : byte
     DifferentModVersion = 1,
     DifferentGameBuild = 2,
     Full = 3,
+
+    /// <summary>The host's game couldn't make a character for the friend.</summary>
+    NoCharacter = 4,
+
+    /// <summary>The host's game couldn't save, so there was nothing to send.</summary>
+    NoSave = 5,
 }
 
 /// <summary>One piece of the host's save, starting <paramref name="Offset"/> bytes in. Pieces come in order.</summary>
@@ -44,6 +50,9 @@ public sealed record AgentBytes(long Agent, byte[] Save) : Message;
 
 /// <summary>Something a friend did on a screen, as the name of the game's UI action and its JSON, for the host to run for them.</summary>
 public sealed record Command(string Action, string Json) : Message;
+
+/// <summary>What a friend told their character to do, in order, for the host to tell the same character.</summary>
+public sealed record Orders(IReadOnlyList<Order> Steps) : Message;
 
 public sealed record Ping(uint Stamp) : Message;
 
@@ -74,3 +83,33 @@ public sealed record StartAction(long Agent, long? Target, int ConfigId, long Ac
 public sealed record EndAction(long ActionId) : ShowEvent;
 
 public sealed record BreakAction(long Agent, string ConfigName) : ShowEvent;
+
+/// <summary>
+/// One order the game gives the player's character: the calls a click, a furniture menu or a map change end in. A
+/// friend's copy sends them to the host instead of running them, and the host gives them to that friend's character.
+/// </summary>
+public abstract record Order;
+
+/// <summary>
+/// Adds an action to the character's queue: <paramref name="ActionId"/> is the game's action config (1 is walking),
+/// <paramref name="Target"/> the agent it is done to in the host's world, or zero or less for no agent.
+/// <paramref name="Func"/> is the furniture menu entry that was clicked, and <paramref name="JumpMap"/> the map the
+/// action leads to, both zero when there is none.
+/// </summary>
+public sealed record QueueAction(int ActionId, long Target, Pose Spot, int Func = 0, int JumpMap = 0) : Order
+{
+    /// <summary>
+    /// The action that takes a character to another map. It always moves the host's character, whoever it was
+    /// queued for, so a friend's map change goes as <see cref="GoToMap"/> instead and this one never does.
+    /// </summary>
+    public const int MapJump = 46;
+}
+
+/// <summary>Starts the actions added since the last start.</summary>
+public sealed record StartQueued : Order;
+
+/// <summary>Drops the actions added but not started.</summary>
+public sealed record ClearQueued : Order;
+
+/// <summary>Moves the character from <paramref name="FromMap"/> to <paramref name="Map"/>, like taking the stairs.</summary>
+public sealed record GoToMap(int Map, int FromMap) : Order;

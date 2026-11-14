@@ -1,16 +1,42 @@
 # Multiplayer
 
-Play Survival Log with friends. One player hosts, and friends join that world over Steam, each with their own character.
+Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-**Multiplayer is early in development. Version 0.5.0 can't connect to anyone yet and does nothing in game.** It holds the groundwork: the messages the games will send each other, and how the host's save gets to a friend who joins.
+**Multiplayer is early in development.** Version 0.6.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
-## How it will work
+## How to play
 
-- The host plays like normal, and the host's game runs the world: time, weather, zombies, loot, and the result of everything anyone does.
-- A friend who joins gets a copy of the host's save, then sees what the host's game sends: where everyone is and what they are doing.
-- When a friend does something, their game asks the host's game to do it for them, so everyone sees the same world.
+1. The host loads a run, opens the pause menu and presses **Host on local network**. A message shows the address and port friends join at.
+2. The friend sets `Address` in Multiplayer's settings to that address, and `Port` to the same port. The defaults, `127.0.0.1` and `27960`, are right for a second copy on the host's PC.
+3. The friend presses **Join by IP** on the title screen. Their game gets the host's save and opens it, and they play a new character that starts next to the host's.
+4. To stop, the host presses **Stop hosting** in the pause menu, and a friend presses **Leave multiplayer**. A friend who left quits to the title to play their own saves again.
+
+How it works:
+
+- The host's game runs the world: time, weather, zombies, loot, and the result of everything anyone does.
+- The friend's game shows where everyone is and what they're doing, and sends the friend's clicks to the host's game, which does them.
+- The friend plays a copy of the host's save, kept apart from their own saves. It never shows in their save list or replaces their Continue, and it's deleted once they're back at the title.
 - Everyone needs the same version of Multiplayer and of the game. A friend on a different version is told which one the host has.
-- A trip takes everyone along.
+- A friend who joins again with the same `Name` gets the same character back, as long as the host is still in that run.
+
+## Two copies on one PC
+
+To try it by yourself, run a second copy of the game next to the Steam one:
+
+1. Copy the whole game folder (the folder with `SurvivalLog.exe`) somewhere else, for example `D:\SurvivalLog-2`.
+2. In the copy, next to `SurvivalLog.exe`, make a text file named `steam_appid.txt` that holds just `4164790`.
+3. Start the copy's `SurvivalLog.exe` directly, not through Steam. Steam has to be running. The copy has its own BepInEx folder, so its mods, settings and logs are separate from the first copy's.
+4. Host in one copy, then press **Join by IP** in the other.
+
+Windows may ask whether to let the game through the firewall. Either answer works on one PC. Between two PCs, allow it on private networks.
+
+## What doesn't work yet
+
+- Trips, and loading another save, end hosting.
+- A friend doesn't see zombies, or anything else that appears after they joined.
+- On a friend's screen, their needs and the clock don't move, and the list of queued actions stays empty.
+- A friend's character stays in the host's run after they leave, and isn't kept in the host's save.
+- Joining over Steam.
 
 ## Requirements
 
@@ -28,7 +54,7 @@ Play Survival Log with friends. One player hosts, and friends join that world ov
 
 ## Uninstall
 
-Delete `Multiplayer.dll` from the `BepInEx\plugins` folder. This version adds nothing to your save.
+Delete `Multiplayer.dll` from the `BepInEx\plugins` folder. This version adds nothing to your save: friends' characters are left out of it.
 
 ## Build
 
@@ -40,7 +66,7 @@ dotnet build src/Multiplayer -c Release -p:GameDir="C:\path\to\Survival Log" -p:
 
 `GameDir` is the game folder. The default in the project file is a local path you will almost certainly need to override. The output DLL is at `src\Multiplayer\bin\Release\Multiplayer.dll`.
 
-The unit tests cover the messages, joining, and how characters move between updates from the host, and need nothing from the game:
+The unit tests cover the messages, the local network connection, joining, and how characters move between updates from the host, and need nothing from the game:
 
 ```
 dotnet test tests/Multiplayer.Tests

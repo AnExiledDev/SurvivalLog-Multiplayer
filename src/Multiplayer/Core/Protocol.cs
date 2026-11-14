@@ -26,6 +26,7 @@ public static class Protocol
         Shows = 11,
         AgentBytes = 12,
         Command = 20,
+        Orders = 21,
         Ping = 30,
         Pong = 31,
         Bye = 32,
@@ -43,11 +44,22 @@ public static class Protocol
         BreakAction = 8,
     }
 
+    private enum OrderKind : byte
+    {
+        QueueAction = 1,
+        StartQueued = 2,
+        ClearQueued = 3,
+        GoToMap = 4,
+    }
+
     /// <summary>The fewest bytes one agent's pose takes: its id, its map, then the pose.</summary>
     private const int LeastPoseBytes = 2 + Pose.Bytes;
 
     /// <summary>The fewest bytes one show event takes: its kind and one number.</summary>
     private const int LeastShowBytes = 2;
+
+    /// <summary>The fewest bytes one order takes: its kind alone.</summary>
+    private const int LeastOrderBytes = 1;
 
     public static byte[] Encode(Message message)
     {
@@ -105,6 +117,11 @@ public static class Protocol
                 wire.String(command.Json);
                 break;
 
+            case Orders orders:
+                wire.Byte((byte)Kind.Orders);
+                WriteOrders(wire, orders.Steps);
+                break;
+
             case Ping ping:
                 wire.Byte((byte)Kind.Ping);
                 wire.VarUInt(ping.Stamp);
@@ -157,6 +174,7 @@ public static class Protocol
             Kind.Shows => new Shows(wire.Int(), ReadShows(wire)),
             Kind.AgentBytes => new AgentBytes(wire.VarInt(), wire.Bytes()),
             Kind.Command => new Command(wire.String(), wire.String()),
+            Kind.Orders => new Orders(ReadOrders(wire)),
             Kind.Ping => new Ping(wire.UInt()),
             Kind.Pong => new Pong(wire.UInt()),
             Kind.Bye => new Bye(),
@@ -289,6 +307,69 @@ public static class Protocol
             ShowKind.EndAction => new EndAction(wire.VarInt()),
             ShowKind.BreakAction => new BreakAction(wire.VarInt(), wire.String()),
             _ => throw new WireException($"show event kind {(byte)kind} is not one this version knows"),
+        };
+    }
+
+    private static void WriteOrders(WireWriter wire, IReadOnlyList<Order> steps)
+    {
+        wire.VarUInt((ulong)steps.Count);
+
+        foreach (var step in steps) WriteOrder(wire, step);
+    }
+
+    private static void WriteOrder(WireWriter wire, Order step)
+    {
+        switch (step)
+        {
+            case QueueAction queue:
+                wire.Byte((byte)OrderKind.QueueAction);
+                wire.VarInt(queue.ActionId);
+                wire.VarInt(queue.Target);
+                queue.Spot.Write(wire);
+                wire.VarInt(queue.Func);
+                wire.VarInt(queue.JumpMap);
+                break;
+
+            case StartQueued:
+                wire.Byte((byte)OrderKind.StartQueued);
+                break;
+
+            case ClearQueued:
+                wire.Byte((byte)OrderKind.ClearQueued);
+                break;
+
+            case GoToMap go:
+                wire.Byte((byte)OrderKind.GoToMap);
+                wire.VarInt(go.Map);
+                wire.VarInt(go.FromMap);
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(step), step.GetType().Name, "no layout for this order");
+        }
+    }
+
+    private static List<Order> ReadOrders(WireReader wire)
+    {
+        var count = wire.Items(LeastOrderBytes);
+        var steps = new List<Order>(count);
+
+        for (var i = 0; i < count; i++) steps.Add(ReadOrder(wire));
+
+        return steps;
+    }
+
+    private static Order ReadOrder(WireReader wire)
+    {
+        var kind = (OrderKind)wire.Byte();
+
+        return kind switch
+        {
+            OrderKind.QueueAction => new QueueAction(wire.Int(), wire.VarInt(), Pose.Read(wire), wire.Int(), wire.Int()),
+            OrderKind.StartQueued => new StartQueued(),
+            OrderKind.ClearQueued => new ClearQueued(),
+            OrderKind.GoToMap => new GoToMap(wire.Int(), wire.Int()),
+            _ => throw new WireException($"order kind {(byte)kind} is not one this version knows"),
         };
     }
 }

@@ -34,24 +34,40 @@ public sealed class FakeHostGame : IHostGame
 {
     private long _nextBody = 100;
 
-    public byte[] SaveBytes { get; set; } = Enumerable.Range(0, 70_000).Select(i => (byte)(i * 7)).ToArray();
+    public byte[]? SaveBytes { get; set; } = Enumerable.Range(0, 70_000).Select(i => (byte)(i * 7)).ToArray();
+
+    /// <summary>False makes the game fail to make a character, the way a world that isn't ready would.</summary>
+    public bool CanMakeBodies { get; set; } = true;
 
     public Dictionary<ulong, long> Bodies { get; } = new();
 
+    /// <summary>Bodies whose save fails.</summary>
+    public HashSet<long> BrokenBodies { get; } = new();
+
     public List<(long Body, Command Command)> Ran { get; } = new();
+
+    public List<(long Body, Order Order)> Ordered { get; } = new();
 
     public List<long> LeftBodies { get; } = new();
 
-    public long BodyFor(ulong player, string name)
+    public static byte[] BodyBytes(long body) => BitConverter.GetBytes(body);
+
+    public long? BodyFor(ulong player, string name)
     {
+        if (!CanMakeBodies) return null;
+
         if (!Bodies.TryGetValue(player, out var body)) Bodies[player] = body = _nextBody++;
 
         return body;
     }
 
-    public byte[] Save() => SaveBytes;
+    public byte[]? Save() => SaveBytes;
+
+    public byte[]? BodySave(long body) => BrokenBodies.Contains(body) ? null : BodyBytes(body);
 
     public void Run(long body, Command command) => Ran.Add((body, command));
+
+    public void RunOrder(long body, Order order) => Ordered.Add((body, order));
 
     public void Left(long body) => LeftBodies.Add(body);
 }

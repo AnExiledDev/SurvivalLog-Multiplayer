@@ -9,13 +9,17 @@ namespace Multiplayer.Core;
 public sealed class FriendWorld
 {
     private readonly Dictionary<long, PoseTrack> _tracks = new();
+    private readonly Queue<AgentBytes> _newBodies = new();
 
     public HostClock Clock { get; } = new();
 
     public ShowQueue Shows { get; } = new();
 
     /// <summary>Every character the host has sent a pose for.</summary>
-    public IEnumerable<long> Agents => _tracks.Keys;
+    public Dictionary<long, PoseTrack>.KeyCollection Agents => _tracks.Keys;
+
+    /// <summary>True when friends' characters arrived that the friend's copy hasn't made yet.</summary>
+    public bool HasNewBodies => _newBodies.Count > 0;
 
     /// <summary>The poses heard for <paramref name="agent"/>, or null when none were.</summary>
     public PoseTrack? Track(long agent) => _tracks.GetValueOrDefault(agent);
@@ -32,6 +36,19 @@ public sealed class FriendWorld
 
             track.Add(time, agent.Map, agent.Pose);
         }
+    }
+
+    /// <summary>A friend's character from the host, waiting for the friend's copy to make it.</summary>
+    public void Heard(AgentBytes agent) => _newBodies.Enqueue(agent);
+
+    /// <summary>The friends' characters that arrived since the last call, in the order they came.</summary>
+    public List<AgentBytes> TakeNewBodies()
+    {
+        var taken = new List<AgentBytes>(_newBodies);
+
+        _newBodies.Clear();
+
+        return taken;
     }
 
     public void Heard(Shows shows, double now)

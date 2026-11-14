@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Multiplayer.Core;
 
@@ -125,6 +126,10 @@ public sealed class FriendSession
             case Shows shows when State == FriendState.Playing:
                 World.Heard(shows, now);
                 break;
+            // Characters can come while the save still loads: the game makes them once the world is ready.
+            case AgentBytes agent when State is FriendState.Loading or FriendState.Playing:
+                World.Heard(agent);
+                break;
             case Pong pong:
                 RoundTripSeconds = unchecked(Stamp(now) - pong.Stamp) / 1000.0;
                 break;
@@ -160,6 +165,14 @@ public sealed class FriendSession
     public void Loaded()
     {
         if (State == FriendState.Loading) State = FriendState.Playing;
+    }
+
+    /// <summary>Sends the host the orders the friend gave their character. Orders given before the world is ready are dropped.</summary>
+    public void SendOrders(IReadOnlyList<Order> steps)
+    {
+        if (State != FriendState.Playing || steps.Count == 0) return;
+
+        _link.Send(_host, Protocol.Encode(new Orders(steps)), isReliable: true);
     }
 
     public void Quit()

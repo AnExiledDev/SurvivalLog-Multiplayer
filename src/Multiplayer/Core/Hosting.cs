@@ -8,7 +8,7 @@ namespace Multiplayer.Core;
 /// Runs a host over Steam, once a frame: lets in friends who are playing this game and hands what they send to the
 /// <see cref="HostSession"/>.
 /// </summary>
-public sealed class Hosting
+public sealed class Hosting : IHosting
 {
     /// <summary>How often the friends list is read again. Each read is a few calls into Steam per friend.</summary>
     public const double FriendsSeconds = 5;
@@ -20,7 +20,9 @@ public sealed class Hosting
     public const double AcceptSeconds = 1;
 
     private readonly IHostLink _link;
+    private readonly Action<ulong, byte[]> _heard;
     private List<ulong> _inGame = new();
+    private double _now;
     private double _nextFriends;
     private double _nextAccept;
 
@@ -30,6 +32,7 @@ public sealed class Hosting
         Session = session;
         _nextFriends = now;
         _nextAccept = now;
+        _heard = (player, bytes) => Session.Heard(player, bytes, _now);
 
         link.StartHosting(modVersion);
     }
@@ -52,7 +55,8 @@ public sealed class Hosting
             _nextAccept = now + AcceptSeconds;
         }
 
-        _link.Receive((player, bytes) => Session.Heard(player, bytes, now));
+        _now = now;
+        _link.Receive(_heard);
         Session.Tick(now);
     }
 

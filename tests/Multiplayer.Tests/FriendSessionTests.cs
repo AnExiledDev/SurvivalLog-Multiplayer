@@ -320,4 +320,66 @@ public class FriendSessionTests
         Assert.Empty(_link.Sent);
         Assert.Equal(EndReason.HostLeft, friend.Ended);
     }
+
+    [Fact]
+    public void Characters_sent_while_the_save_loads_wait_for_the_game_to_make_them()
+    {
+        var friend = Ask();
+        var body = new AgentBytes(Body, new byte[] { 1, 2, 3 });
+
+        Receive(friend, SaveBytes);
+        friend.Heard(HostId, Bytes(body), now: 1000);
+
+        Assert.Equal(FriendState.Loading, friend.State);
+        Assert.Equal(body.Save, Assert.Single(friend.World.TakeNewBodies()).Save);
+        Assert.Empty(friend.World.TakeNewBodies());
+    }
+
+    [Fact]
+    public void Characters_before_the_save_is_in_are_ignored()
+    {
+        var friend = Ask();
+
+        friend.Heard(HostId, Bytes(WelcomeFor(SaveBytes)), now: 1000);
+        friend.Heard(HostId, Bytes(new AgentBytes(Body, new byte[] { 1 })), now: 1000);
+
+        Assert.Empty(friend.World.TakeNewBodies());
+    }
+
+    [Fact]
+    public void Orders_go_to_the_host_on_the_reliable_channel_once_playing()
+    {
+        var friend = Playing(Ask());
+        var steps = new Order[] { new QueueAction(1, -1, Pose.Origin), new StartQueued() };
+
+        _link.Take();
+        friend.SendOrders(steps);
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(steps, Assert.IsType<Orders>(sent.Message).Steps);
+        Assert.True(sent.IsReliable);
+    }
+
+    [Fact]
+    public void Orders_before_the_world_is_ready_are_not_sent()
+    {
+        var friend = Ask();
+
+        Receive(friend, SaveBytes);
+        _link.Take();
+        friend.SendOrders(new Order[] { new StartQueued() });
+
+        Assert.Empty(_link.Sent);
+    }
+
+    [Fact]
+    public void No_orders_means_no_message()
+    {
+        var friend = Playing(Ask());
+
+        _link.Take();
+        friend.SendOrders(Array.Empty<Order>());
+
+        Assert.Empty(_link.Sent);
+    }
 }

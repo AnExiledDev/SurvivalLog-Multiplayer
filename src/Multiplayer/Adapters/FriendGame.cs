@@ -1,0 +1,474 @@
+using System;
+using System.Collections.Generic;
+using ExiledToolkit.Game;
+using GameCore.HotUpdate;
+using GameCore.HotUpdate.Battle.Logic;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using Multiplayer.Core;
+using UnityEngine;
+using Pose = Multiplayer.Core.Pose;
+using MapSearcher = Il2CppSystem.Collections.Generic.Dictionary<long, long>;
+
+namespace Multiplayer.Adapters;
+
+/// <summary>
+/// A friend's game while joined. It loads the host's save, then stops that world from running: the host's game
+/// decides everything, and this copy only puts characters where the host says and plays what the host's models
+/// played. The friend's clicks don't move anyone here; they go to the host as orders for the friend's character.
+/// </summary>
+internal sealed class FriendGame : IFriendGame
+{
+    /// <summary>A loaded world that stayed the same this long, and is running, is ready.</summary>
+    private const double SettledSeconds = 2;
+
+    /// <summary>A loaded world that stayed the same this long is ready even if it never started running.</summary>
+    private const double SettledAnywaySeconds = 6;
+
+    private const double RetryEvery = 1;
+    private const double DropEvery = 1;
+    private const string FillingIds = "matching the host's ids to this copy's";
+    private const string SendingInput = "sending the friend's click to the host";
+
+    private static FriendGame? _joined;
+    private static PatchKit? _hooks;
+
+    private readonly Action<string> _log;
+    private readonly Action<string, string> _tell;
+    private readonly IdTable _ids = new();
+    private readonly OrderOutbox _outbox = new();
+    private readonly Dictionary<long, Puppet> _puppets = new();
+    private readonly Dictionary<long, double> _missing = new();
+    private readonly List<ShowEvent> _due = new();
+    private readonly Func<long, long?> _localId;
+    private FriendSession? _session;
+    private byte[]? _save;
+    private bool _isLoading;
+    private IntPtr _world;
+    private double _settledSince;
+    private long _mine;
+    private UserComponent? _myUser;
+    private double _nextDrop;
+    private int _showFailures;
+    private int _moveFailures;
+
+    /// <param name="tell">Shows the player a message: a title and a line under it.</param>
+    public FriendGame(Action<string> log, Action<string, string> tell)
+    {
+        _log = log;
+        _tell = tell;
+        _localId = _ids.Local;
+    }
+
+    public static void Apply(PatchKit hooks)
+    {
+        _hooks = hooks;
+
+        hooks.Patch(typeof(FriendGame), typeof(PowerManager), nameof(PowerManager.RemapInstanceIds), new[] { typeof(MapSearcher) },
+            prefix: nameof(FillIds), done: "hooked PowerManager.RemapInstanceIds", consequence: "a friend's copy can't tell which agent the host means");
+        hooks.Patch(typeof(FriendGame), typeof(ActionCacheComponent), nameof(ActionCacheComponent.AddAction),
+            new[] { typeof(int), typeof(long), typeof(Vector3), typeof(Quaternion), typeof(int), typeof(long) },
+            prefix: nameof(SendAction), done: "hooked ActionCacheComponent.AddAction", consequence: "a friend's clicks do nothing");
+        hooks.Patch(typeof(FriendGame), typeof(ActionCacheComponent), nameof(ActionCacheComponent.DoActionCache), new[] { typeof(ActionSourceType) },
+            prefix: nameof(SendStart), done: "hooked ActionCacheComponent.DoActionCache", consequence: "a friend's clicks do nothing");
+        hooks.Patch(typeof(FriendGame), typeof(ActionCacheComponent), nameof(ActionCacheComponent.ClearActionCache), Type.EmptyTypes,
+            prefix: nameof(SendClear), done: "hooked ActionCacheComponent.ClearActionCache", consequence: "a friend's character may finish what it was doing before a new click");
+        hooks.Patch(typeof(FriendGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnMapJumpRequest), new[] { typeof(int) },
+            prefix: nameof(SendMapJump), done: "hooked BattleLogicWorld.OnMapJumpRequest", consequence: "a friend can't change map from the map view");
+        hooks.Patch(typeof(FriendGame), typeof(InputPositionComponent), nameof(InputPositionComponent.TryUpdateMoveTargetInPlace),
+            new[] { typeof(BaseAgent), typeof(TransformComponent), typeof(Vector3) },
+            prefix: nameof(NeverMoveHere), done: "hooked InputPositionComponent.TryUpdateMoveTargetInPlace", consequence: "a friend's second click while walking may not reach the host");
+    }
+
+    /// <summary>The world the host's save opened in here, or zero before it opened.</summary>
+    public IntPtr World => _world;
+
+    public void Attach(FriendSession session)
+    {
+        _session = session;
+        _joined = this;
+    }
+
+    public void Load(byte[] save, long body) => _save = save;
+
+    /// <summary>Over when the session ended; the world stays stopped until the friend quits to the title.</summary>
+    public void Stop()
+    {
+        if (_joined == this) _joined = null;
+
+        _puppets.Clear();
+        _isLoading = false;
+    }
+
+    public void Frame(double now)
+    {
+        if (_session == null) return;
+
+        if (_save != null)
+        {
+            Open(_save, now);
+            return;
+        }
+
+        switch (_session.State)
+        {
+            case FriendState.Loading when _isLoading:
+                WaitForWorld(_session, now);
+                break;
+
+            case FriendState.Playing:
+                Play(_session, now);
+                break;
+        }
+    }
+
+    private void Open(byte[] save, double now)
+    {
+        _save = null;
+        _ids.Clear();
+        _isLoading = true;
+        _world = IntPtr.Zero;
+        _settledSince = now;
+
+        var problem = Saves.PlayHostSave(save);
+
+        if (problem == null)
+        {
+            _log($"Opening the host's save ({save.Length} bytes)");
+            return;
+        }
+
+        _isLoading = false;
+        _tell(Text.T("Couldn't open the host's save", "无法打开主机的存档"), problem);
+        _log($"Couldn't open the host's save: {problem}");
+        _session?.Quit();
+    }
+
+    private void WaitForWorld(FriendSession session, double now)
+    {
+        var world = Game.World;
+        var pointer = Game.WorldPointer;
+
+        if (pointer != _world)
+        {
+            _world = pointer;
+            _settledSince = now;
+            return;
+        }
+
+        if (world?._AgentManager is not { } agents || agents.GetLeadingRole() is not { _transformComponent: not null } host || Game.MapOf(host) <= 0) return;
+
+        var settled = now - _settledSince;
+
+        if (settled < SettledSeconds || (!world._IsUpdate_k__BackingField && settled < SettledAnywaySeconds)) return;
+
+        _isLoading = false;
+        Bodies.Use(agents);
+        session.Loaded();
+        _log($"The host's world is in: {_ids.Count} agents matched to the host's");
+    }
+
+    private void Play(FriendSession session, double now)
+    {
+        if (Game.WorldPointer != _world || Game.World is not { } world || world._AgentManager is not { } agents)
+        {
+            _log("The host's world was closed here");
+            _tell(Text.T("Left the host's game", "已离开主机的游戏"), Text.T("This copy left the host's world.", "这个游戏离开了主机的世界。"));
+            session.Quit();
+            return;
+        }
+
+        // The host's game runs everything, so this copy's world never runs on its own.
+        world._IsUpdate_k__BackingField = false;
+
+        if (session.World.HasNewBodies) MakeBodies(session, agents);
+        if (_mine == 0) TakeSeat(session, agents);
+
+        if (session.World.Clock.ShowTime(now) is { } showTime)
+        {
+            PlacePuppets(session.World, agents, showTime, now);
+            PlayShows(session.World, showTime);
+
+            if (now >= _nextDrop)
+            {
+                _nextDrop = now + DropEvery;
+                session.World.DropBefore(showTime);
+            }
+        }
+
+        if (!_outbox.IsEmpty) session.SendOrders(_outbox.Take());
+    }
+
+    /// <summary>Friends' characters aren't in the host's save, so each comes on its own and is made here.</summary>
+    private void MakeBodies(FriendSession session, AgentManager agents)
+    {
+        foreach (var body in session.World.TakeNewBodies())
+        {
+            try
+            {
+                MakeBody(agents, body);
+            }
+            catch (Exception ex)
+            {
+                _log($"Couldn't make character {body.Agent} from the host: {ex}");
+            }
+        }
+    }
+
+    private void MakeBody(AgentManager agents, AgentBytes body)
+    {
+        var save = MemoryPackToolsExpand.DeserializeObject<AgentSave>(new Il2CppStructArray<byte>(body.Save));
+
+        if (save == null)
+        {
+            _log($"Character {body.Agent} from the host can't be read");
+            return;
+        }
+
+        if (_ids.Local(body.Agent) is { } known && agents.GetAgent(known) is { } existing)
+        {
+            Game.LoadOnto(existing, save);
+            return;
+        }
+
+        if (agents.GetLeadingRole() is not { _transformComponent: { } near } host || Game.World?._GameTimeManager is not { } time) return;
+
+        var made = Bodies.Create(agents, save._AgentConfigId_k__BackingField, Game.MapOf(host), near.Position, near.Rotation, time.WorldStateType);
+
+        if (made == null)
+        {
+            _log($"The game made no character for {body.Agent} from the host");
+            return;
+        }
+
+        Game.LoadOnto(made, save);
+        _ids.Add(body.Agent, made.InstanceId);
+        _missing.Remove(body.Agent);
+        _log($"Made the host's character {body.Agent} here as {made.InstanceId}");
+    }
+
+    /// <summary>Once the friend's character is here, the friend plays it instead of the host's character.</summary>
+    private void TakeSeat(FriendSession session, AgentManager agents)
+    {
+        if (session.Body is not { } body || _ids.Local(body) is not { } local) return;
+        if (agents.GetAgent(local)?.TryCast<LeadingRole>() is not { } mine || agents.GetLeadingRole() is not { } host) return;
+
+        Game.HandPlayerEvents(agents, host, mine);
+        _mine = local;
+        _myUser = mine.GetAgentComponent<UserComponent>();
+        _log($"Playing as character {local} (the host's {body})");
+        _tell(Text.T("Joined", "已加入"), Text.T("You are in the host's game.", "你已进入主机的游戏。"));
+    }
+
+    private void PlacePuppets(FriendWorld world, AgentManager agents, double showTime, double now)
+    {
+        foreach (var hostId in world.Agents)
+        {
+            if (world.Track(hostId)?.At(showTime) is not { } placed) continue;
+            if (PuppetFor(agents, hostId, now) is not { } puppet) continue;
+
+            try
+            {
+                Place(puppet, placed);
+            }
+            catch (Exception ex)
+            {
+                _moveFailures++;
+
+                if (_moveFailures == 1) _log($"Couldn't move character {hostId}: {ex}");
+            }
+        }
+    }
+
+    private Puppet? PuppetFor(AgentManager agents, long hostId, double now)
+    {
+        if (_puppets.TryGetValue(hostId, out var puppet)) return puppet;
+        if (_missing.TryGetValue(hostId, out var retryAt) && now < retryAt) return null;
+
+        if (_ids.Local(hostId) is not { } local || agents.GetAgent(local) is not { _transformComponent: { } move } agent)
+        {
+            // Zombies aren't in the save, and anything made on the host after the save was sent isn't here either.
+            _missing[hostId] = now + RetryEvery;
+            return null;
+        }
+
+        move.StopMove();
+
+        puppet = new Puppet(local, move, agent.GetAgentComponent<UserComponent>(), agent._ShowInstanceId_k__BackingField, Game.MapOf(agent));
+        _puppets[hostId] = puppet;
+        _missing.Remove(hostId);
+
+        return puppet;
+    }
+
+    private void Place(Puppet puppet, Placed placed)
+    {
+        if (puppet.Applied != placed.Pose)
+        {
+            puppet.Move.TeleportTo(Game.SpotOf(placed.Pose), Game.FacingOf(placed.Pose));
+            puppet.Applied = placed.Pose;
+        }
+
+        if (placed.Map > 0 && placed.Map != puppet.Map && puppet.User != null) ChangeMap(puppet, placed.Map);
+    }
+
+    /// <summary>
+    /// The friend's character changing map changes the friend's view, the way the game does for the player. Anyone
+    /// else's only moves their model to that floor.
+    /// </summary>
+    private void ChangeMap(Puppet puppet, int map)
+    {
+        var old = puppet.Map;
+
+        puppet.Map = map;
+
+        if (puppet.Local == _mine)
+        {
+            puppet.User!.SetMapConfigId(map, true);
+
+            if (FloorRouteHelper.GetRoute(old, map) is { Count: > 0 }) EventDispatcherTools.NotifyGlobal<int, int>(EnumNotify_MapJump.FloorChanged, map, old);
+
+            return;
+        }
+
+        puppet.User!.SetMapConfigId(map, false);
+        EventDispatcherTools.NotifyGlobal<long, int>(EnumNotify_Show.UpdateAgentFloorShow, puppet.ShowId, map);
+    }
+
+    private void PlayShows(FriendWorld world, double showTime)
+    {
+        _due.Clear();
+        world.Shows.TakeDue(showTime, _due);
+
+        foreach (var shown in _due)
+        {
+            try
+            {
+                ShowRelay.Play(shown, _localId);
+            }
+            catch (Exception ex)
+            {
+                _showFailures++;
+
+                if (_showFailures == 1) _log($"Couldn't show {shown}: {ex}");
+            }
+        }
+
+        _due.Clear();
+    }
+
+    private bool IsMine(long agent) => _mine != 0 && agent == _mine;
+
+    // ---- Hooks ----
+
+    private static void FillIds(MapSearcher __0)
+    {
+        if (_joined is not { _isLoading: true } game) return;
+
+        try
+        {
+            foreach (var pair in __0) game._ids.Add(pair.Key, pair.Value);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(FillingIds, ex);
+        }
+    }
+
+    /// <summary>An action the friend's click added for their character goes to the host instead of the queue here.</summary>
+    private static bool SendAction(ActionCacheComponent __instance, int __0, long __1, Vector3 __2, Quaternion __3, int __4)
+    {
+        if (_joined == null) return true;
+
+        try
+        {
+            var game = _joined;
+
+            if (!game.IsMine(__instance._ownerInstanceId_k__BackingField)) return true;
+
+            if (__0 == QueueAction.MapJump)
+            {
+                var user = game._myUser;
+                var map = __4 > 0 ? __4 : user?._NextJumpMapId_k__BackingField ?? 0;
+
+                game._outbox.GoToMap(map, user?._MapConfigId_k__BackingField ?? 0);
+
+                return false;
+            }
+
+            game._outbox.QueueAction(__0, __1, Game.PoseOf(__2, __3), game._ids, __instance._PendingClickedFuncId_k__BackingField, __4);
+
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(SendingInput, ex);
+
+            return false;
+        }
+    }
+
+    private static bool SendStart(ActionCacheComponent __instance, ref long __result)
+    {
+        if (_joined is not { } game || !game.IsMine(__instance._ownerInstanceId_k__BackingField)) return true;
+
+        game._outbox.StartQueued();
+        __result = 0;
+
+        return false;
+    }
+
+    private static bool SendClear(ActionCacheComponent __instance)
+    {
+        if (_joined is not { } game || !game.IsMine(__instance._ownerInstanceId_k__BackingField)) return true;
+
+        game._outbox.ClearQueued();
+
+        return false;
+    }
+
+    private static bool SendMapJump(int __0)
+    {
+        if (_joined is not { _mine: not 0 } game) return true;
+
+        game._outbox.GoToMap(__0, game._myUser?._MapConfigId_k__BackingField ?? 0);
+
+        return false;
+    }
+
+    /// <summary>
+    /// A click while already walking would just move the walk's end here. Saying no makes the game add a walking action
+    /// instead, which goes to the host.
+    /// </summary>
+    private static bool NeverMoveHere(BaseAgent __0, ref bool __result)
+    {
+        if (_joined is not { } game || __0 == null || !game.IsMine(__0.InstanceId)) return true;
+
+        __result = false;
+
+        return false;
+    }
+
+    private sealed class Puppet
+    {
+        public Puppet(long local, TransformComponent move, UserComponent? user, long showId, int map)
+        {
+            Local = local;
+            Move = move;
+            User = user;
+            ShowId = showId;
+            Map = map;
+        }
+
+        public long Local { get; }
+
+        public TransformComponent Move { get; }
+
+        public UserComponent? User { get; }
+
+        public long ShowId { get; }
+
+        public int Map { get; set; }
+
+        public Pose? Applied { get; set; }
+    }
+}

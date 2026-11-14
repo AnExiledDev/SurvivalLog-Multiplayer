@@ -1,3 +1,45 @@
 # Multiplayer settings
 
-This version has no settings yet.
+Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created the first time the game starts with the mod. Change them in game on the Mod Manager's Mods screen, or edit the file while the game is closed. Delete the file to get the defaults back.
+
+## Local network
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `Address` | `127.0.0.1` | The IP address of the host to join. `127.0.0.1` is this PC, for a second copy of the game on the same PC. For a friend on your home network, use the address the host's "Hosting" message shows. Read each time you press Join by IP. |
+| `Port` | `27960` | The port the host listens on, and the port Join by IP connects to. Both players need the same number. A change while hosting applies the next time you host. Any value from `1024` to `65535`. |
+
+## Player
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `Name` | blank | The name the host sees for you. Blank uses your Windows user name. The host keeps your character under this name, so joining again with the same name gets the same character back. Up to 32 letters. Read each time you press Join by IP. |
+
+## Hosting
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `MostFriends` | `3` | How many friends can be in your game at once. A change while hosting applies at once to the next friend who joins. Any value from `1` to `7`. |
+
+# 多人联机设置
+
+设置保存在 `BepInEx\config\com.dev.survivallog.multiplayer.cfg`，第一次带着本模组启动游戏时生成。可以在游戏里的 Mod Manager「模组」页面修改，也可以在关闭游戏后编辑这个文件。删除这个文件即可恢复默认值。
+
+## 局域网
+
+| 设置 | 默认值 | 作用 |
+| --- | --- | --- |
+| `Address` | `127.0.0.1` | 要加入的主机的 IP 地址。`127.0.0.1` 是这台电脑，用于同一台电脑上的第二个游戏。要加入同一个家庭网络里的朋友，请填主机的「正在开主机」消息里显示的地址。每次按「通过 IP 加入」时读取。 |
+| `Port` | `27960` | 主机监听的端口，也是「通过 IP 加入」连接的端口。双方需要填同一个数字。开主机时修改，会在下次开主机时生效。可以是 `1024` 到 `65535` 之间的任意值。 |
+
+## 玩家
+
+| 设置 | 默认值 | 作用 |
+| --- | --- | --- |
+| `Name` | 空 | 主机看到的你的名字。留空则使用 Windows 用户名。主机按这个名字保留你的角色，用同一个名字再次加入会拿回同一个角色。最多 32 个字。每次按「通过 IP 加入」时读取。 |
+
+## 开主机
+
+| 设置 | 默认值 | 作用 |
+| --- | --- | --- |
+| `MostFriends` | `3` | 最多可以同时进入你的游戏的朋友数量。开主机时修改，会立刻对下一个加入的朋友生效。可以是 `1` 到 `7` 之间的任意值。 |

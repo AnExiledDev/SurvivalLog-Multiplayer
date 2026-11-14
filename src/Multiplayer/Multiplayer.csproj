@@ -16,6 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Include="$(BepInExCore)\0Harmony.dll" Private="false" />
     <Reference Include="$(BepInExCore)\BepInEx.Core.dll" Private="false" />
     <Reference Include="$(BepInExCore)\BepInEx.Unity.IL2CPP.dll" Private="false" />
     <Reference Include="$(BepInExCore)\Il2CppInterop.Runtime.dll" Private="false" />
@@ -31,7 +32,7 @@
   <!-- What the Mod Manager's Mods screen shows about this mod. -->
   <ItemGroup>
     <AssemblyMetadata Include="ModManager.Name" Value="Multiplayer&#10;多人联机" />
-    <AssemblyMetadata Include="ModManager.Description" Value="Play Survival Log with friends. Early in development: this version can't connect to anyone yet, and does nothing in game.&#10;和朋友一起玩《Survival Log》。目前处于开发早期：这个版本还不能连接任何人，在游戏里也没有任何作用。" />
+    <AssemblyMetadata Include="ModManager.Description" Value="Play Survival Log with friends over the local network. Host from the pause menu, join by IP from the title screen. Early in development: trips and zombies don't work yet.&#10;和朋友通过局域网一起玩《Survival Log》。在暂停菜单开主机，在标题画面通过 IP 加入。目前处于开发早期：探索和丧尸还不能用。" />
     <AssemblyMetadata Include="ModManager.Author" Value="AnExiledDev" />
     <AssemblyMetadata Include="ModManager.Category" Value="Gameplay" />
     <AssemblyMetadata Include="ModManager.GameVersion" Value="1.1.21271" />

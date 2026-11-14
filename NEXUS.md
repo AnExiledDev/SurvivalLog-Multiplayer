@@ -1,18 +1,44 @@
 Name: Multiplayer
-Summary: Play Survival Log with friends. One player hosts, friends join over Steam with their own character, and everyone lives through the same days, weather and zombies. Trips take everyone along. It is early in development: this version can't connect to anyone yet and does nothing in game. Everyone will need the same version of the mod and the game.
+Summary: Play Survival Log with a friend over the local network. One player hosts from the pause menu, a friend joins by IP from the title screen and plays their own character in the host's world. Early in development: trips end hosting and zombies don't show for the friend yet. Steam joining comes later. Everyone needs the same version of the mod and the game.
 
 Description (BBCode):
-Play Survival Log with friends. One player hosts, and friends join that world over Steam, each with their own character.
+Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-[b]Multiplayer is early in development.[/b] Version 0.5.0 can't connect to anyone yet and does nothing in game. It holds the groundwork: the messages the games will send each other, and how the host's save gets to a friend who joins.
+[b]Multiplayer is early in development.[/b] Version 0.6.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
-[size=5]How it will work[/size]
+[size=5]How to play[/size]
+[list=1]
+[*]The host loads a run, opens the pause menu and presses [b]Host on local network[/b]. A message shows the address and port friends join at.[/*]
+[*]The friend sets [font=Courier New]Address[/font] in Multiplayer's settings to that address, and [font=Courier New]Port[/font] to the same port. The defaults, [font=Courier New]127.0.0.1[/font] and [font=Courier New]27960[/font], are right for a second copy on the host's PC.[/*]
+[*]The friend presses [b]Join by IP[/b] on the title screen. Their game gets the host's save and opens it, and they play a new character that starts next to the host's.[/*]
+[*]To stop, the host presses [b]Stop hosting[/b] in the pause menu, and a friend presses [b]Leave multiplayer[/b]. A friend who left quits to the title to play their own saves again.[/*]
+[/list]
+
+[size=5]How it works[/size]
 [list]
-[*][b]The host runs the world[/b]: the host plays like normal, and the host's game decides time, weather, zombies, loot, and the result of everything anyone does.[/*]
-[*][b]Friends join the host's save[/b]: a friend who joins gets a copy of the host's save, then sees what the host's game sends: where everyone is and what they are doing.[/*]
-[*][b]Everyone sees the same world[/b]: when a friend does something, their game asks the host's game to do it for them.[/*]
-[*][b]Trips take everyone along[/b]: when the host goes on a trip, everyone goes.[/*]
+[*][b]The host runs the world[/b]: the host's game decides time, weather, zombies, loot, and the result of everything anyone does.[/*]
+[*][b]Friends see the same world[/b]: a friend's game shows where everyone is and what they're doing, and sends the friend's clicks to the host's game, which does them.[/*]
+[*][b]Your saves stay yours[/b]: a friend plays a copy of the host's save, kept apart from their own saves. It never shows in their save list or replaces their Continue.[/*]
 [*][b]Same version for everyone[/b]: everyone needs the same version of Multiplayer and of the game. A friend on a different version is told which one the host has.[/*]
+[/list]
+
+[size=5]Two copies on one PC[/size]
+To try it by yourself, run a second copy of the game next to the Steam one:
+[list=1]
+[*]Copy the whole game folder somewhere else, for example [font=Courier New]D:\SurvivalLog-2[/font].[/*]
+[*]In the copy, next to [font=Courier New]SurvivalLog.exe[/font], make a text file named [font=Courier New]steam_appid.txt[/font] that holds just [font=Courier New]4164790[/font].[/*]
+[*]Start the copy's [font=Courier New]SurvivalLog.exe[/font] directly, not through Steam. Steam has to be running.[/*]
+[*]Host in one copy, then press [b]Join by IP[/b] in the other.[/*]
+[/list]
+Windows may ask whether to let the game through the firewall. Either answer works on one PC. Between two PCs, allow it on private networks.
+
+[size=5]What doesn't work yet[/size]
+[list]
+[*]Trips, and loading another save, end hosting.[/*]
+[*]A friend doesn't see zombies, or anything else that appears after they joined.[/*]
+[*]On a friend's screen, their needs and the clock don't move, and the list of queued actions stays empty.[/*]
+[*]A friend's character stays in the host's run after they leave, and isn't kept in the host's save.[/*]
+[*]Joining over Steam.[/*]
 [/list]
 
 [size=5]Requirements[/size]
@@ -32,10 +58,16 @@ Play Survival Log with friends. One player hosts, and friends join that world ov
 [/list]
 
 [size=5]Uninstall[/size]
-Delete [font=Courier New]Multiplayer.dll[/font] from the [font=Courier New]BepInEx\plugins[/font] folder. This version adds nothing to your save.
+Delete [font=Courier New]Multiplayer.dll[/font] from the [font=Courier New]BepInEx\plugins[/font] folder. This version adds nothing to your save: friends' characters are left out of it.
 
 [size=5]Configuration[/size]
-This version has no settings yet.
+To change settings, edit [font=Courier New]BepInEx\config\com.dev.survivallog.multiplayer.cfg[/font] while the game is closed, or do it in game on the Mod Manager's Mods screen.
+[list]
+[*][b]Address[/b] (default [font=Courier New]127.0.0.1[/font]): the IP address of the host to join.[/*]
+[*][b]Port[/b] (default [font=Courier New]27960[/font]): the port the host listens on and Join by IP connects to. Both players need the same number.[/*]
+[*][b]Name[/b] (default blank, your Windows user name): the name the host sees for you. Joining again with the same name gets the same character back.[/*]
+[*][b]MostFriends[/b] (default [font=Courier New]3[/font]): how many friends can be in your game at once, from 1 to 7.[/*]
+[/list]
 
 [size=5]Feedback[/size]
 Found a bug or have an idea? Come say hi on the [url=https://discord.gg/trTsyxUFqg]Core Directive Discord[/url], or post in this page's Posts tab. For bugs, please include [font=Courier New]BepInEx\LogOutput.log[/font].
@@ -47,17 +79,43 @@ Open source under MIT.
 [line]
 [size=5]简体中文[/size]
 
-和朋友一起玩《Survival Log》。由一名玩家开主机，朋友们通过 Steam 加入这个世界，每人操控自己的角色。
+和朋友一起玩《Survival Log》。由一名玩家开主机，朋友们加入这个世界，每人操控自己的角色。
 
-[b]多人联机目前处于开发早期。[/b]0.5.0 版还不能连接任何人，在游戏里也没有任何作用。这个版本只打好了基础：各个玩家的游戏之间要互相发送的消息，以及朋友加入时如何把主机的存档发给他。
+[b]多人联机目前处于开发早期。[/b]0.6.0 版通过局域网连接：同一个家庭网络里的两台电脑，或者同一台电脑上的两个游戏。通过 Steam 加入以后再做。很多功能还不能用（见下文），所以请备份你开主机用的存档。
 
-[size=5]以后会怎样运作[/size]
+[size=5]怎么玩[/size]
+[list=1]
+[*]主机载入一局游戏，打开暂停菜单，点「在局域网开主机」。消息会显示朋友加入用的地址和端口。[/*]
+[*]朋友在多人联机的设置里把 [font=Courier New]Address[/font] 填成这个地址，把 [font=Courier New]Port[/font] 填成同一个端口。默认值 [font=Courier New]127.0.0.1[/font] 和 [font=Courier New]27960[/font] 适用于主机电脑上的第二个游戏。[/*]
+[*]朋友在标题画面点「通过 IP 加入」。他的游戏会收到主机的存档并打开，他操控一个新角色，出现在主机的角色旁边。[/*]
+[*]要结束时，主机在暂停菜单点「停止开主机」，朋友点「离开联机」。离开后的朋友退回标题画面，就能再玩自己的存档。[/*]
+[/list]
+
+[size=5]运作方式[/size]
 [list]
-[*][b]主机掌管整个世界[/b]：主机像平常一样玩，时间、天气、丧尸、战利品，以及每个人所做事情的结果，都由主机的游戏决定。[/*]
-[*][b]朋友加入主机的存档[/b]：朋友加入时会收到一份主机存档的副本，然后看到主机的游戏发来的内容：每个人在哪里、在做什么。[/*]
-[*][b]大家看到的是同一个世界[/b]：朋友做一件事时，他的游戏会请主机的游戏替他去做。[/*]
-[*][b]探索时大家一起去[/b]：主机出发探索时，所有人都会一起去。[/*]
+[*][b]主机掌管整个世界[/b]：时间、天气、丧尸、战利品，以及每个人所做事情的结果，都由主机的游戏决定。[/*]
+[*][b]大家看到同一个世界[/b]：朋友的游戏显示每个人在哪里、在做什么，并把朋友的点击发给主机的游戏，由主机的游戏去做。[/*]
+[*][b]你的存档不受影响[/b]：朋友玩的是主机存档的副本，和他自己的存档分开保存，不会出现在他的存档列表里，也不会替换他的「继续游戏」。[/*]
 [*][b]所有人用同一个版本[/b]：每个人的多人联机模组和游戏版本都必须相同。版本不同的朋友会被告知主机用的是哪个版本。[/*]
+[/list]
+
+[size=5]一台电脑上的两个游戏[/size]
+想自己试一试，可以在 Steam 版旁边再运行一个游戏：
+[list=1]
+[*]把整个游戏目录复制到别的地方，例如 [font=Courier New]D:\SurvivalLog-2[/font]。[/*]
+[*]在复制出来的目录里，[font=Courier New]SurvivalLog.exe[/font] 旁边新建一个名为 [font=Courier New]steam_appid.txt[/font] 的文本文件，内容只写 [font=Courier New]4164790[/font]。[/*]
+[*]直接运行复制目录里的 [font=Courier New]SurvivalLog.exe[/font]，不要通过 Steam 启动。Steam 需要保持运行。[/*]
+[*]在一个游戏里开主机，然后在另一个游戏里点「通过 IP 加入」。[/*]
+[/list]
+Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上怎么选都可以；两台电脑之间请允许专用网络。
+
+[size=5]还不能用的功能[/size]
+[list]
+[*]探索和读取其他存档会结束开主机。[/*]
+[*]朋友看不到丧尸，也看不到他加入之后才出现的其他东西。[/*]
+[*]在朋友的画面上，他的需求和时钟不会变化，行动队列也是空的。[/*]
+[*]朋友离开后，他的角色会留在主机的这局游戏里，也不会保存在主机的存档中。[/*]
+[*]通过 Steam 加入。[/*]
 [/list]
 
 [size=5]需求[/size]
@@ -77,10 +135,16 @@ Open source under MIT.
 [/list]
 
 [size=5]卸载[/size]
-从 [font=Courier New]BepInEx\plugins[/font] 文件夹中删除 [font=Courier New]Multiplayer.dll[/font]。这个版本不会往你的存档里添加任何东西。
+从 [font=Courier New]BepInEx\plugins[/font] 文件夹中删除 [font=Courier New]Multiplayer.dll[/font]。这个版本不会往你的存档里添加任何东西：朋友的角色不会写进存档。
 
 [size=5]配置[/size]
-这个版本还没有任何设置。
+要修改设置，可以在关闭游戏后编辑 [font=Courier New]BepInEx\config\com.dev.survivallog.multiplayer.cfg[/font]，也可以在游戏里的 Mod Manager「模组」页面修改。
+[list]
+[*][b]Address[/b]（默认 [font=Courier New]127.0.0.1[/font]）：要加入的主机的 IP 地址。[/*]
+[*][b]Port[/b]（默认 [font=Courier New]27960[/font]）：主机监听、「通过 IP 加入」连接的端口。双方需要填同一个数字。[/*]
+[*][b]Name[/b]（默认留空，即 Windows 用户名）：主机看到的你的名字。用同一个名字再次加入会拿回同一个角色。[/*]
+[*][b]MostFriends[/b]（默认 [font=Courier New]3[/font]）：最多可以同时进入你游戏的朋友数量，1 到 7。[/*]
+[/list]
 
 [size=5]反馈[/size]
 发现 bug 或有好点子？欢迎来 [url=https://discord.gg/trTsyxUFqg]Core Directive Discord[/url] 打个招呼，或在本页的「Posts」标签里发帖。报告 bug 时，请附上 [font=Courier New]BepInEx\LogOutput.log[/font]。

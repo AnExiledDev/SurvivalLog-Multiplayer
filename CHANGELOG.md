@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0
+
+- You can now play together over the local network, with no Steam needed. The host presses Host on local network in the pause menu, and a friend presses Join by IP on the title screen.
+- The friend gets a copy of the host's save and plays their own character, which starts next to the host's. The host's game runs everything. The friend's game shows where everyone is and what they're doing, and sends the friend's clicks to the host's game.
+- A second copy of the game on the same PC can join at 127.0.0.1, so you can try it by yourself. The README says how to set up the copy.
+- New settings: Address, Port, Name and MostFriends.
+- Still early. Trips and loading another save end hosting. A friend doesn't see zombies or anything else that appears after they joined, and their needs and clock don't move on their screen.
+- Made for Survival Log 1.1.21271.
+
 ## 0.5.0
 
 - Still early. It can't connect to anyone yet and does nothing in game.

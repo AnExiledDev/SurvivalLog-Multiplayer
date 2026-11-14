@@ -1,5 +1,9 @@
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
+using ExiledToolkit.Game;
+using ExiledToolkit.Kit;
+using HarmonyLib;
+using Multiplayer.Adapters;
 
 namespace Multiplayer;
 
@@ -8,14 +12,32 @@ namespace Multiplayer;
 public sealed class Plugin : BasePlugin
 {
     private const string Guid = "com.dev.survivallog.multiplayer";
-    private const string Version = "0.5.0";
+    private const string Version = "0.6.0";
 
-    /// <summary>Exiled's Toolkit: the mod reaches the game's save manager through it.</summary>
+    /// <summary>Exiled's Toolkit: menu buttons, messages, hooks, the log and live settings come from it.</summary>
     private const string ToolkitGuid = "com.dev.survivallog.exiledtoolkit";
     private const string ToolkitVersion = ">=0.21.0";
 
     public override void Load()
     {
-        Log.LogInfo($"===== Multiplayer {Version} started. This version can't connect to anyone yet.");
+        // Written at once, so the lines just before a crash are in the file.
+        var log = new ModLog(Log, "multiplayer.log") { WritesAtOnce = true };
+
+        log.Write($"===== Multiplayer {Version} started");
+
+        var hooks = new PatchKit(new Harmony(Guid), log.Write);
+
+        Bodies.Apply(hooks, log.Write);
+        HostGame.Apply(hooks);
+        ShowRelay.Apply(hooks);
+        FriendGame.Apply(hooks);
+        log.Write($"{ShowRelay.Hooked} of {ShowRelay.HookCount} animation hooks in; hosting {(HostGame.CanHost ? "can" : "can't")} start");
+
+        var session = new Session(Settings.Bind(Config), Version, log.Write);
+
+        session.AddButtons();
+        session.WatchSettings();
+        Ticker.Use(session, log.Write);
+        AddComponent<Ticker>();
     }
 }

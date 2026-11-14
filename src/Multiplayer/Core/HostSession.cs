@@ -1,20 +1,28 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace Multiplayer.Core;
 
 /// <summary>What the host's side needs from the host's game.</summary>
 public interface IHostGame
 {
-    /// <summary>The character a friend plays, as an agent id: the one they had last time, or a new one.</summary>
-    long BodyFor(ulong player, string name);
+    /// <summary>
+    /// The character a friend plays, as an agent id: the one they had last time, or a new one. Null when the game
+    /// couldn't make one.
+    /// </summary>
+    long? BodyFor(ulong player, string name);
 
-    /// <summary>The host's game saved to bytes, with every friend's character in it.</summary>
-    byte[] Save();
+    /// <summary>The host's game saved to bytes, or null when saving failed. Friends' characters are left out of it.</summary>
+    byte[]? Save();
+
+    /// <summary>One friend's character saved to bytes, the way the game saves any character, or null when that failed.</summary>
+    byte[]? BodySave(long body);
 
     /// <summary>Runs something a friend did on a screen, as their character.</summary>
     void Run(long body, Command command);
+
+    /// <summary>Gives a friend's character an order the friend gave it.</summary>
+    void RunOrder(long body, Order order);
 
     /// <summary>A friend left or was dropped. The game decides what happens to their character now.</summary>
     void Left(long body);
@@ -43,6 +51,9 @@ public sealed class Friend
 
     internal Queue<SaveChunk> Unsent { get; }
 
+    /// <summary>The friends' characters this friend was sent, since they aren't in the save.</summary>
+    internal HashSet<long> Shared { get; } = new();
+
     internal double LastHeard { get; set; }
 }
 
@@ -62,10 +73,12 @@ public sealed class HostSession
     private readonly IHostGame _game;
     private readonly string _modVersion;
     private readonly string _gameBuild;
-    private readonly int _mostFriends;
     private readonly double _started;
     private readonly Action<string> _log;
     private readonly Dictionary<ulong, Friend> _friends = new();
+
+    // Reused each frame, since a friend can be removed while the friends are gone through.
+    private readonly List<Friend> _ticking = new();
 
     public HostSession(ILink link, IHostGame game, string modVersion, string gameBuild, int mostFriends, double now, Action<string>? log = null)
     {
@@ -73,12 +86,29 @@ public sealed class HostSession
         _game = game;
         _modVersion = modVersion;
         _gameBuild = gameBuild;
-        _mostFriends = mostFriends;
+        MostFriends = mostFriends;
         _started = now;
         _log = log ?? (_ => { });
     }
 
     public IReadOnlyCollection<Friend> Friends => _friends.Values;
+
+    /// <summary>How many friends can be in at once. Changing it never drops anyone already in.</summary>
+    public int MostFriends { get; set; }
+
+    /// <summary>True when at least one friend has the whole save, so there is someone to send updates to.</summary>
+    public bool AnyoneHasSave
+    {
+        get
+        {
+            foreach (var friend in _friends.Values)
+            {
+                if (friend.HasSave) return true;
+            }
+
+            return false;
+        }
+    }
 
     /// <summary>The time to stamp on messages: milliseconds since hosting started.</summary>
     public int HostMs(double now) => (int)Math.Round((now - _started) * 1000);
@@ -114,6 +144,20 @@ public sealed class HostSession
             case Command command when friend.HasSave:
                 _game.Run(friend.Body, command);
                 break;
+            case Orders orders when friend.HasSave:
+                foreach (var step in orders.Steps)
+                {
+                    // A map jump always moves the host's character, so it is never run for a friend.
+                    if (step is QueueAction { ActionId: QueueAction.MapJump })
+                    {
+                        _log($"Skipped a map jump action from {friend.Name}; map changes come as a separate order");
+                        continue;
+                    }
+
+                    _game.RunOrder(friend.Body, step);
+                }
+
+                break;
             case Bye:
                 Remove(friend, "left");
                 break;
@@ -121,13 +165,17 @@ public sealed class HostSession
     }
 
     /// <summary>
-    /// Sends each joining friend the next piece of the save, and drops friends who went silent. Call it once a frame,
+    /// Sends each joining friend the next piece of the save, then every friend's character, and drops friends who
+    /// went silent. Call it once a frame,
     /// after every message that arrived that frame went to <see cref="Heard"/>, so a long frame doesn't make
     /// everyone look silent.
     /// </summary>
     public void Tick(double now)
     {
-        foreach (var friend in _friends.Values.ToList())
+        _ticking.Clear();
+        _ticking.AddRange(_friends.Values);
+
+        foreach (var friend in _ticking)
         {
             if (now - friend.LastHeard > SilentSeconds)
             {
@@ -136,6 +184,7 @@ public sealed class HostSession
             }
 
             if (friend.Unsent.Count > 0) _link.Send(friend.Player, Protocol.Encode(friend.Unsent.Dequeue()), isReliable: true);
+            else ShareBodies(friend);
         }
     }
 
@@ -165,7 +214,7 @@ public sealed class HostSession
         // Joining again after a crash: they start over with the character they had.
         if (_friends.TryGetValue(player, out var old)) Remove(old, "joined again");
 
-        var refuse = Joining.Answer(hello, _modVersion, _gameBuild, isFull: _friends.Count >= _mostFriends);
+        var refuse = Joining.Answer(hello, _modVersion, _gameBuild, isFull: _friends.Count >= MostFriends);
 
         if (refuse is not null)
         {
@@ -175,12 +224,40 @@ public sealed class HostSession
         }
 
         var body = _game.BodyFor(player, hello.Name);
-        var save = _game.Save();
+        var save = body is null ? null : _game.Save();
 
-        _friends[player] = new Friend(player, hello.Name, body, Joining.Split(save), now);
+        if (body is null || save is null)
+        {
+            var reason = body is null ? RefuseReason.NoCharacter : RefuseReason.NoSave;
 
-        _link.Send(player, Protocol.Encode(new Welcome(body, save.Length, Joining.Hash(save))), isReliable: true);
-        _log($"{hello.Name} joined as character {body}; sending a save of {save.Length} bytes");
+            _log($"Turned {hello.Name} away: {reason}");
+            _link.Send(player, Protocol.Encode(new Refuse(reason, "")), isReliable: true);
+            return;
+        }
+
+        _friends[player] = new Friend(player, hello.Name, body.Value, Joining.Split(save), now);
+
+        _link.Send(player, Protocol.Encode(new Welcome(body.Value, save.Length, Joining.Hash(save))), isReliable: true);
+        _log($"{hello.Name} joined as character {body.Value}; sending a save of {save.Length} bytes");
+    }
+
+    /// <summary>Sends <paramref name="friend"/> each friend's character it doesn't have yet, including the friend's.</summary>
+    private void ShareBodies(Friend friend)
+    {
+        foreach (var other in _friends.Values)
+        {
+            if (!friend.Shared.Add(other.Body)) continue;
+
+            var bytes = _game.BodySave(other.Body);
+
+            if (bytes is null)
+            {
+                _log($"Couldn't save {other.Name}'s character to send to {friend.Name}");
+                continue;
+            }
+
+            _link.Send(friend.Player, Protocol.Encode(new AgentBytes(other.Body, bytes)), isReliable: true);
+        }
     }
 
     private void Remove(Friend friend, string why)

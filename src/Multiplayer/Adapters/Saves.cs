@@ -20,6 +20,9 @@ internal static class Saves
     /// </summary>
     public const string JoinedFile = "Multiplayer.bytes";
 
+    /// <summary>What a call gives while the save manager hasn't loaded yet, which it does a moment after the mod.</summary>
+    public const string NoManager = "the save manager isn't loaded";
+
     private static GameSaveManager? Manager => GameSingleton.Existing<GameSaveManager>();
 
     /// <summary>
@@ -59,7 +62,7 @@ internal static class Saves
     {
         var manager = Manager;
 
-        if (manager == null) return "the save manager isn't loaded";
+        if (manager == null) return NoManager;
         if (manager.IsInBattle) return "a run is already loaded";
 
         var entrance = GameSingleton.Existing<MainAction>()?.Entrance;
@@ -95,7 +98,7 @@ internal static class Saves
     {
         var manager = Manager;
 
-        if (manager == null) return "the save manager isn't loaded";
+        if (manager == null) return NoManager;
 
         try
         {

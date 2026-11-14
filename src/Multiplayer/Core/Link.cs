@@ -3,7 +3,10 @@ using System.Collections.Generic;
 
 namespace Multiplayer.Core;
 
-/// <summary>The connection to other players. Players are named by their Steam id.</summary>
+/// <summary>
+/// The connection to other players. A player is a number the connection picks: the Steam id over Steam, or the
+/// connection's number over a local network.
+/// </summary>
 public interface ILink
 {
     /// <summary>
@@ -13,14 +16,18 @@ public interface ILink
     void Send(ulong player, byte[] bytes, bool isReliable);
 }
 
-/// <summary>What both a host and a friend need from Steam besides sending messages.</summary>
-public interface ISteamLink : ILink
+/// <summary>A connection that can also be read from.</summary>
+public interface IPlayerLink : ILink
+{
+    /// <summary>Hands every message that arrived since the last call to <paramref name="heard"/>, as who sent it and its bytes.</summary>
+    void Receive(Action<ulong, byte[]> heard);
+}
+
+/// <summary>What both a host and a friend need from Steam besides sending and reading messages.</summary>
+public interface ISteamLink : IPlayerLink
 {
     /// <summary>This game's Steam app.</summary>
     uint App { get; }
-
-    /// <summary>Hands every message that arrived since the last call to <paramref name="heard"/>, as who sent it and its bytes.</summary>
-    void Receive(Action<ulong, byte[]> heard);
 
     List<SteamFriend> Friends();
 }
@@ -35,4 +42,44 @@ public interface IHostLink : ISteamLink
     void StartHosting(string modVersion);
 
     void StopHosting();
+}
+
+/// <summary>A host running over some connection, once a frame.</summary>
+public interface IHosting
+{
+    HostSession Session { get; }
+
+    void Frame(double now);
+
+    /// <summary>Says goodbye to every friend.</summary>
+    void Stop();
+}
+
+/// <summary>
+/// Runs a host over a connection that needs no letting in, like the local network one: hands what friends send to the
+/// <see cref="HostSession"/>, then ticks it.
+/// </summary>
+public sealed class DirectHosting : IHosting
+{
+    private readonly IPlayerLink _link;
+    private readonly Action<ulong, byte[]> _heard;
+    private double _now;
+
+    public DirectHosting(IPlayerLink link, HostSession session)
+    {
+        _link = link;
+        Session = session;
+        _heard = (player, bytes) => Session.Heard(player, bytes, _now);
+    }
+
+    public HostSession Session { get; }
+
+    public void Frame(double now)
+    {
+        _now = now;
+        _link.Receive(_heard);
+        Session.Tick(now);
+    }
+
+    public void Stop() => Session.Stop();
 }

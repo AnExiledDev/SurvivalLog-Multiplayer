@@ -1,0 +1,127 @@
+using System;
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using ExiledToolkit.Game;
+using GameCore.HotUpdate;
+using GameCore.HotUpdate.Battle.Logic;
+using Il2CppInterop.Runtime;
+using UnityEngine;
+using BattleShowWorld = GameCore.HotUpdate.Battle.Show.BattleShowWorld;
+using Pose = Multiplayer.Core.Pose;
+
+namespace Multiplayer.Adapters;
+
+/// <summary>Seconds since the mod loaded. Reading Unity's clock through the interop allocates; this doesn't.</summary>
+internal static class Clock
+{
+    private static readonly Stopwatch Watch = Stopwatch.StartNew();
+
+    public static double Now => Watch.Elapsed.TotalSeconds;
+}
+
+/// <summary>Small reads and calls on the game's world that both the host's side and a friend's side use.</summary>
+internal static class Game
+{
+    private const float GroundSearchMeters = 2f;
+    private const int AllAreas = -1;
+    private const double CameraFixSeconds = 3;
+    private const double CameraFixEvery = 0.5;
+
+    private static readonly FieldInfo? BaseRegister = typeof(BaseAgent).GetField(
+        "NativeMethodInfoPtr_OnEventRegister_Public_Virtual_New_Void_EventDispatcher_0", BindingFlags.NonPublic | BindingFlags.Static);
+
+    private static double _cameraFixUntil;
+    private static double _nextCameraFix;
+
+    public static BattleLogicWorld? World => GameSingleton.Existing<BattleLogicWorld>();
+
+    /// <summary>The world's address, which changes when a save loads, a trip starts or ends, or the game goes back to the title.</summary>
+    public static IntPtr WorldPointer => GameSingleton.Pointer<BattleLogicWorld>();
+
+    public static bool IsInRun => GameSingleton.Existing<GameSaveManager>()?.IsInBattle == true;
+
+    public static int MapOf(BaseAgent agent) => agent.GetAgentComponent<UserComponent>()?._MapConfigId_k__BackingField ?? -1;
+
+    public static Vector3? Ground(Vector3 near) =>
+        TransformComponent.SamplePositionSameFloor(near, GroundSearchMeters, AllAreas, out var ground) ? ground : null;
+
+    public static Pose PoseOf(Vector3 spot, Quaternion facing) => new(spot.x, spot.y, spot.z, facing.x, facing.y, facing.z, facing.w);
+
+    public static Vector3 SpotOf(Pose pose) => new(pose.X, pose.Y, pose.Z);
+
+    public static Quaternion FacingOf(Pose pose) => new(pose.Qx, pose.Qy, pose.Qz, pose.Qw);
+
+    /// <summary>
+    /// The camera follows the newest LeadingRole once its model loads, so for a few seconds after a character is made
+    /// it is pointed back at the player's character every half second.
+    /// </summary>
+    public static void StartCameraFix()
+    {
+        _cameraFixUntil = Clock.Now + CameraFixSeconds;
+        _nextCameraFix = 0;
+    }
+
+    public static void Tick(double now)
+    {
+        if (now >= _cameraFixUntil || now < _nextCameraFix) return;
+
+        _nextCameraFix = now + CameraFixEvery;
+        PointCameraAtPlayer();
+    }
+
+    public static void PointCameraAtPlayer()
+    {
+        var player = World?._AgentManager?.GetLeadingRole()?._transformComponent?.transform;
+        var camera = GameSingleton.Existing<BattleShowWorld>()?._CameraManager;
+
+        // SetFollowCamera itself can't be hooked (a jump in its first 14 bytes), so it is called again instead.
+        if (player != null && camera != null) camera.SetFollowCamera(player);
+    }
+
+    /// <summary>BaseAgent.OnEventRegister called without the virtual lookup, the way LeadingRole's override calls its base.</summary>
+    public static unsafe void RegisterBaseEvents(LeadingRole role, EventDispatcher dispatcher)
+    {
+        RuntimeHelpers.RunClassConstructor(typeof(BaseAgent).TypeHandle);
+
+        var method = BaseRegister?.GetValue(null) is IntPtr found ? found : IntPtr.Zero;
+
+        if (method == IntPtr.Zero) throw new MissingFieldException(nameof(BaseAgent), "OnEventRegister method pointer");
+
+        var args = stackalloc IntPtr[1];
+        var exception = IntPtr.Zero;
+
+        args[0] = IL2CPP.Il2CppObjectBaseToPtr(dispatcher);
+        IL2CPP.il2cpp_runtime_invoke(method, IL2CPP.Il2CppObjectBaseToPtrNotNull(role), (void**)args, ref exception);
+        Il2CppException.RaiseExceptionIfNecessary(exception);
+    }
+
+    /// <summary>
+    /// Makes <paramref name="to"/> the character the player controls: the player's clicks, map changes and HUD go to
+    /// it, and <paramref name="from"/> keeps only the events every agent has.
+    /// </summary>
+    public static void HandPlayerEvents(AgentManager agents, LeadingRole from, LeadingRole to)
+    {
+        var dispatcher = GameSingleton.Existing<EventDispatcher>() ?? throw new InvalidOperationException("the game has no event dispatcher");
+
+        dispatcher.RemoveByBaseEntityId(from.InstanceId);
+        RegisterBaseEvents(from, dispatcher);
+        dispatcher.RemoveByBaseEntityId(to.InstanceId);
+        to.OnEventRegister(dispatcher);
+        agents._LeadingRoleId_k__BackingField = to.InstanceId;
+
+        from.GetAgentComponent<AttributeComponent>()?.SetIsNeedSyncAttr(false);
+        to.SyncAttr2UI();
+        StartCameraFix();
+    }
+
+    /// <summary>Loads a character saved on the host over <paramref name="body"/>, keeping the id it has here.</summary>
+    public static void LoadOnto(BaseAgent body, AgentSave save)
+    {
+        var ids = new Il2CppSystem.Collections.Generic.Dictionary<long, long>();
+
+        save._NewInstanceId_k__BackingField = body.InstanceId;
+        ids.Add(save._SaveInstanceId_k__BackingField, body.InstanceId);
+        body.LoadGame(save, ids);
+    }
+}

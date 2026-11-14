@@ -24,8 +24,14 @@ public sealed class ShowQueue
     {
         var due = new List<ShowEvent>();
 
-        while (_waiting.Count > 0 && _waiting.Peek().Time <= showTime) due.Add(_waiting.Dequeue().Event);
+        TakeDue(showTime, due);
 
         return due;
+    }
+
+    /// <summary>Like <see cref="TakeDue(double)"/>, but adds the events to <paramref name="into"/>, so a frame needs no new list.</summary>
+    public void TakeDue(double showTime, List<ShowEvent> into)
+    {
+        while (_waiting.Count > 0 && _waiting.Peek().Time <= showTime) into.Add(_waiting.Dequeue().Event);
     }
 }
