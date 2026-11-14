@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2
+
+- The daylight on a friend's screen now changes with the host's clock: morning, midday, dusk and night.
+- Made for Survival Log 1.1.21271.
+
 ## 0.6.1
 
 - A friend's needs bars and clock now follow the host's game.

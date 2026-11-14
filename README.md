@@ -2,7 +2,7 @@
 
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-**Multiplayer is early in development.** Version 0.6.1 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
+**Multiplayer is early in development.** Version 0.6.2 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 ## How to play
 
@@ -37,7 +37,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 - Trips, and loading another save, end hosting.
 - A friend doesn't see zombies, or anything else that appears after they joined.
 - On a friend's screen, the list of queued actions stays empty and their bag doesn't change.
-- The daylight on a friend's screen stays as it was when they joined, even as the clock moves.
+- The weather on a friend's screen stays as it was when they joined.
 - A friend's character stays in the host's run after they leave, and isn't kept in the host's save.
 - Joining over Steam.
 

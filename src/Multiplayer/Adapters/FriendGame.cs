@@ -6,6 +6,7 @@ using GameCore.HotUpdate.Battle.Logic;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Multiplayer.Core;
 using UnityEngine;
+using LightType = GameCore.HotUpdate.LightType;
 using Pose = Multiplayer.Core.Pose;
 using MapSearcher = Il2CppSystem.Collections.Generic.Dictionary<long, long>;
 
@@ -51,6 +52,7 @@ internal sealed class FriendGame : IFriendGame
     private int _showFailures;
     private int _moveFailures;
     private int _statusFailures;
+    private Daylight? _daylight;
 
     /// <param name="tell">Shows the player a message: a title and a line under it.</param>
     public FriendGame(Action<string> log, Action<string, string> tell)
@@ -126,6 +128,7 @@ internal sealed class FriendGame : IFriendGame
     {
         _save = null;
         _ids.Clear();
+        _daylight = null;
         _isLoading = true;
         _world = IntPtr.Zero;
         _settledSince = now;
@@ -279,15 +282,31 @@ internal sealed class FriendGame : IFriendGame
 
     /// <summary>
     /// Sets the time without running the clock, since running it here would also run the end of the day. Then the clock
-    /// on screen is told to catch up.
+    /// on screen is told to catch up, and the daylight changes when the new time is in another part of the day.
     /// </summary>
-    private static void SetClock(GameTimeManager manager, TimeOfDay time)
+    private void SetClock(GameTimeManager manager, TimeOfDay time)
     {
         if (manager.Timer?.TryCast<CountUpTimer>() is not { } clock) return;
 
         clock.SetTime(time.Second, time.Day);
         manager.OnRequestTimeSync();
         manager.NotifyHudClockSync();
+
+        if (_daylight == null && LightByStartHour(clock) is { Count: > 0 } table) _daylight = new Daylight(table);
+
+        // The same event the clock sends when it runs into a new part of the day; only the lights listen to it.
+        if (_daylight?.Change(time.Second) is { } light) EventDispatcherTools.NotifyGlobal<LightType>(EnumNotify_Show.LightTypeChange, (LightType)light);
+    }
+
+    private static Dictionary<int, int> LightByStartHour(CountUpTimer clock)
+    {
+        var table = new Dictionary<int, int>();
+
+        if (clock.LightTypeDict is not { } lights) return table;
+
+        foreach (var start in lights.Keys) table[start] = (int)lights[start];
+
+        return table;
     }
 
     private void PlacePuppets(FriendWorld world, AgentManager agents, double showTime, double now)
