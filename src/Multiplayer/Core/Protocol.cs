@@ -27,6 +27,7 @@ public static class Protocol
         AgentBytes = 12,
         Needs = 13,
         TimeOfDay = 14,
+        Zombies = 15,
         Command = 20,
         Orders = 21,
         Ping = 30,
@@ -65,6 +66,9 @@ public static class Protocol
 
     /// <summary>The fewest bytes one need takes: three numbers.</summary>
     private const int LeastNeedBytes = 3;
+
+    /// <summary>The fewest bytes one zombie takes: its id, type and map, the pose, then its two health numbers.</summary>
+    private const int LeastZombieBytes = 5 + Pose.Bytes;
 
     public static byte[] Encode(Message message)
     {
@@ -127,6 +131,11 @@ public static class Protocol
                 wire.VarInt(time.Day);
                 wire.VarInt(time.Second);
                 wire.VarInt(time.Weather);
+                break;
+
+            case Zombies zombies:
+                wire.Byte((byte)Kind.Zombies);
+                WriteZombies(wire, zombies.Alive);
                 break;
 
             case Command command:
@@ -193,6 +202,7 @@ public static class Protocol
             Kind.AgentBytes => new AgentBytes(wire.VarInt(), wire.Bytes()),
             Kind.Needs => new Needs(wire.VarInt(), ReadNeeds(wire)),
             Kind.TimeOfDay => new TimeOfDay(wire.Int(), wire.Int(), wire.Int()),
+            Kind.Zombies => new Zombies(ReadZombies(wire)),
             Kind.Command => new Command(wire.String(), wire.String()),
             Kind.Orders => new Orders(ReadOrders(wire)),
             Kind.Ping => new Ping(wire.UInt()),
@@ -253,6 +263,31 @@ public static class Protocol
         for (var i = 0; i < count; i++) values.Add(new Need(wire.Int(), wire.Int(), wire.Int()));
 
         return values;
+    }
+
+    private static void WriteZombies(WireWriter wire, IReadOnlyList<ZombieSeen> alive)
+    {
+        wire.VarUInt((ulong)alive.Count);
+
+        foreach (var zombie in alive)
+        {
+            wire.VarInt(zombie.Agent);
+            wire.VarInt(zombie.Type);
+            wire.VarInt(zombie.Map);
+            zombie.Pose.Write(wire);
+            wire.VarInt(zombie.Hp);
+            wire.VarInt(zombie.MaxHp);
+        }
+    }
+
+    private static List<ZombieSeen> ReadZombies(WireReader wire)
+    {
+        var count = wire.Items(LeastZombieBytes);
+        var alive = new List<ZombieSeen>(count);
+
+        for (var i = 0; i < count; i++) alive.Add(new ZombieSeen(wire.VarInt(), wire.Int(), wire.Int(), Pose.Read(wire), wire.Int(), wire.Int()));
+
+        return alive;
     }
 
     private static void WriteShows(WireWriter wire, IReadOnlyList<ShowEvent> events)

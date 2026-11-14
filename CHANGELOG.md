@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.5
+
+- A friend now sees the host's zombies, with their health bars. A zombie that dies lies there for a moment, then fades out like it does on the host.
+- Made for Survival Log 1.1.21271.
+
 ## 0.6.4
 
 - The weather on a friend's screen now changes with the host's, along with the weather icon by the clock.

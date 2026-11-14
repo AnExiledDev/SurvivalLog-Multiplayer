@@ -34,6 +34,7 @@ internal sealed class HostGame : IHostGame
     private readonly List<AgentPose> _poses = new();
     private readonly List<AgentPose> _picked = new();
     private readonly List<ShowEvent> _shows = new();
+    private readonly List<ZombieSeen> _zombies = new();
     private readonly Action<ShowEvent> _addShow;
     private readonly PoseFilter _filter = new();
     private double _nextPoses;
@@ -109,7 +110,11 @@ internal sealed class HostGame : IHostGame
 
         _nextPoses = now + PosesEvery;
 
-        if (now >= _nextMovers) FindMovers(now);
+        if (now >= _nextMovers)
+        {
+            FindMovers(now);
+            SendZombies(session);
+        }
 
         ReadPoses();
         _picked.Clear();
@@ -336,7 +341,7 @@ internal sealed class HostGame : IHostGame
 
             if (agent._transformComponent is not { } move || agent.TryCast<Furniture>() != null) continue;
 
-            _movers[id] = new Mover(move, agent.GetAgentComponent<UserComponent>());
+            _movers[id] = new Mover(move, agent.GetAgentComponent<UserComponent>(), agent.TryCast<Zombie>());
             _seen.Add(id);
         }
 
@@ -348,6 +353,34 @@ internal sealed class HostGame : IHostGame
         }
 
         foreach (var id in _gone) _movers.Remove(id);
+    }
+
+    /// <summary>
+    /// Every zombie alive, sent even when there are none, since a friend's copy only removes a zombie when a list
+    /// comes without it.
+    /// </summary>
+    private void SendZombies(HostSession session)
+    {
+        _zombies.Clear();
+
+        foreach (var (id, mover) in _movers)
+        {
+            if (mover.Zombie is not { } zombie) continue;
+
+            try
+            {
+                var map = mover.User?._MapConfigId_k__BackingField ?? -1;
+                var pose = Game.PoseOf(mover.Move.Position, mover.Move.Rotation);
+
+                _zombies.Add(new ZombieSeen(id, zombie._ZombieTypeId_k__BackingField, map, pose, zombie._CurrentHP_k__BackingField, zombie._MaxHP_k__BackingField));
+            }
+            catch (Exception)
+            {
+                // A zombie removed since the last search; the next search drops it.
+            }
+        }
+
+        session.ToEveryone(new Zombies(_zombies.ToArray()), isReliable: true);
     }
 
     private void ReadPoses()
@@ -461,7 +494,7 @@ internal sealed class HostGame : IHostGame
         events[key] = listeners;
     }
 
-    private sealed record Mover(TransformComponent Move, UserComponent? User);
+    private sealed record Mover(TransformComponent Move, UserComponent? User, Zombie? Zombie);
 
     private sealed record HiddenEvents(Events Events, Listeners? Camera, Listeners? Floor);
 }

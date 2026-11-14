@@ -66,6 +66,18 @@ public readonly record struct Need(int Attr, int Base, int Bonus);
 /// </summary>
 public sealed record TimeOfDay(int Day, int Second, int Weather) : Message;
 
+/// <summary>
+/// Every zombie alive on the host, sent once a second. Zombies aren't in the save, so a friend's copy makes the ones
+/// it lacks from this list and removes the ones that are no longer on it.
+/// </summary>
+public sealed record Zombies(IReadOnlyList<ZombieSeen> Alive) : Message;
+
+/// <summary>
+/// One zombie on the host: its agent id, its type in the game's zombie table, the map it is on, where it stands, and
+/// its health and the most it can have.
+/// </summary>
+public readonly record struct ZombieSeen(long Agent, int Type, int Map, Pose Pose, int Hp, int MaxHp);
+
 /// <summary>Something a friend did on a screen, as the name of the game's UI action and its JSON, for the host to run for them.</summary>
 public sealed record Command(string Action, string Json) : Message;
 

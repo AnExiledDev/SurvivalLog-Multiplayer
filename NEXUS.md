@@ -1,10 +1,10 @@
 Name: Multiplayer
-Summary: Play Survival Log with a friend over the local network. One player hosts from the pause menu, a friend joins by IP from the title screen and plays their own character in the host's world. Early in development: trips end hosting and zombies don't show for the friend yet. Steam joining comes later. Everyone needs the same version of the mod and the game.
+Summary: Play Survival Log with a friend over the local network. One player hosts from the pause menu, a friend joins by IP from the title screen and plays their own character in the host's world. Early in development: trips end hosting and some new things in the host's world don't show for the friend yet. Steam joining comes later. Everyone needs the same mod and game version.
 
 Description (BBCode):
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-[b]Multiplayer is early in development.[/b] Version 0.6.4 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
+[b]Multiplayer is early in development.[/b] Version 0.6.5 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 [size=5]How to play[/size]
 [list=1]
@@ -36,7 +36,8 @@ Windows may ask whether to let the game through the firewall. Either answer work
 [size=5]What doesn't work yet[/size]
 [list]
 [*]Trips, and loading another save, end hosting.[/*]
-[*]A friend doesn't see zombies, or anything else that appears after they joined.[/*]
+[*]Apart from zombies, a friend doesn't see anything that appears in the host's world after they joined.[/*]
+[*]A zombie that runs off stays on a friend's screen for a few seconds, then fades out.[/*]
 [*]On a friend's screen, the list of queued actions stays empty and their bag doesn't change.[/*]
 [*]A friend's character stays in the host's run after they leave, and isn't kept in the host's save.[/*]
 [*]Joining over Steam.[/*]
@@ -82,7 +83,7 @@ Open source under MIT.
 
 和朋友一起玩《Survival Log》。由一名玩家开主机，朋友们加入这个世界，每人操控自己的角色。
 
-[b]多人联机目前处于开发早期。[/b]0.6.4 版通过局域网连接：同一个家庭网络里的两台电脑，或者同一台电脑上的两个游戏。通过 Steam 加入以后再做。很多功能还不能用（见下文），所以请备份你开主机用的存档。
+[b]多人联机目前处于开发早期。[/b]0.6.5 版通过局域网连接：同一个家庭网络里的两台电脑，或者同一台电脑上的两个游戏。通过 Steam 加入以后再做。很多功能还不能用（见下文），所以请备份你开主机用的存档。
 
 [size=5]怎么玩[/size]
 [list=1]
@@ -114,7 +115,8 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [size=5]还不能用的功能[/size]
 [list]
 [*]探索和读取其他存档会结束开主机。[/*]
-[*]朋友看不到丧尸，也看不到他加入之后才出现的其他东西。[/*]
+[*]除了丧尸以外，主机世界里在朋友加入之后才出现的东西，朋友都看不到。[/*]
+[*]跑走的丧尸会在朋友的画面上多留几秒，然后才淡出。[/*]
 [*]在朋友的画面上，行动队列是空的，背包也不会变化。[/*]
 [*]朋友离开后，他的角色会留在主机的这局游戏里，也不会保存在主机的存档中。[/*]
 [*]通过 Steam 加入。[/*]

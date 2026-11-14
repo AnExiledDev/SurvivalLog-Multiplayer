@@ -129,6 +129,9 @@ public sealed class FriendSession
             case TimeOfDay time when State == FriendState.Playing:
                 World.Heard(time);
                 break;
+            case Zombies zombies when State == FriendState.Playing:
+                World.Heard(zombies);
+                break;
             // A friend's bars show only their character's needs.
             case Needs needs when State == FriendState.Playing && needs.Agent == Body:
                 World.Heard(needs);

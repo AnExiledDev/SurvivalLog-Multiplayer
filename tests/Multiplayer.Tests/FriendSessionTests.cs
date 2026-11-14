@@ -397,6 +397,25 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void The_hosts_zombies_reach_the_world_once_playing_but_not_while_loading()
+    {
+        var zombies = new Zombies(new[] { new ZombieSeen(9, 9001, 1, Pose.Origin, 50, 100) });
+        var loading = Ask();
+        Receive(loading, SaveBytes);
+
+        loading.Heard(HostId, Bytes(zombies), now: 1001);
+        loading.Loaded();
+
+        Assert.Null(loading.World.TakeZombies());
+
+        var playing = Playing(Ask());
+
+        playing.Heard(HostId, Bytes(zombies), now: 1001);
+
+        Assert.Equal(zombies.Alive, playing.World.TakeZombies()?.Alive);
+    }
+
+    [Fact]
     public void Needs_for_someone_elses_character_are_ignored()
     {
         var friend = Playing(Ask());

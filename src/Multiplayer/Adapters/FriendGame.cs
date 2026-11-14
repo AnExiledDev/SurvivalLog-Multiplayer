@@ -10,6 +10,7 @@ using BattleShowWorld = GameCore.HotUpdate.Battle.Show.BattleShowWorld;
 using LightType = GameCore.HotUpdate.LightType;
 using Pose = Multiplayer.Core.Pose;
 using MapSearcher = Il2CppSystem.Collections.Generic.Dictionary<long, long>;
+using SlotTypes = Il2CppSystem.Collections.Generic.List<int>;
 
 namespace Multiplayer.Adapters;
 
@@ -42,6 +43,9 @@ internal sealed class FriendGame : IFriendGame
     private readonly Dictionary<long, Puppet> _puppets = new();
     private readonly Dictionary<long, double> _missing = new();
     private readonly List<ShowEvent> _due = new();
+    private readonly List<long> _fading = new();
+    private readonly List<long> _leaving = new();
+    private readonly List<long> _strays = new();
     private readonly Func<long, long?> _localId;
     private FriendSession? _session;
     private byte[]? _save;
@@ -54,8 +58,11 @@ internal sealed class FriendGame : IFriendGame
     private int _showFailures;
     private int _moveFailures;
     private int _statusFailures;
+    private int _zombieFailures;
+    private int _zombiesMade;
     private Daylight? _daylight;
     private HostWeather _weather = new();
+    private ZombieMirror _zombies = new();
 
     /// <param name="tell">Shows the player a message: a title and a line under it.</param>
     public FriendGame(Action<string> log, Action<string, string> tell)
@@ -133,6 +140,7 @@ internal sealed class FriendGame : IFriendGame
         _ids.Clear();
         _daylight = null;
         _weather = new HostWeather();
+        _zombies = new ZombieMirror();
         _isLoading = true;
         _world = IntPtr.Zero;
         _settledSince = now;
@@ -191,6 +199,9 @@ internal sealed class FriendGame : IFriendGame
         if (session.World.HasNewBodies) MakeBodies(session, agents);
         if (_mine == 0) TakeSeat(session, agents);
         if (_mine != 0) FollowHost(session.World, world, agents);
+        if (session.World.TakeZombies() is { } zombies) FollowZombies(session.World, zombies, agents, now);
+
+        FadeBodies(now);
 
         if (session.World.Clock.ShowTime(now) is { } showTime)
         {
@@ -332,6 +343,112 @@ internal sealed class FriendGame : IFriendGame
         manager.OnRequestWeatherSync();
     }
 
+    /// <summary>Makes the host's zombies here, keeps their health bars matching the host's and removes the ones the host no longer has.</summary>
+    private void FollowZombies(FriendWorld world, Zombies zombies, AgentManager agents, double now)
+    {
+        var changes = _zombies.Heard(zombies, host => _ids.Local(host) is { } local && agents.GetAgent(local) != null);
+
+        foreach (var gone in changes.Gone) TryZombie(gone, () => LetGo(world, agents, gone, now));
+        foreach (var zombie in changes.Make) TryZombie(zombie.Agent, () => MakeZombie(agents, zombie));
+        foreach (var zombie in changes.Health) TryZombie(zombie.Agent, () => ShowHealth(agents, zombie));
+
+        TryZombie(0, () => RemoveStrays(agents));
+    }
+
+    private void TryZombie(long host, Action change)
+    {
+        try
+        {
+            change();
+        }
+        catch (Exception ex)
+        {
+            _zombieFailures++;
+
+            if (_zombieFailures == 1) _log($"Couldn't follow the host's zombie {host}: {ex}");
+        }
+    }
+
+    private void MakeZombie(AgentManager agents, ZombieSeen zombie)
+    {
+        var spot = Game.SpotOf(zombie.Pose);
+        var made = agents.CreateZombie(zombie.Type, zombie.Map, spot, Game.FacingOf(zombie.Pose), spot, zombie.Hp, 1f, 1f, 1f, new SlotTypes(), "");
+
+        if (made == null)
+        {
+            _log($"The game made no zombie for {zombie.Agent} from the host");
+            return;
+        }
+
+        _ids.Add(zombie.Agent, made.InstanceId);
+        _missing.Remove(zombie.Agent);
+        ShowHealth(made, zombie);
+        _zombiesMade++;
+
+        if (_zombiesMade == 1) _log($"Made the host's zombie {zombie.Agent} here as {made.InstanceId}");
+    }
+
+    private void ShowHealth(AgentManager agents, ZombieSeen zombie)
+    {
+        if (_ids.Local(zombie.Agent) is { } local && agents.GetAgent(local)?.TryCast<Zombie>() is { } here) ShowHealth(here, zombie);
+    }
+
+    private static void ShowHealth(Zombie here, ZombieSeen zombie)
+    {
+        here._CurrentHP_k__BackingField = zombie.Hp;
+        here._MaxHP_k__BackingField = zombie.MaxHp;
+        EventDispatcherTools.NotifyInstance<int, int>(here._ShowInstanceId_k__BackingField, EnumNotify_TowerDefense.ZombieHpSync, zombie.Hp, zombie.MaxHp);
+    }
+
+    /// <summary>
+    /// The host's zombie died or left, so the one here goes too. Its model stays as a body for a moment, and its id
+    /// stays known so a death animation that comes after this still plays on it.
+    /// </summary>
+    private void LetGo(FriendWorld world, AgentManager agents, long host, double now)
+    {
+        _puppets.Remove(host);
+        _missing.Remove(host);
+        world.Forget(host);
+
+        if (_ids.Local(host) is not { } local || agents.GetAgent(local)?.TryCast<Zombie>() is not { } here) return;
+
+        var show = here._ShowInstanceId_k__BackingField;
+
+        agents.RemoveZombie(local, false);
+        _zombies.Bury(show, now);
+    }
+
+    /// <summary>
+    /// Zombies this copy made on its own while the save loaded have no zombie on the host, so they would stand still
+    /// next to the host's. They are taken away at once.
+    /// </summary>
+    private void RemoveStrays(AgentManager agents)
+    {
+        if (agents.GetAllAgent() is not { } all) return;
+
+        _strays.Clear();
+
+        for (var i = 0; i < all.Count; i++)
+        {
+            if (all[i]?.TryCast<Zombie>() is { } zombie && _ids.Host(zombie.InstanceId) == null) _strays.Add(zombie.InstanceId);
+        }
+
+        foreach (var stray in _strays) agents.RemoveZombie(stray, true);
+
+        if (_strays.Count > 0) _log($"Took away {_strays.Count} zombies the host doesn't have");
+    }
+
+    /// <summary>Fades out and removes the bodies of gone zombies, the way the host does.</summary>
+    private void FadeBodies(double now)
+    {
+        _fading.Clear();
+        _leaving.Clear();
+        _zombies.TakeDue(now, _fading, _leaving);
+
+        foreach (var show in _fading) EventDispatcherTools.NotifyGlobal<long, float>(EnumNotify_TowerDefense.ZombieCorpseFadeOut, show, (float)ZombieMirror.FadeSeconds);
+        foreach (var show in _leaving) EventDispatcherTools.NotifyGlobal<long>(EnumNotify_TowerDefense.ZombieModelDespawn, show);
+    }
+
     private static Dictionary<int, int> LightByStartHour(CountUpTimer clock)
     {
         var table = new Dictionary<int, int>();
@@ -371,7 +488,7 @@ internal sealed class FriendGame : IFriendGame
 
         if (_ids.Local(hostId) is not { } local || agents.GetAgent(local) is not { _transformComponent: { } move } agent)
         {
-            // Zombies aren't in the save, and anything made on the host after the save was sent isn't here either.
+            // Anything the host made after the save was sent isn't here. Zombies come in a list of their own.
             _missing[hostId] = now + RetryEvery;
             return null;
         }

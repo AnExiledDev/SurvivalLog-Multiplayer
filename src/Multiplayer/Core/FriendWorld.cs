@@ -4,7 +4,7 @@ namespace Multiplayer.Core;
 
 /// <summary>
 /// The host's world as a friend's copy has heard it: the host's clock, where each character is, the animations
-/// waiting for their moment, and the time of day and needs to show.
+/// waiting for their moment, and the time of day, needs and zombies to show.
 /// </summary>
 public sealed class FriendWorld
 {
@@ -12,6 +12,7 @@ public sealed class FriendWorld
     private readonly Queue<AgentBytes> _newBodies = new();
     private TimeOfDay? _time;
     private Needs? _needs;
+    private Zombies? _zombies;
 
     public HostClock Clock { get; } = new();
 
@@ -76,6 +77,21 @@ public sealed class FriendWorld
 
         return needs;
     }
+
+    public void Heard(Zombies zombies) => _zombies = zombies;
+
+    /// <summary>The newest list of the host's zombies, once: null when none came since the last call.</summary>
+    public Zombies? TakeZombies()
+    {
+        var zombies = _zombies;
+
+        _zombies = null;
+
+        return zombies;
+    }
+
+    /// <summary>Forgets a character the host no longer has, so it no longer counts as one the host sends.</summary>
+    public void Forget(long agent) => _tracks.Remove(agent);
 
     public void Heard(Shows shows, double now)
     {

@@ -37,6 +37,8 @@ public class ProtocolTests
         new Needs(7, Array.Empty<Need>()),
         new TimeOfDay(51, 86_399, 17),
         new TimeOfDay(0, 0, 0),
+        new Zombies(new[] { new ZombieSeen(3_000_000_000_001L, 9002, 1, Turned, 140, 200), new ZombieSeen(8, 9001, 102, Pose.Origin, 0, 1) }),
+        new Zombies(Array.Empty<ZombieSeen>()),
         new Command("BagUseItem", "{\"id\":5,\"name\":\"水\"}"),
         new Orders(new Order[] { new ClearQueued(), new QueueAction(1, -1, Turned), new QueueAction(40, 3000000000001, Pose.Origin), new QueueAction(7, 12884947300, Turned, 3, 105), new StartQueued(), new GoToMap(102, 101) }),
         new Orders(Array.Empty<Order>()),
@@ -188,6 +190,10 @@ public class ProtocolTests
 
             case (Orders orders, Orders back):
                 Assert.Equal(orders.Steps, back.Steps);
+                break;
+
+            case (Zombies zombies, Zombies back):
+                Assert.Equal(zombies.Alive, back.Alive);
                 break;
 
             default:

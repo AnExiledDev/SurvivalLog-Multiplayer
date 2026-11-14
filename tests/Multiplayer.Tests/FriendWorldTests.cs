@@ -61,4 +61,29 @@ public class FriendWorldTests
         Assert.Null(world.TakeTime());
         Assert.Null(world.TakeNeeds());
     }
+
+    [Fact]
+    public void Only_the_newest_zombie_list_is_kept_and_it_is_taken_once()
+    {
+        var world = new FriendWorld();
+        var newer = new Zombies(new[] { new ZombieSeen(9, 9001, 1, Pose.Origin, 50, 100) });
+
+        world.Heard(new Zombies(new[] { new ZombieSeen(8, 9001, 1, Pose.Origin, 50, 100) }));
+        world.Heard(newer);
+
+        Assert.Same(newer, world.TakeZombies());
+        Assert.Null(world.TakeZombies());
+    }
+
+    [Fact]
+    public void A_forgotten_character_is_no_longer_one_the_host_sends()
+    {
+        var world = new FriendWorld();
+
+        world.Heard(new Poses(1000, new[] { new AgentPose(1, 0, Pose.Origin), new AgentPose(2, 0, Pose.Origin) }), now: 50);
+        world.Forget(1);
+
+        Assert.Equal(new long[] { 2 }, world.Agents);
+        Assert.Null(world.Track(1));
+    }
 }
