@@ -382,4 +382,41 @@ public class FriendSessionTests
 
         Assert.Empty(_link.Sent);
     }
+
+    [Fact]
+    public void The_time_and_the_friends_own_needs_reach_the_world_once_playing()
+    {
+        var friend = Playing(Ask());
+        var needs = new Needs(Body, new[] { new Need(1, 50_000, 0) });
+
+        friend.Heard(HostId, Bytes(new TimeOfDay(4, 3_600)), now: 1001);
+        friend.Heard(HostId, Bytes(needs), now: 1001);
+
+        Assert.Equal(new TimeOfDay(4, 3_600), friend.World.TakeTime());
+        Assert.Equal(needs.Values, friend.World.TakeNeeds()?.Values);
+    }
+
+    [Fact]
+    public void Needs_for_someone_elses_character_are_ignored()
+    {
+        var friend = Playing(Ask());
+
+        friend.Heard(HostId, Bytes(new Needs(Body + 1, new[] { new Need(1, 50_000, 0) })), now: 1001);
+
+        Assert.Null(friend.World.TakeNeeds());
+    }
+
+    [Fact]
+    public void The_time_and_needs_sent_while_loading_are_skipped()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+
+        friend.Heard(HostId, Bytes(new TimeOfDay(4, 3_600)), now: 1001);
+        friend.Heard(HostId, Bytes(new Needs(Body, new[] { new Need(1, 50_000, 0) })), now: 1001);
+        friend.Loaded();
+
+        Assert.Null(friend.World.TakeTime());
+        Assert.Null(friend.World.TakeNeeds());
+    }
 }

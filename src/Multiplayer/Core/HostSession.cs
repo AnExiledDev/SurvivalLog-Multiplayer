@@ -26,6 +26,12 @@ public interface IHostGame
 
     /// <summary>A friend left or was dropped. The game decides what happens to their character now.</summary>
     void Left(long body);
+
+    /// <summary>The time in the host's game, or null when it can't be read.</summary>
+    TimeOfDay? Time();
+
+    /// <summary>A friend's character's needs as the game stores them, or null when they can't be read.</summary>
+    IReadOnlyList<Need>? Needs(long body);
 }
 
 /// <summary>A friend in the host's game.</summary>
@@ -69,6 +75,9 @@ public sealed class HostSession
     /// </summary>
     public const double SilentSeconds = 30;
 
+    /// <summary>How often friends get the time and their character's needs. Both change slowly, so once a second is plenty.</summary>
+    public const double StatusSeconds = 1;
+
     private readonly ILink _link;
     private readonly IHostGame _game;
     private readonly string _modVersion;
@@ -76,6 +85,7 @@ public sealed class HostSession
     private readonly double _started;
     private readonly Action<string> _log;
     private readonly Dictionary<ulong, Friend> _friends = new();
+    private double _nextStatus;
 
     // Reused each frame, since a friend can be removed while the friends are gone through.
     private readonly List<Friend> _ticking = new();
@@ -88,6 +98,7 @@ public sealed class HostSession
         _gameBuild = gameBuild;
         MostFriends = mostFriends;
         _started = now;
+        _nextStatus = now + StatusSeconds;
         _log = log ?? (_ => { });
     }
 
@@ -165,13 +176,23 @@ public sealed class HostSession
     }
 
     /// <summary>
-    /// Sends each joining friend the next piece of the save, then every friend's character, and drops friends who
-    /// went silent. Call it once a frame,
+    /// Sends each joining friend the next piece of the save, then every friend's character, then the time and their
+    /// character's needs every <see cref="StatusSeconds"/>, and drops friends who went silent. Call it once a frame,
     /// after every message that arrived that frame went to <see cref="Heard"/>, so a long frame doesn't make
     /// everyone look silent.
     /// </summary>
     public void Tick(double now)
     {
+        var isStatusDue = now >= _nextStatus;
+        byte[]? time = null;
+
+        if (isStatusDue)
+        {
+            _nextStatus = now + StatusSeconds;
+
+            if (_game.Time() is { } read) time = Protocol.Encode(read);
+        }
+
         _ticking.Clear();
         _ticking.AddRange(_friends.Values);
 
@@ -183,8 +204,15 @@ public sealed class HostSession
                 continue;
             }
 
-            if (friend.Unsent.Count > 0) _link.Send(friend.Player, Protocol.Encode(friend.Unsent.Dequeue()), isReliable: true);
-            else ShareBodies(friend);
+            if (friend.Unsent.Count > 0)
+            {
+                _link.Send(friend.Player, Protocol.Encode(friend.Unsent.Dequeue()), isReliable: true);
+                continue;
+            }
+
+            ShareBodies(friend);
+
+            if (isStatusDue) SendStatus(friend, time);
         }
     }
 
@@ -258,6 +286,14 @@ public sealed class HostSession
 
             _link.Send(friend.Player, Protocol.Encode(new AgentBytes(other.Body, bytes)), isReliable: true);
         }
+    }
+
+    /// <summary>The time and the friend's needs. Each goes out again a second later, so neither needs the reliable channel.</summary>
+    private void SendStatus(Friend friend, byte[]? time)
+    {
+        if (time is not null) _link.Send(friend.Player, time, isReliable: false);
+
+        if (_game.Needs(friend.Body) is { } needs) _link.Send(friend.Player, Protocol.Encode(new Needs(friend.Body, needs)), isReliable: false);
     }
 
     private void Remove(Friend friend, string why)

@@ -48,6 +48,21 @@ public sealed record Shows(int HostMs, IReadOnlyList<ShowEvent> Events) : Messag
 /// <summary>One character as the game saves it, for a friend's copy to load over its own.</summary>
 public sealed record AgentBytes(long Agent, byte[] Save) : Message;
 
+/// <summary>
+/// A character's needs on the host: food, mood, stamina, health and vitality, and the most each can be. The host's
+/// game runs them, so a friend's bars show these.
+/// </summary>
+public sealed record Needs(long Agent, IReadOnlyList<Need> Values) : Message;
+
+/// <summary>
+/// One of a character's numbers as the game stores it. <paramref name="Attr"/> is the game's number for it,
+/// <paramref name="Base"/> its value and <paramref name="Bonus"/> what gear and effects add on top.
+/// </summary>
+public readonly record struct Need(int Attr, int Base, int Bonus);
+
+/// <summary>The time in the host's game: <paramref name="Second"/> seconds into day <paramref name="Day"/>.</summary>
+public sealed record TimeOfDay(int Day, int Second) : Message;
+
 /// <summary>Something a friend did on a screen, as the name of the game's UI action and its JSON, for the host to run for them.</summary>
 public sealed record Command(string Action, string Json) : Message;
 

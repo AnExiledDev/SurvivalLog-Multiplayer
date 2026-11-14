@@ -3,13 +3,15 @@ using System.Collections.Generic;
 namespace Multiplayer.Core;
 
 /// <summary>
-/// The host's world as a friend's copy has heard it: the host's clock, where each character is, and the animations
-/// waiting for their moment.
+/// The host's world as a friend's copy has heard it: the host's clock, where each character is, the animations
+/// waiting for their moment, and the time of day and needs to show.
 /// </summary>
 public sealed class FriendWorld
 {
     private readonly Dictionary<long, PoseTrack> _tracks = new();
     private readonly Queue<AgentBytes> _newBodies = new();
+    private TimeOfDay? _time;
+    private Needs? _needs;
 
     public HostClock Clock { get; } = new();
 
@@ -49,6 +51,30 @@ public sealed class FriendWorld
         _newBodies.Clear();
 
         return taken;
+    }
+
+    public void Heard(TimeOfDay time) => _time = time;
+
+    /// <summary>The newest time from the host, once: null when none came since the last call.</summary>
+    public TimeOfDay? TakeTime()
+    {
+        var time = _time;
+
+        _time = null;
+
+        return time;
+    }
+
+    public void Heard(Needs needs) => _needs = needs;
+
+    /// <summary>The newest needs from the host, once: null when none came since the last call.</summary>
+    public Needs? TakeNeeds()
+    {
+        var needs = _needs;
+
+        _needs = null;
+
+        return needs;
     }
 
     public void Heard(Shows shows, double now)

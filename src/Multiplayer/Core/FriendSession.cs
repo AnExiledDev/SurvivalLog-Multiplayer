@@ -126,6 +126,13 @@ public sealed class FriendSession
             case Shows shows when State == FriendState.Playing:
                 World.Heard(shows, now);
                 break;
+            case TimeOfDay time when State == FriendState.Playing:
+                World.Heard(time);
+                break;
+            // A friend's bars show only their character's needs.
+            case Needs needs when State == FriendState.Playing && needs.Agent == Body:
+                World.Heard(needs);
+                break;
             // Characters can come while the save still loads: the game makes them once the world is ready.
             case AgentBytes agent when State is FriendState.Loading or FriendState.Playing:
                 World.Heard(agent);

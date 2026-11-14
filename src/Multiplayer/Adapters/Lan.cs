@@ -144,7 +144,9 @@ internal sealed class Connection : IDisposable
 internal sealed class LanHost : IPlayerLink, IDisposable
 {
     private readonly TcpListener _listener;
-    private readonly Dictionary<ulong, Connection> _players = new();
+    private readonly Dictionary<ulong, Player> _players = new();
+    private readonly List<ulong> _dropped = new();
+    private Action<ulong, byte[]>? _heard;
     private ulong _lastPlayer;
     private bool _isClosed;
 
@@ -175,23 +177,30 @@ internal sealed class LanHost : IPlayerLink, IDisposable
 
     public void Send(ulong player, byte[] bytes, bool isReliable)
     {
-        if (_players.TryGetValue(player, out var connection)) connection.Send(bytes);
+        if (_players.TryGetValue(player, out var found)) found.Connection.Send(bytes);
     }
 
     public void Receive(Action<ulong, byte[]> heard)
     {
         if (_isClosed) return;
 
-        while (_listener.Pending()) _players[++_lastPlayer] = new Connection(_listener.AcceptSocket());
+        _heard = heard;
 
-        foreach (var (player, connection) in new List<KeyValuePair<ulong, Connection>>(_players))
+        while (_listener.Pending()) Accept();
+
+        _dropped.Clear();
+
+        foreach (var (id, player) in _players)
         {
-            connection.Pump(bytes => heard(player, bytes));
+            player.Connection.Pump(player.Heard);
 
-            if (!connection.IsClosed) continue;
+            if (player.Connection.IsClosed) _dropped.Add(id);
+        }
 
-            _players.Remove(player);
-            heard(player, Protocol.Encode(new Bye()));
+        foreach (var id in _dropped)
+        {
+            _players.Remove(id);
+            heard(id, Protocol.Encode(new Bye()));
         }
     }
 
@@ -201,10 +210,31 @@ internal sealed class LanHost : IPlayerLink, IDisposable
 
         _isClosed = true;
 
-        foreach (var connection in _players.Values) connection.Dispose();
+        foreach (var player in _players.Values) player.Connection.Dispose();
 
         _players.Clear();
         _listener.Stop();
+    }
+
+    private void Accept()
+    {
+        var id = ++_lastPlayer;
+
+        _players[id] = new Player(new Connection(_listener.AcceptSocket()), bytes => _heard?.Invoke(id, bytes));
+    }
+
+    /// <summary>A connected player, with the callback that hands on what they send, made once so reading allocates nothing.</summary>
+    private sealed class Player
+    {
+        public Player(Connection connection, Action<byte[]> heard)
+        {
+            Connection = connection;
+            Heard = heard;
+        }
+
+        public Connection Connection { get; }
+
+        public Action<byte[]> Heard { get; }
     }
 }
 
@@ -219,6 +249,8 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
     private readonly Socket _socket;
     private readonly System.Threading.Tasks.Task _connecting;
     private readonly List<byte[]> _early = new();
+    private readonly Action<byte[]> _fromHost;
+    private Action<ulong, byte[]>? _heard;
     private Connection? _connection;
     private bool _isGone;
 
@@ -226,6 +258,7 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
     {
         _socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
         _connecting = _socket.ConnectAsync(address, port);
+        _fromHost = bytes => _heard?.Invoke(Host, bytes);
     }
 
     /// <summary>Why the connection failed or ended, or null while it works.</summary>
@@ -253,6 +286,8 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
     {
         if (_isGone) return;
 
+        _heard = heard;
+
         if (_connection is null && !Connected()) return;
 
         if (_connection is null)
@@ -261,7 +296,7 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
             return;
         }
 
-        _connection.Pump(bytes => heard(Host, bytes));
+        _connection.Pump(_fromHost);
 
         if (_connection.IsClosed) Gone(heard, _connection.Problem ?? "the connection closed");
     }

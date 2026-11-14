@@ -102,16 +102,42 @@ internal static class Saves
 
         try
         {
-            if (!TemporaryFile.IsFileExists(TemporaryFile.GetFilePath(JoinedFile))) return null;
+            var path = TemporaryFile.GetFilePath(JoinedFile);
 
-            // The game's delete also takes it off the save list, in case a snapshot put it there.
-            var deleted = manager.DeleteGameSave(JoinedFile);
+            if (!TemporaryFile.IsFileExists(path)) return null;
 
-            return deleted.Item1 ? null : $"the game kept it: {deleted.Item2}";
+            if (IsOnSaveList(manager)) return DeleteListed(manager);
+
+            // The game's delete also writes the whole save list file, which holds the codex, endings and unlocks too.
+            // A second copy of the game on the same PC shares that file and only reads it at startup, so writing it here
+            // would undo what the host's copy saved since then. Deleting the files alone writes nothing else.
+            TemporaryFile.DeleteFile(path);
+
+            return null;
         }
         catch (Exception e)
         {
             return $"it can't be deleted: {e.Message}";
         }
+    }
+
+    private static bool IsOnSaveList(GameSaveManager manager)
+    {
+        if (manager.historyData?.HistoryList is not { } list) return false;
+
+        foreach (var entry in list)
+        {
+            if (entry?.FileName == JoinedFile) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The game's delete, which also takes the copy off the save list, for when a snapshot put it there.</summary>
+    private static string? DeleteListed(GameSaveManager manager)
+    {
+        var deleted = manager.DeleteGameSave(JoinedFile);
+
+        return deleted.Item1 ? null : $"the game kept it: {deleted.Item2}";
     }
 }

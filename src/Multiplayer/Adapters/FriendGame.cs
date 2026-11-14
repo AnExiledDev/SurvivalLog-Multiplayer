@@ -50,6 +50,7 @@ internal sealed class FriendGame : IFriendGame
     private double _nextDrop;
     private int _showFailures;
     private int _moveFailures;
+    private int _statusFailures;
 
     /// <param name="tell">Shows the player a message: a title and a line under it.</param>
     public FriendGame(Action<string> log, Action<string, string> tell)
@@ -182,6 +183,7 @@ internal sealed class FriendGame : IFriendGame
 
         if (session.World.HasNewBodies) MakeBodies(session, agents);
         if (_mine == 0) TakeSeat(session, agents);
+        if (_mine != 0) FollowHost(session.World, world, agents);
 
         if (session.World.Clock.ShowTime(now) is { } showTime)
         {
@@ -257,6 +259,35 @@ internal sealed class FriendGame : IFriendGame
         _myUser = mine.GetAgentComponent<UserComponent>();
         _log($"Playing as character {local} (the host's {body})");
         _tell(Text.T("Joined", "已加入"), Text.T("You are in the host's game.", "你已进入主机的游戏。"));
+    }
+
+    /// <summary>The clock and the friend's needs bars show what the host's game has.</summary>
+    private void FollowHost(FriendWorld world, BattleLogicWorld game, AgentManager agents)
+    {
+        try
+        {
+            if (world.TakeNeeds() is { } needs && agents.GetAgent(_mine) is { } mine) NeedBars.Write(mine, needs.Values);
+            if (world.TakeTime() is { } time && game._GameTimeManager is { } clock) SetClock(clock, time);
+        }
+        catch (Exception ex)
+        {
+            _statusFailures++;
+
+            if (_statusFailures == 1) _log($"Couldn't show the host's clock or needs: {ex}");
+        }
+    }
+
+    /// <summary>
+    /// Sets the time without running the clock, since running it here would also run the end of the day. Then the clock
+    /// on screen is told to catch up.
+    /// </summary>
+    private static void SetClock(GameTimeManager manager, TimeOfDay time)
+    {
+        if (manager.Timer?.TryCast<CountUpTimer>() is not { } clock) return;
+
+        clock.SetTime(time.Second, time.Day);
+        manager.OnRequestTimeSync();
+        manager.NotifyHudClockSync();
     }
 
     private void PlacePuppets(FriendWorld world, AgentManager agents, double showTime, double now)

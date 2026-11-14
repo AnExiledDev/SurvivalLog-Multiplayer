@@ -379,4 +379,72 @@ public class HostSessionTests
         Assert.Equal(RefuseReason.NoSave, Assert.Single(_link.To<Refuse>(Ann)).Reason);
         Assert.Empty(host.Friends);
     }
+
+    [Fact]
+    public void Each_second_every_friend_gets_the_time_and_their_own_characters_needs()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        Join(host, Bob, "Bob");
+        host.Tick(1000);
+        _link.Take();
+
+        host.Tick(1000 + HostSession.StatusSeconds);
+
+        foreach (var player in new[] { Ann, Bob })
+        {
+            Assert.Equal(_game.TimeNow, Assert.Single(_link.To<TimeOfDay>(player)));
+
+            var needs = Assert.Single(_link.To<Needs>(player));
+            Assert.Equal(_game.Bodies[player], needs.Agent);
+            Assert.Equal(FakeHostGame.NeedsOf(_game.Bodies[player]), needs.Values);
+        }
+
+        Assert.All(_link.Sent, sent => Assert.False(sent.IsReliable));
+    }
+
+    [Fact]
+    public void The_time_and_needs_go_out_once_a_second_not_every_tick()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Tick(1001);
+        _link.Take();
+
+        host.Tick(1001.5);
+        Assert.Empty(_link.To<Needs>(Ann));
+
+        host.Tick(1002);
+        Assert.Single(_link.To<Needs>(Ann));
+        Assert.Single(_link.To<TimeOfDay>(Ann));
+    }
+
+    [Fact]
+    public void A_friend_still_getting_the_save_gets_no_time_or_needs()
+    {
+        var host = Host();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        host.Tick(1001);
+
+        Assert.Empty(_link.To<TimeOfDay>(Ann));
+        Assert.Empty(_link.To<Needs>(Ann));
+    }
+
+    [Fact]
+    public void What_the_game_cannot_read_is_left_out_and_the_rest_still_goes()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        Join(host, Bob, "Bob");
+        _game.TimeNow = null;
+        _game.UnreadableNeeds.Add(_game.Bodies[Ann]);
+        _link.Take();
+
+        host.Tick(1001);
+
+        Assert.Empty(_link.To<TimeOfDay>(Ann));
+        Assert.Empty(_link.To<Needs>(Ann));
+        Assert.Equal(_game.Bodies[Bob], Assert.Single(_link.To<Needs>(Bob)).Agent);
+    }
 }

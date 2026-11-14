@@ -25,6 +25,8 @@ public static class Protocol
         Poses = 10,
         Shows = 11,
         AgentBytes = 12,
+        Needs = 13,
+        TimeOfDay = 14,
         Command = 20,
         Orders = 21,
         Ping = 30,
@@ -60,6 +62,9 @@ public static class Protocol
 
     /// <summary>The fewest bytes one order takes: its kind alone.</summary>
     private const int LeastOrderBytes = 1;
+
+    /// <summary>The fewest bytes one need takes: three numbers.</summary>
+    private const int LeastNeedBytes = 3;
 
     public static byte[] Encode(Message message)
     {
@@ -109,6 +114,18 @@ public static class Protocol
                 wire.Byte((byte)Kind.AgentBytes);
                 wire.VarInt(agent.Agent);
                 wire.Bytes(agent.Save);
+                break;
+
+            case Needs needs:
+                wire.Byte((byte)Kind.Needs);
+                wire.VarInt(needs.Agent);
+                WriteNeeds(wire, needs.Values);
+                break;
+
+            case TimeOfDay time:
+                wire.Byte((byte)Kind.TimeOfDay);
+                wire.VarInt(time.Day);
+                wire.VarInt(time.Second);
                 break;
 
             case Command command:
@@ -173,6 +190,8 @@ public static class Protocol
             Kind.Poses => new Poses(wire.Int(), ReadPoses(wire)),
             Kind.Shows => new Shows(wire.Int(), ReadShows(wire)),
             Kind.AgentBytes => new AgentBytes(wire.VarInt(), wire.Bytes()),
+            Kind.Needs => new Needs(wire.VarInt(), ReadNeeds(wire)),
+            Kind.TimeOfDay => new TimeOfDay(wire.Int(), wire.Int()),
             Kind.Command => new Command(wire.String(), wire.String()),
             Kind.Orders => new Orders(ReadOrders(wire)),
             Kind.Ping => new Ping(wire.UInt()),
@@ -211,6 +230,28 @@ public static class Protocol
         for (var i = 0; i < count; i++) agents.Add(new AgentPose(wire.VarInt(), wire.Int(), Pose.Read(wire)));
 
         return agents;
+    }
+
+    private static void WriteNeeds(WireWriter wire, IReadOnlyList<Need> values)
+    {
+        wire.VarUInt((ulong)values.Count);
+
+        foreach (var need in values)
+        {
+            wire.VarInt(need.Attr);
+            wire.VarInt(need.Base);
+            wire.VarInt(need.Bonus);
+        }
+    }
+
+    private static List<Need> ReadNeeds(WireReader wire)
+    {
+        var count = wire.Items(LeastNeedBytes);
+        var values = new List<Need>(count);
+
+        for (var i = 0; i < count; i++) values.Add(new Need(wire.Int(), wire.Int(), wire.Int()));
+
+        return values;
     }
 
     private static void WriteShows(WireWriter wire, IReadOnlyList<ShowEvent> events)

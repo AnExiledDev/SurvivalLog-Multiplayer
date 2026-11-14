@@ -2,7 +2,7 @@
 
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-**Multiplayer is early in development.** Version 0.6.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
+**Multiplayer is early in development.** Version 0.6.1 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 ## How to play
 
@@ -28,13 +28,16 @@ To try it by yourself, run a second copy of the game next to the Steam one:
 3. Start the copy's `SurvivalLog.exe` directly, not through Steam. Steam has to be running. The copy has its own BepInEx folder, so its mods, settings and logs are separate from the first copy's.
 4. Host in one copy, then press **Join by IP** in the other.
 
+Both copies use the same saves. Use the second copy only for joining, not for runs of your own, and close it when you're done. When you update Multiplayer, put the new `Multiplayer.dll` in the second copy's `BepInEx\plugins` folder too, since both copies need the same version.
+
 Windows may ask whether to let the game through the firewall. Either answer works on one PC. Between two PCs, allow it on private networks.
 
 ## What doesn't work yet
 
 - Trips, and loading another save, end hosting.
 - A friend doesn't see zombies, or anything else that appears after they joined.
-- On a friend's screen, their needs and the clock don't move, and the list of queued actions stays empty.
+- On a friend's screen, the list of queued actions stays empty and their bag doesn't change.
+- The daylight on a friend's screen stays as it was when they joined, even as the clock moves.
 - A friend's character stays in the host's run after they leave, and isn't kept in the host's save.
 - Joining over Steam.
 

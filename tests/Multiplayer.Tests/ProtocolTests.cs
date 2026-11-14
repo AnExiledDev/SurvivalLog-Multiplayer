@@ -33,6 +33,10 @@ public class ProtocolTests
         new Poses(0, Array.Empty<AgentPose>()),
         new Shows(2_000_000_000, EveryShow),
         new AgentBytes(7, new byte[] { 1, 2, 3, 4 }),
+        new Needs(3_000_000_000_001L, new[] { new Need(1, 87_500, -1_200), new Need(104, 100_000, 25_000), new Need(5, 0, 0) }),
+        new Needs(7, Array.Empty<Need>()),
+        new TimeOfDay(51, 86_399),
+        new TimeOfDay(0, 0),
         new Command("BagUseItem", "{\"id\":5,\"name\":\"水\"}"),
         new Orders(new Order[] { new ClearQueued(), new QueueAction(1, -1, Turned), new QueueAction(40, 3000000000001, Pose.Origin), new QueueAction(7, 12884947300, Turned, 3, 105), new StartQueued(), new GoToMap(102, 101) }),
         new Orders(Array.Empty<Order>()),
@@ -175,6 +179,11 @@ public class ProtocolTests
             case (Shows shows, Shows back):
                 Assert.Equal(shows.HostMs, back.HostMs);
                 Assert.Equal(shows.Events, back.Events);
+                break;
+
+            case (Needs needs, Needs back):
+                Assert.Equal(needs.Agent, back.Agent);
+                Assert.Equal(needs.Values, back.Values);
                 break;
 
             case (Orders orders, Orders back):

@@ -4,7 +4,7 @@ Summary: Play Survival Log with a friend over the local network. One player host
 Description (BBCode):
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-[b]Multiplayer is early in development.[/b] Version 0.6.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
+[b]Multiplayer is early in development.[/b] Version 0.6.1 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 [size=5]How to play[/size]
 [list=1]
@@ -30,13 +30,15 @@ To try it by yourself, run a second copy of the game next to the Steam one:
 [*]Start the copy's [font=Courier New]SurvivalLog.exe[/font] directly, not through Steam. Steam has to be running.[/*]
 [*]Host in one copy, then press [b]Join by IP[/b] in the other.[/*]
 [/list]
+Both copies use the same saves. Use the second copy only for joining, not for runs of your own, and close it when you're done. When you update Multiplayer, put the new [font=Courier New]Multiplayer.dll[/font] in the second copy's [font=Courier New]BepInEx\plugins[/font] folder too, since both copies need the same version.
 Windows may ask whether to let the game through the firewall. Either answer works on one PC. Between two PCs, allow it on private networks.
 
 [size=5]What doesn't work yet[/size]
 [list]
 [*]Trips, and loading another save, end hosting.[/*]
 [*]A friend doesn't see zombies, or anything else that appears after they joined.[/*]
-[*]On a friend's screen, their needs and the clock don't move, and the list of queued actions stays empty.[/*]
+[*]On a friend's screen, the list of queued actions stays empty and their bag doesn't change.[/*]
+[*]The daylight on a friend's screen stays as it was when they joined, even as the clock moves.[/*]
 [*]A friend's character stays in the host's run after they leave, and isn't kept in the host's save.[/*]
 [*]Joining over Steam.[/*]
 [/list]
@@ -81,7 +83,7 @@ Open source under MIT.
 
 和朋友一起玩《Survival Log》。由一名玩家开主机，朋友们加入这个世界，每人操控自己的角色。
 
-[b]多人联机目前处于开发早期。[/b]0.6.0 版通过局域网连接：同一个家庭网络里的两台电脑，或者同一台电脑上的两个游戏。通过 Steam 加入以后再做。很多功能还不能用（见下文），所以请备份你开主机用的存档。
+[b]多人联机目前处于开发早期。[/b]0.6.1 版通过局域网连接：同一个家庭网络里的两台电脑，或者同一台电脑上的两个游戏。通过 Steam 加入以后再做。很多功能还不能用（见下文），所以请备份你开主机用的存档。
 
 [size=5]怎么玩[/size]
 [list=1]
@@ -107,13 +109,15 @@ Open source under MIT.
 [*]直接运行复制目录里的 [font=Courier New]SurvivalLog.exe[/font]，不要通过 Steam 启动。Steam 需要保持运行。[/*]
 [*]在一个游戏里开主机，然后在另一个游戏里点「通过 IP 加入」。[/*]
 [/list]
+两个游戏共用同一份存档。第二个游戏只用来加入，不要用它玩自己的存档，用完就关掉。更新多人联机后，也要把新的 [font=Courier New]Multiplayer.dll[/font] 放进第二个游戏的 [font=Courier New]BepInEx\plugins[/font] 文件夹，因为两个游戏需要同一个版本。
 Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上怎么选都可以；两台电脑之间请允许专用网络。
 
 [size=5]还不能用的功能[/size]
 [list]
 [*]探索和读取其他存档会结束开主机。[/*]
 [*]朋友看不到丧尸，也看不到他加入之后才出现的其他东西。[/*]
-[*]在朋友的画面上，他的需求和时钟不会变化，行动队列也是空的。[/*]
+[*]在朋友的画面上，行动队列是空的，背包也不会变化。[/*]
+[*]朋友画面上的光线一直是他加入时的样子，不会随时钟变化。[/*]
 [*]朋友离开后，他的角色会留在主机的这局游戏里，也不会保存在主机的存档中。[/*]
 [*]通过 Steam 加入。[/*]
 [/list]

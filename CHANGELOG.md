@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1
+
+- A friend's needs bars and clock now follow the host's game.
+- The game keeps running while its window is in the background during a session, so two copies on one PC both keep going.
+- Leaving the host's game no longer writes the save list file, which also holds the codex, endings and unlocks. A second copy of the game on the same PC shares that file, so writing it could undo what the first copy saved.
+- Made for Survival Log 1.1.21271.
+
 ## 0.6.0
 
 - You can now play together over the local network, with no Steam needed. The host presses Host on local network in the pause menu, and a friend presses Join by IP on the title screen.

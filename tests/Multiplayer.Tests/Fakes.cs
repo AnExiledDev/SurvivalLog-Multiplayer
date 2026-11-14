@@ -50,6 +50,15 @@ public sealed class FakeHostGame : IHostGame
 
     public List<long> LeftBodies { get; } = new();
 
+    /// <summary>The time the game gives, or null for a game that can't read it.</summary>
+    public TimeOfDay? TimeNow { get; set; } = new(3, 36_000);
+
+    /// <summary>Bodies whose needs can't be read.</summary>
+    public HashSet<long> UnreadableNeeds { get; } = new();
+
+    /// <summary>Each body's needs differ, so a friend getting someone else's shows up.</summary>
+    public static Need[] NeedsOf(long body) => new[] { new Need(1, (int)body * 10, 5), new Need(101, 100_000, 0) };
+
     public static byte[] BodyBytes(long body) => BitConverter.GetBytes(body);
 
     public long? BodyFor(ulong player, string name)
@@ -70,6 +79,10 @@ public sealed class FakeHostGame : IHostGame
     public void RunOrder(long body, Order order) => Ordered.Add((body, order));
 
     public void Left(long body) => LeftBodies.Add(body);
+
+    public TimeOfDay? Time() => TimeNow;
+
+    public IReadOnlyList<Need>? Needs(long body) => UnreadableNeeds.Contains(body) ? null : NeedsOf(body);
 }
 
 public sealed class FakeFriendGame : IFriendGame

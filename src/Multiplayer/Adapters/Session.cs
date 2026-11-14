@@ -33,6 +33,7 @@ internal sealed class Session
     private Hosted? _hosted;
     private Joined? _joined;
     private IntPtr _leftWorld;
+    private bool? _ranInBackground;
     private bool _isForgetDue = true;
     private double _nextForget;
 
@@ -130,6 +131,7 @@ internal sealed class Session
 
         _hosted = new Hosted(link, new DirectHosting(link, session), game);
         _toldFriends.Clear();
+        KeepRunningInBackground();
 
         var addresses = Addresses();
 
@@ -191,6 +193,7 @@ internal sealed class Session
         hosted.Direct.Stop();
         hosted.Game.Stop();
         hosted.Link.Dispose();
+        StopRunningInBackground();
         _log("Stopped hosting");
         Tell(ToastKind.Info, title, body);
     }
@@ -242,6 +245,7 @@ internal sealed class Session
         game.Attach(session);
         _joined = new Joined(link, new Visiting(link, session), game, $"{address}:{port}");
         _isForgetDue = false;
+        KeepRunningInBackground();
         _log($"Joining {address}:{port} as {hello.Name}");
         Tell(ToastKind.Info, Text.T("Joining", "正在加入"), Text.T($"Connecting to {address}:{port}.", $"正在连接 {address}:{port}。"), JoinToast);
     }
@@ -283,6 +287,7 @@ internal sealed class Session
         _isForgetDue = true;
         joined.Game.Stop();
         joined.Link.Dispose();
+        StopRunningInBackground();
 
         // Back in their own run, a friend's copy would play on by itself; it waits for them to quit to the title.
         if (Game.IsInRun && joined.Game.World != IntPtr.Zero && joined.Game.World == Game.WorldPointer) _leftWorld = Game.WorldPointer;
@@ -368,6 +373,24 @@ internal sealed class Session
         _isForgetDue = false;
 
         if (problem != null) _log($"Couldn't delete the copy of the host's save: {problem}");
+    }
+
+    /// <summary>
+    /// A game that stops while its window is in the background would freeze everyone in the session, and with two
+    /// copies on one PC only one window can be in front.
+    /// </summary>
+    private void KeepRunningInBackground()
+    {
+        _ranInBackground ??= Application.runInBackground;
+        Application.runInBackground = true;
+    }
+
+    private void StopRunningInBackground()
+    {
+        if (_ranInBackground is not { } ran) return;
+
+        Application.runInBackground = ran;
+        _ranInBackground = null;
     }
 
     private void Tell(ToastKind kind, string title, string body, string? key = null) =>

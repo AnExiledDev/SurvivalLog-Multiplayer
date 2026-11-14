@@ -38,6 +38,7 @@ internal sealed class HostGame : IHostGame
     private readonly PoseFilter _filter = new();
     private double _nextPoses;
     private double _nextMovers;
+    private int _statusFailures;
 
     private HostGame(Action<string> log, IntPtr world)
     {
@@ -153,6 +154,38 @@ internal sealed class HostGame : IHostGame
         }
     }
 
+    public TimeOfDay? Time()
+    {
+        try
+        {
+            if (!IsCurrent || Game.World?._GameTimeManager?.Timer?.TryCast<CountUpTimer>() is not { } clock) return null;
+
+            return new TimeOfDay(clock.GetDay(), clock.GetTime());
+        }
+        catch (Exception ex)
+        {
+            StatusFailed("the time of day", ex);
+
+            return null;
+        }
+    }
+
+    public IReadOnlyList<Need>? Needs(long body)
+    {
+        try
+        {
+            if (!IsCurrent || Game.World?._AgentManager?.GetAgent(body) is not { } agent) return null;
+
+            return NeedBars.Read(agent);
+        }
+        catch (Exception ex)
+        {
+            StatusFailed($"character {body}'s needs", ex);
+
+            return null;
+        }
+    }
+
     public void Run(long body, Command command) => _log($"Screens aren't shared yet, so {command.Action} from character {body} was skipped");
 
     public void RunOrder(long body, Order order)
@@ -230,6 +263,14 @@ internal sealed class HostGame : IHostGame
         _log($"Made character {made.InstanceId} for {name} on map {map}");
 
         return made.InstanceId;
+    }
+
+    /// <summary>These are read every second, so only the first failure is logged.</summary>
+    private void StatusFailed(string what, Exception ex)
+    {
+        _statusFailures++;
+
+        if (_statusFailures == 1) _log($"Couldn't read {what} to send: {ex}");
     }
 
     private bool IsFree(AgentManager agents, long id) =>
