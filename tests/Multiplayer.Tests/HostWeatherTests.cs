@@ -6,7 +6,7 @@ namespace Multiplayer.Tests;
 public class HostWeatherTests
 {
     private const int Sunny = 1;
-    private const int Rain = 4;
+    private const int Rain = 3;
 
     [Fact]
     public void The_first_weather_heard_is_shown()
