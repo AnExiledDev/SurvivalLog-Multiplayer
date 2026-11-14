@@ -37,6 +37,7 @@ internal sealed class FriendGame : IFriendGame
     private readonly Action<string, string> _tell;
     private readonly IdTable _ids = new();
     private readonly OrderOutbox _outbox = new();
+    private readonly FriendReport _report = new();
     private readonly Dictionary<long, Puppet> _puppets = new();
     private readonly Dictionary<long, double> _missing = new();
     private readonly List<ShowEvent> _due = new();
@@ -200,7 +201,16 @@ internal sealed class FriendGame : IFriendGame
             }
         }
 
-        if (!_outbox.IsEmpty) session.SendOrders(_outbox.Take());
+        if (!_outbox.IsEmpty) SendOrders(session);
+        if (_report.Line(now, session.World.Agents, _puppets.ContainsKey, session.RoundTripSeconds) is { } report) _log(report);
+    }
+
+    private void SendOrders(FriendSession session)
+    {
+        var orders = _outbox.Take();
+
+        _report.Sent(orders.Count);
+        session.SendOrders(orders);
     }
 
     /// <summary>Friends' characters aren't in the host's save, so each comes on its own and is made here.</summary>
@@ -323,6 +333,7 @@ internal sealed class FriendGame : IFriendGame
             catch (Exception ex)
             {
                 _moveFailures++;
+                _report.MoveFailed();
 
                 if (_moveFailures == 1) _log($"Couldn't move character {hostId}: {ex}");
             }
@@ -393,11 +404,13 @@ internal sealed class FriendGame : IFriendGame
         {
             try
             {
-                ShowRelay.Play(shown, _localId);
+                if (ShowRelay.Play(shown, _localId)) _report.Played();
+                else _report.Skipped();
             }
             catch (Exception ex)
             {
                 _showFailures++;
+                _report.ShowFailed();
 
                 if (_showFailures == 1) _log($"Couldn't show {shown}: {ex}");
             }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3
+
+- While you're joined, the log gets a line every half minute that counts the host's characters on your screen and names any that are missing. It helps work out what went wrong when something looks off.
+- Made for Survival Log 1.1.21271.
+
 ## 0.6.2
 
 - The daylight on a friend's screen now changes with the host's clock: morning, midday, dusk and night.

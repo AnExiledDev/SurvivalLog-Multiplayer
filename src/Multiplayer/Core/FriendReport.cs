@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Multiplayer.Core;
+
+/// <summary>
+/// A line for the friend's log every half minute while joined, counting what came from the host and what this copy
+/// did with it. Each kind of failure is only logged in full the first time, so this is where the count of the rest
+/// shows up.
+/// </summary>
+public sealed class FriendReport
+{
+    public const double EverySeconds = 30;
+
+    /// <summary>How many of the missing characters' ids a line names.</summary>
+    public const int MostIdsNamed = 5;
+
+    private double? _since;
+    private int _played;
+    private int _skipped;
+    private int _showFailures;
+    private int _moveFailures;
+    private int _orders;
+
+    /// <summary>One of the host's animations played on a model here.</summary>
+    public void Played() => _played++;
+
+    /// <summary>One of the host's animations had no model here to play on.</summary>
+    public void Skipped() => _skipped++;
+
+    public void ShowFailed() => _showFailures++;
+
+    public void MoveFailed() => _moveFailures++;
+
+    public void Sent(int orders) => _orders += orders;
+
+    /// <summary>
+    /// The line to log, or null until <see cref="EverySeconds"/> have passed since the last one. The first call starts
+    /// the wait. <paramref name="heard"/> is every character the host sent a pose for, and
+    /// <paramref name="isMoving"/> says whether one of them is moving here.
+    /// </summary>
+    public string? Line(double now, IEnumerable<long> heard, Func<long, bool> isMoving, double? roundTripSeconds)
+    {
+        if (_since is not { } since)
+        {
+            _since = now;
+            return null;
+        }
+
+        if (now - since < EverySeconds) return null;
+
+        var line = $"Last {Math.Round(now - since)} s: {Characters(heard, isMoving)}; {Shows()}; moves failed: {_moveFailures}; orders sent: {_orders}; {RoundTrip(roundTripSeconds)}";
+
+        Restart(now);
+
+        return line;
+    }
+
+    private static string Characters(IEnumerable<long> heard, Func<long, bool> isMoving)
+    {
+        var count = 0;
+        var moving = 0;
+        var missing = new List<long>();
+
+        foreach (var agent in heard)
+        {
+            count++;
+
+            if (isMoving(agent)) moving++;
+            else missing.Add(agent);
+        }
+
+        return $"characters sent: {count}, moving here: {moving}{Missing(missing)}";
+    }
+
+    private static string Missing(List<long> missing)
+    {
+        if (missing.Count == 0) return "";
+
+        missing.Sort();
+
+        var named = string.Join(", ", missing.GetRange(0, Math.Min(missing.Count, MostIdsNamed)));
+        var more = missing.Count > MostIdsNamed ? $" and {missing.Count - MostIdsNamed} more" : "";
+
+        return $", not here: {missing.Count} ({named}{more})";
+    }
+
+    private string Shows() => $"animations played: {_played}, no model here: {_skipped}, failed: {_showFailures}";
+
+    private static string RoundTrip(double? seconds) =>
+        seconds is { } known ? $"round trip: {Math.Round(known * 1000).ToString(CultureInfo.InvariantCulture)} ms" : "no round trip yet";
+
+    private void Restart(double now)
+    {
+        _since = now;
+        _played = 0;
+        _skipped = 0;
+        _showFailures = 0;
+        _moveFailures = 0;
+        _orders = 0;
+    }
+}
