@@ -438,4 +438,63 @@ public class FriendSessionTests
         Assert.Null(friend.World.TakeTime());
         Assert.Null(friend.World.TakeNeeds());
     }
+
+    [Fact]
+    public void The_hosts_speed_end_of_day_log_and_notices_reach_the_world_once_playing()
+    {
+        var friend = Playing(Ask());
+        var speed = new Speed(new GameSpeed(2, 2, false), true);
+        var log = new DailyLog(4, 4, 10, 100, 300, "", new[] { 1 }, 0, Array.Empty<int>(), "", "");
+
+        friend.Heard(HostId, Bytes(speed), now: 1000);
+        friend.Heard(HostId, Bytes(log), now: 1000);
+        friend.Heard(HostId, Bytes(new Notice(NoticeKind.PopupNotShared)), now: 1000);
+
+        Assert.Equal(speed, friend.World.LastSpeed);
+        Assert.Equal(log.Day, friend.World.DailyLog?.Day);
+        Assert.Equal(log.Points, friend.World.DailyLog?.Points);
+        Assert.Equal(NoticeKind.PopupNotShared, friend.World.TakeNotice());
+
+        friend.Heard(HostId, Bytes(new DailyLogClosed()), now: 1000);
+
+        Assert.Null(friend.World.DailyLog);
+    }
+
+    [Fact]
+    public void The_speed_and_end_of_day_log_sent_while_loading_are_skipped()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+
+        friend.Heard(HostId, Bytes(new Speed(new GameSpeed(0, 0.0001f, true), true)), now: 1000);
+        friend.Heard(HostId, Bytes(new DailyLog(4, 4, 10, 100, 300, "", new[] { 1 }, 0, Array.Empty<int>(), "", "")), now: 1000);
+
+        Assert.Null(friend.World.LastSpeed);
+        Assert.Null(friend.World.DailyLog);
+    }
+
+    [Fact]
+    public void A_speed_button_goes_to_the_host_on_the_reliable_channel_once_playing()
+    {
+        var friend = Playing(Ask());
+        _link.Take();
+
+        friend.SendSpeedRequest(GameSpeed.Paused);
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(new SpeedRequest(GameSpeed.Paused), sent.Message);
+        Assert.True(sent.IsReliable);
+    }
+
+    [Fact]
+    public void A_speed_button_before_the_world_is_ready_is_not_sent()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+        _link.Take();
+
+        friend.SendSpeedRequest(GameSpeed.Paused);
+
+        Assert.Empty(_link.Sent);
+    }
 }

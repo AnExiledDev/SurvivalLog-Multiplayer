@@ -447,4 +447,144 @@ public class HostSessionTests
         Assert.Empty(_link.To<Needs>(Ann));
         Assert.Equal(_game.Bodies[Bob], Assert.Single(_link.To<Needs>(Bob)).Agent);
     }
+
+    private static readonly GameSpeed Fast = new(3, 2.5f, false);
+
+    [Fact]
+    public void A_speed_change_reaches_every_friend_on_the_reliable_channel_in_the_same_frame()
+    {
+        var host = Host();
+        _game.SpeedNow = new GameSpeed(GameSpeed.Normal, 1, false);
+        Join(host, Ann, "Ann");
+        Join(host, Bob, "Bob");
+        host.Tick(1000);
+        _link.Take();
+
+        _game.SpeedNow = Fast;
+        host.Tick(1000.2);
+
+        foreach (var player in new[] { Ann, Bob }) Assert.Equal(new Speed(Fast, true), Assert.Single(_link.To<Speed>(player)));
+
+        Assert.All(_link.Sent.Where(s => s.Message is Speed), sent => Assert.True(sent.IsReliable));
+    }
+
+    [Fact]
+    public void An_unchanged_speed_goes_out_once_a_second_for_friends_who_joined_since()
+    {
+        var host = Host();
+        _game.SpeedNow = Fast;
+        Join(host, Ann, "Ann");
+        host.Tick(1000);
+        _link.Take();
+
+        host.Tick(1000.5);
+        Assert.Empty(_link.To<Speed>(Ann));
+
+        host.Tick(1001);
+        var sent = Assert.Single(_link.Sent, s => s.Message is Speed);
+        Assert.False(sent.IsReliable);
+    }
+
+    [Fact]
+    public void Turning_off_friends_changing_the_speed_tells_them_at_once()
+    {
+        var host = Host();
+        _game.SpeedNow = Fast;
+        Join(host, Ann, "Ann");
+        host.Tick(1000);
+        _link.Take();
+
+        host.FriendsChangeSpeed = false;
+        host.Tick(1000.1);
+
+        Assert.False(Assert.Single(_link.To<Speed>(Ann)).FriendsMayChange);
+    }
+
+    [Fact]
+    public void A_friend_still_getting_the_save_gets_no_speed()
+    {
+        var host = Host();
+        _game.SpeedNow = Fast;
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        host.Tick(1001);
+
+        Assert.Empty(_link.To<Speed>(Ann));
+    }
+
+    [Fact]
+    public void A_friend_may_press_a_speed_button_by_default()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Heard(Ann, Bytes(new SpeedRequest(GameSpeed.Paused)), now: 1000);
+
+        Assert.Equal(new[] { GameSpeed.Paused }, _game.SpeedChanges);
+    }
+
+    [Fact]
+    public void A_speed_button_from_a_friend_is_ignored_when_the_host_turned_it_off()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.FriendsChangeSpeed = false;
+
+        host.Heard(Ann, Bytes(new SpeedRequest(3)), now: 1000);
+
+        Assert.Empty(_game.SpeedChanges);
+        Assert.Contains(_log, line => line.Contains("Ann") && line.Contains("speed"));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(5)]
+    public void A_speed_the_game_does_not_have_is_ignored(int level)
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Heard(Ann, Bytes(new SpeedRequest(level)), now: 1000);
+
+        Assert.Empty(_game.SpeedChanges);
+    }
+
+    [Fact]
+    public void A_speed_button_from_a_friend_still_getting_the_save_is_ignored()
+    {
+        var host = Host();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        host.Heard(Ann, Bytes(new SpeedRequest(GameSpeed.Paused)), now: 1000);
+
+        Assert.Empty(_game.SpeedChanges);
+    }
+
+    [Fact]
+    public void A_message_for_one_friend_goes_only_to_the_friend_playing_that_character()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        Join(host, Bob, "Bob");
+        _link.Take();
+
+        host.ToFriend(_game.Bodies[Bob], new Notice(NoticeKind.ScreenNotShared));
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(Bob, sent.To);
+        Assert.Equal(new Notice(NoticeKind.ScreenNotShared), sent.Message);
+        Assert.True(sent.IsReliable);
+    }
+
+    [Fact]
+    public void A_message_for_a_character_nobody_plays_goes_nowhere()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        _link.Take();
+
+        host.ToFriend(_game.Bodies[Ann] + 50, new Notice(NoticeKind.ScreenNotShared));
+
+        Assert.Empty(_link.Sent);
+    }
 }

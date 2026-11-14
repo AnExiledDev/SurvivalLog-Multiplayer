@@ -83,6 +83,15 @@ public sealed class FakeHostGame : IHostGame
     public TimeOfDay? Time() => TimeNow;
 
     public IReadOnlyList<Need>? Needs(long body) => UnreadableNeeds.Contains(body) ? null : NeedsOf(body);
+
+    /// <summary>The game's speed, or null for a game that can't read it, which is how the older tests run.</summary>
+    public GameSpeed? SpeedNow { get; set; }
+
+    public List<int> SpeedChanges { get; } = new();
+
+    public GameSpeed? Speed() => SpeedNow;
+
+    public void ChangeSpeed(int level) => SpeedChanges.Add(level);
 }
 
 public sealed class FakeFriendGame : IFriendGame

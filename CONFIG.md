@@ -20,6 +20,7 @@ Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created t
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `MostFriends` | `3` | How many friends can be in your game at once. A change while hosting applies at once to the next friend who joins. Any value from `1` to `7`. |
+| `FriendsChangeSpeed` | `true` | Lets friends use the speed buttons and the pause key in your game, and the speed changes for everyone. When this is off, only you can change the speed, and a friend who tries gets a message. A change while hosting applies at once. |
 
 # 多人联机设置
 
@@ -43,3 +44,4 @@ Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created t
 | 设置 | 默认值 | 作用 |
 | --- | --- | --- |
 | `MostFriends` | `3` | 最多可以同时进入你的游戏的朋友数量。开主机时修改，会立刻对下一个加入的朋友生效。可以是 `1` 到 `7` 之间的任意值。 |
+| `FriendsChangeSpeed` | `true` | 允许朋友在你的游戏里使用速度按钮和暂停键，速度会对所有人一起改变。关闭后只有你可以调整速度，朋友尝试时会收到提示。开主机时修改会立刻生效。 |

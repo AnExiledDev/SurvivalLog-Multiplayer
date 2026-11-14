@@ -4,12 +4,13 @@ namespace Multiplayer.Core;
 
 /// <summary>
 /// The host's world as a friend's copy has heard it: the host's clock, where each character is, the animations
-/// waiting for their moment, and the time of day, needs and zombies to show.
+/// waiting for their moment, and the time of day, needs, zombies, speed, end of day log and notices to show.
 /// </summary>
 public sealed class FriendWorld
 {
     private readonly Dictionary<long, PoseTrack> _tracks = new();
     private readonly Queue<AgentBytes> _newBodies = new();
+    private readonly Queue<NoticeKind> _notices = new();
     private TimeOfDay? _time;
     private Needs? _needs;
     private Zombies? _zombies;
@@ -89,6 +90,26 @@ public sealed class FriendWorld
 
         return zombies;
     }
+
+    /// <summary>
+    /// The newest speed from the host, kept, since a friend's copy matches it every frame and asks it whether the
+    /// friend may change the speed. Null before any came.
+    /// </summary>
+    public Speed? LastSpeed { get; private set; }
+
+    public void Heard(Speed speed) => LastSpeed = speed;
+
+    /// <summary>The end of day log open on the host, which the friend's copy should show too, or null when none is.</summary>
+    public DailyLog? DailyLog { get; private set; }
+
+    public void Heard(DailyLog log) => DailyLog = log;
+
+    public void DailyLogClosed() => DailyLog = null;
+
+    public void Heard(Notice notice) => _notices.Enqueue(notice.Kind);
+
+    /// <summary>The oldest notice not yet shown, or null when there is none.</summary>
+    public NoticeKind? TakeNotice() => _notices.Count > 0 ? _notices.Dequeue() : null;
 
     /// <summary>Forgets a character the host no longer has, so it no longer counts as one the host sends.</summary>
     public void Forget(long agent) => _tracks.Remove(agent);

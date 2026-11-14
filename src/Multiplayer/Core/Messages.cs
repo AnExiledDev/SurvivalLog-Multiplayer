@@ -92,6 +92,61 @@ public sealed record Pong(uint Stamp) : Message;
 public sealed record Bye : Message;
 
 /// <summary>
+/// How fast the host's game runs, sent when it changes and once a second. <paramref name="FriendsMayChange"/> says
+/// whether the host lets friends change it.
+/// </summary>
+public sealed record Speed(GameSpeed Now, bool FriendsMayChange) : Message;
+
+/// <summary>
+/// The game's speed: <paramref name="Level"/> is the speed button picked, <paramref name="Scale"/> how fast time
+/// really runs (a mod can hold a speed between the buttons), and <paramref name="IsWorldPaused"/> is true while a
+/// screen holds the world still.
+/// </summary>
+public readonly record struct GameSpeed(int Level, float Scale, bool IsWorldPaused)
+{
+    public const int Paused = 0;
+    public const int Normal = 1;
+
+    /// <summary>The game has five speed buttons: 0 is paused, 1 normal, 2 and 3 faster, and 4 slow.</summary>
+    public static bool IsLevel(int level) => level is >= Paused and <= 4;
+}
+
+/// <summary>A friend pressing a speed button or the pause key, for the host to do the same.</summary>
+public sealed record SpeedRequest(int Level) : Message;
+
+/// <summary>
+/// The end of day log the host's game opened, with what the game showed in it, so a friend's copy can show the same
+/// screen. Only the host can close it.
+/// </summary>
+public sealed record DailyLog(
+    int Day,
+    int HistoryMaxDay,
+    int MoraleBeforeConvert,
+    int MaxMorale,
+    int DailyPoints,
+    string Description,
+    IReadOnlyList<int> Points,
+    int WishesDone,
+    IReadOnlyList<int> SurvivalPlans,
+    string CampContributors,
+    string AllyContributors) : Message;
+
+/// <summary>The host closed the end of day log.</summary>
+public sealed record DailyLogClosed : Message;
+
+/// <summary>Something the host's game did for a friend that the friend should hear about.</summary>
+public sealed record Notice(NoticeKind Kind) : Message;
+
+public enum NoticeKind : byte
+{
+    /// <summary>The friend used something that opens a screen, like the oven. Screens don't work for friends yet.</summary>
+    ScreenNotShared = 1,
+
+    /// <summary>The friend used something that shows a story popup, which only opens on the host's screen.</summary>
+    PopupNotShared = 2,
+}
+
+/// <summary>
 /// One thing the host's logic told a character's model to show. These are the calls the Co-op Spike recorded and
 /// played back; a friend's copy makes the same calls on its own models.
 /// </summary>

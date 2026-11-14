@@ -4,7 +4,7 @@ Summary: Play Survival Log with a friend over the local network. One player host
 Description (BBCode):
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-[b]Multiplayer is early in development.[/b] Version 0.6.7 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
+[b]Multiplayer is early in development.[/b] Version 0.7.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 [size=5]How to play[/size]
 [list=1]
@@ -20,6 +20,8 @@ Play Survival Log with friends. One player hosts, and friends join that world, e
 [*][b]Friends see the same world[/b]: a friend's game shows where everyone is and what they're doing, and sends the friend's clicks to the host's game, which does them.[/*]
 [*][b]Your saves stay yours[/b]: a friend plays a copy of the host's save, kept apart from their own saves. It never shows in their save list or replaces their Continue.[/*]
 [*][b]Same version for everyone[/b]: everyone needs the same version of Multiplayer and of the game. A friend on a different version is told which one the host has.[/*]
+[*][b]Shared speed[/b]: anyone can use the speed buttons and the pause key, and the speed changes for everyone. The host can turn this off with [b]FriendsChangeSpeed[/b].[/*]
+[*][b]Shared end of day log[/b]: the end of day log shows for everyone. Only the host can close it.[/*]
 [/list]
 
 [size=5]Two copies on one PC[/size]
@@ -39,6 +41,8 @@ Windows may ask whether to let the game through the firewall. Either answer work
 [*]Apart from zombies, a friend doesn't see anything that appears in the host's world after they joined.[/*]
 [*]A zombie that runs off stays on a friend's screen for a few seconds, then fades out.[/*]
 [*]On a friend's screen, the list of queued actions stays empty and their bag doesn't change.[/*]
+[*]Screens that furniture opens, like the oven's, only open for the host. A friend who uses one gets a message and their character stops.[/*]
+[*]Story popups and the screens after the end of day log only show for the host.[/*]
 [*]A friend's character stays in the host's run after they leave, and isn't kept in the host's save.[/*]
 [*]Joining over Steam.[/*]
 [/list]
@@ -47,7 +51,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 [list]
 [*]Survival Log 1.1.21271. A game update can break it until the mod is updated.[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]. Install it first.[/*]
-[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.21.0 or newer. Multiplayer does not load without it.[/*]
+[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.22.0 or newer. Multiplayer does not load without it.[/*]
 [/list]
 
 [size=5]Installation[/size]
@@ -69,6 +73,7 @@ To change settings, edit [font=Courier New]BepInEx\config\com.dev.survivallog.mu
 [*][b]Port[/b] (default [font=Courier New]27960[/font]): the port the host listens on and Join by IP connects to. Both players need the same number.[/*]
 [*][b]Name[/b] (default blank, your Windows user name): the name the host sees for you. Joining again with the same name gets the same character back.[/*]
 [*][b]MostFriends[/b] (default [font=Courier New]3[/font]): how many friends can be in your game at once, from 1 to 7.[/*]
+[*][b]FriendsChangeSpeed[/b] (default on): lets friends use the speed buttons and the pause key in your game. When it's off, only you can change the speed.[/*]
 [/list]
 
 [size=5]Feedback[/size]
@@ -83,7 +88,7 @@ Open source under MIT.
 
 和朋友一起玩《Survival Log》。由一名玩家开主机，朋友们加入这个世界，每人操控自己的角色。
 
-[b]多人联机目前处于开发早期。[/b]0.6.7 版通过局域网连接：同一个家庭网络里的两台电脑，或者同一台电脑上的两个游戏。通过 Steam 加入以后再做。很多功能还不能用（见下文），所以请备份你开主机用的存档。
+[b]多人联机目前处于开发早期。[/b]0.7.0 版通过局域网连接：同一个家庭网络里的两台电脑，或者同一台电脑上的两个游戏。通过 Steam 加入以后再做。很多功能还不能用（见下文），所以请备份你开主机用的存档。
 
 [size=5]怎么玩[/size]
 [list=1]
@@ -99,6 +104,8 @@ Open source under MIT.
 [*][b]大家看到同一个世界[/b]：朋友的游戏显示每个人在哪里、在做什么，并把朋友的点击发给主机的游戏，由主机的游戏去做。[/*]
 [*][b]你的存档不受影响[/b]：朋友玩的是主机存档的副本，和他自己的存档分开保存，不会出现在他的存档列表里，也不会替换他的「继续游戏」。[/*]
 [*][b]所有人用同一个版本[/b]：每个人的多人联机模组和游戏版本都必须相同。版本不同的朋友会被告知主机用的是哪个版本。[/*]
+[*][b]共享速度[/b]：每个人都可以使用速度按钮和暂停键，速度会对所有人一起改变。主机可以用 [b]FriendsChangeSpeed[/b] 关掉这个功能。[/*]
+[*][b]共享每日记录[/b]：一天结束时的每日记录会显示给所有人，只有主机可以关闭它。[/*]
 [/list]
 
 [size=5]一台电脑上的两个游戏[/size]
@@ -118,6 +125,8 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [*]除了丧尸以外，主机世界里在朋友加入之后才出现的东西，朋友都看不到。[/*]
 [*]跑走的丧尸会在朋友的画面上多留几秒，然后才淡出。[/*]
 [*]在朋友的画面上，行动队列是空的，背包也不会变化。[/*]
+[*]家具打开的界面（比如烤箱）只会在主机上打开。朋友使用这类家具时会收到提示，他的角色会停下。[/*]
+[*]剧情弹窗，以及每日记录之后的界面，只会显示给主机。[/*]
 [*]朋友离开后，他的角色会留在主机的这局游戏里，也不会保存在主机的存档中。[/*]
 [*]通过 Steam 加入。[/*]
 [/list]
@@ -126,7 +135,7 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [list]
 [*]《Survival Log》1.1.21271。游戏更新后，在模组更新之前可能无法使用。[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]，请先安装它。[/*]
-[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.21.0 或更新版本。没有它本模组不会加载。[/*]
+[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.22.0 或更新版本。没有它本模组不会加载。[/*]
 [/list]
 
 [size=5]安装[/size]
@@ -148,6 +157,7 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [*][b]Port[/b]（默认 [font=Courier New]27960[/font]）：主机监听、「通过 IP 加入」连接的端口。双方需要填同一个数字。[/*]
 [*][b]Name[/b]（默认留空，即 Windows 用户名）：主机看到的你的名字。用同一个名字再次加入会拿回同一个角色。[/*]
 [*][b]MostFriends[/b]（默认 [font=Courier New]3[/font]）：最多可以同时进入你游戏的朋友数量，1 到 7。[/*]
+[*][b]FriendsChangeSpeed[/b]（默认开启）：允许朋友在你的游戏里使用速度按钮和暂停键。关闭后只有你可以调整速度。[/*]
 [/list]
 
 [size=5]反馈[/size]

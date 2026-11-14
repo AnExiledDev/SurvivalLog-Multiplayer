@@ -47,6 +47,14 @@ public class ProtocolTests
         new Ping(uint.MaxValue),
         new Pong(42),
         new Bye(),
+        new Speed(new GameSpeed(3, 2.5f, false), true),
+        new Speed(new GameSpeed(GameSpeed.Paused, 0.0001f, true), false),
+        new SpeedRequest(GameSpeed.Normal),
+        new DailyLog(12, 14, -3, 100, 2_500, "Day 12 日志", new[] { 40, -5, 0, 1_000 }, 2, new[] { 3001, 3004 }, "Ann, Bo", ""),
+        new DailyLog(0, 0, 0, 0, 0, "", Array.Empty<int>(), 0, Array.Empty<int>(), "", ""),
+        new DailyLogClosed(),
+        new Notice(NoticeKind.ScreenNotShared),
+        new Notice(NoticeKind.PopupNotShared),
     };
 
     public static TheoryData<Message> Messages()
@@ -130,6 +138,12 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void A_notice_kind_from_a_newer_version_is_unreadable()
+    {
+        Assert.IsType<Unreadable>(Protocol.Decode(new byte[] { 19, 99 }));
+    }
+
+    [Fact]
     public void A_show_event_kind_from_a_newer_version_is_unreadable()
     {
         Assert.IsType<Unreadable>(Protocol.Decode(new byte[] { 11, 0, 1, 99, 0 }));
@@ -194,6 +208,12 @@ public class ProtocolTests
 
             case (Zombies zombies, Zombies back):
                 Assert.Equal(zombies.Alive, back.Alive);
+                break;
+
+            case (DailyLog log, DailyLog back):
+                Assert.Equal(log with { Points = back.Points, SurvivalPlans = back.SurvivalPlans }, back);
+                Assert.Equal(log.Points, back.Points);
+                Assert.Equal(log.SurvivalPlans, back.SurvivalPlans);
                 break;
 
             default:

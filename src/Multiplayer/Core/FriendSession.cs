@@ -132,6 +132,18 @@ public sealed class FriendSession
             case Zombies zombies when State == FriendState.Playing:
                 World.Heard(zombies);
                 break;
+            case Speed speed when State == FriendState.Playing:
+                World.Heard(speed);
+                break;
+            case DailyLog log when State == FriendState.Playing:
+                World.Heard(log);
+                break;
+            case DailyLogClosed when State == FriendState.Playing:
+                World.DailyLogClosed();
+                break;
+            case Notice notice when State == FriendState.Playing:
+                World.Heard(notice);
+                break;
             // A friend's bars show only their character's needs.
             case Needs needs when State == FriendState.Playing && needs.Agent == Body:
                 World.Heard(needs);
@@ -183,6 +195,14 @@ public sealed class FriendSession
         if (State != FriendState.Playing || steps.Count == 0) return;
 
         _link.Send(_host, Protocol.Encode(new Orders(steps)), isReliable: true);
+    }
+
+    /// <summary>Asks the host to press a speed button for the friend. Asking before the world is ready does nothing.</summary>
+    public void SendSpeedRequest(int level)
+    {
+        if (State != FriendState.Playing) return;
+
+        _link.Send(_host, Protocol.Encode(new SpeedRequest(level)), isReliable: true);
     }
 
     public void Quit()

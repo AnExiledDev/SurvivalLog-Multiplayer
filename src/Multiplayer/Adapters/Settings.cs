@@ -5,12 +5,13 @@ namespace Multiplayer.Adapters;
 /// <summary>The mod's settings. Each one is read when it is used, so a change applies the next time it matters.</summary>
 internal sealed class Settings
 {
-    private Settings(ConfigEntry<string> address, ConfigEntry<int> port, ConfigEntry<string> name, ConfigEntry<int> mostFriends)
+    private Settings(ConfigEntry<string> address, ConfigEntry<int> port, ConfigEntry<string> name, ConfigEntry<int> mostFriends, ConfigEntry<bool> friendsChangeSpeed)
     {
         Address = address;
         Port = port;
         Name = name;
         MostFriends = mostFriends;
+        FriendsChangeSpeed = friendsChangeSpeed;
     }
 
     public ConfigEntry<string> Address { get; }
@@ -20,6 +21,8 @@ internal sealed class Settings
     public ConfigEntry<string> Name { get; }
 
     public ConfigEntry<int> MostFriends { get; }
+
+    public ConfigEntry<bool> FriendsChangeSpeed { get; }
 
     public static Settings Bind(ConfigFile config) => new(
         config.Bind("Local network", "Address", "127.0.0.1",
@@ -31,5 +34,7 @@ internal sealed class Settings
             "The name the host sees for you. Empty uses your Windows user name. The host keeps your character under this name, so joining again with the same name gets the same character back.\n主机看到的你的名字。留空则使用 Windows 用户名。主机按这个名字保留你的角色，用同一个名字再次加入会拿回同一个角色。"),
         config.Bind("Hosting", "MostFriends", 3, new ConfigDescription(
             "How many friends can be in your game at once.\n最多可以同时进入你的游戏的朋友数量。",
-            new AcceptableValueRange<int>(1, 7))));
+            new AcceptableValueRange<int>(1, 7))),
+        config.Bind("Hosting", "FriendsChangeSpeed", true,
+            "Lets friends use the speed buttons and the pause key in your game. When this is off, only you can change the speed.\n允许朋友在你的游戏里使用速度按钮和暂停键。关闭后只有你可以调整速度。"));
 }

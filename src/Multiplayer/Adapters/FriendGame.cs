@@ -7,6 +7,12 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Multiplayer.Core;
 using UnityEngine;
 using BattleShowWorld = GameCore.HotUpdate.Battle.Show.BattleShowWorld;
+using DailyLogClose = GameCore.HotUpdate.ReduxUI.Ac_DailySettlement_WebClose;
+using DailyLogConfirm = GameCore.HotUpdate.ReduxUI.Ac_DailySettlement_WebConfirm;
+using DailyLogOpen = GameCore.HotUpdate.ReduxUI.Ac_DailySettlement_WebOpen;
+using DailyLogScreen = GameCore.HotUpdate.ReduxUI.Reducer_Web_DailySettlement;
+using DailyLogState = GameCore.HotUpdate.ReduxUI.State_Web_DailySettlement;
+using GameInts = Il2CppSystem.Collections.Generic.List<int>;
 using LightType = GameCore.HotUpdate.LightType;
 using Pose = Multiplayer.Core.Pose;
 using MapSearcher = Il2CppSystem.Collections.Generic.Dictionary<long, long>;
@@ -31,6 +37,11 @@ internal sealed class FriendGame : IFriendGame
     private const double DropEvery = 1;
     private const string FillingIds = "matching the host's ids to this copy's";
     private const string SendingInput = "sending the friend's click to the host";
+    private const string AskingForSpeed = "sending the friend's speed change to the host";
+    private const string KeepingLog = "keeping the end of day log open until the host closes it";
+
+    /// <summary>The same message shows at most once in this many seconds, so pressing a key again and again shows it once.</summary>
+    private const double TellEvery = 3;
 
     private static FriendGame? _joined;
     private static PatchKit? _hooks;
@@ -46,6 +57,7 @@ internal sealed class FriendGame : IFriendGame
     private readonly List<long> _fading = new();
     private readonly List<long> _leaving = new();
     private readonly List<long> _strays = new();
+    private readonly Dictionary<string, double> _told = new();
     private readonly Func<long, long?> _localId;
     private FriendSession? _session;
     private byte[]? _save;
@@ -60,6 +72,10 @@ internal sealed class FriendGame : IFriendGame
     private int _statusFailures;
     private int _zombieFailures;
     private int _zombiesMade;
+    private int _speedFailures;
+    private bool _isMirroring;
+    private DailyLog? _shownLog;
+    private SpeedFollower _speed = new();
     private Daylight? _daylight;
     private HostWeather _weather = new();
     private ZombieMirror _zombies = new();
@@ -90,6 +106,14 @@ internal sealed class FriendGame : IFriendGame
         hooks.Patch(typeof(FriendGame), typeof(InputPositionComponent), nameof(InputPositionComponent.TryUpdateMoveTargetInPlace),
             new[] { typeof(BaseAgent), typeof(TransformComponent), typeof(Vector3) },
             prefix: nameof(NeverMoveHere), done: "hooked InputPositionComponent.TryUpdateMoveTargetInPlace", consequence: "a friend's second click while walking may not reach the host");
+        hooks.Patch(typeof(FriendGame), typeof(GameTimeManager), nameof(GameTimeManager.ChangeGameSpeed), new[] { typeof(int) },
+            prefix: nameof(AskHostForSpeed), done: "hooked GameTimeManager.ChangeGameSpeed", consequence: "a friend's speed buttons only change their own copy");
+        hooks.Patch(typeof(FriendGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnPause), Type.EmptyTypes,
+            prefix: nameof(KeepHostsPause), done: "hooked BattleLogicWorld.OnPause", consequence: "a screen on a friend's copy can pause it while the host plays on");
+        hooks.Patch(typeof(FriendGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnResume), Type.EmptyTypes,
+            prefix: nameof(KeepHostsPause), done: "hooked BattleLogicWorld.OnResume", consequence: "a screen on a friend's copy can unpause it while the host is paused");
+        hooks.Patch(typeof(FriendGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Confirm), new[] { typeof(DailyLogConfirm), typeof(DailyLogState) },
+            prefix: nameof(KeepHostsLog), done: "hooked Reducer_Web_DailySettlement.RA_Confirm", consequence: "a friend can close the end of day log before the host does");
     }
 
     /// <summary>The world the host's save opened in here, or zero before it opened.</summary>
@@ -110,11 +134,15 @@ internal sealed class FriendGame : IFriendGame
 
         _puppets.Clear();
         _isLoading = false;
+        OtherPlayers.Clear();
     }
 
     public void Frame(double now)
     {
-        if (_session == null) return;
+        if (_session == null || _joined != this) return;
+
+        // While joined, someone else always plays in this game: the host.
+        OtherPlayers.Report(0, isGuest: true, isAnyBusy: false);
 
         if (_save != null)
         {
@@ -141,6 +169,8 @@ internal sealed class FriendGame : IFriendGame
         _daylight = null;
         _weather = new HostWeather();
         _zombies = new ZombieMirror();
+        _speed = new SpeedFollower();
+        _shownLog = null;
         _isLoading = true;
         _world = IntPtr.Zero;
         _settledSince = now;
@@ -200,6 +230,10 @@ internal sealed class FriendGame : IFriendGame
         if (_mine == 0) TakeSeat(session, agents);
         if (_mine != 0) FollowHost(session.World, world, agents);
         if (session.World.TakeZombies() is { } zombies) FollowZombies(session.World, zombies, agents, now);
+
+        FollowSpeed(session.World, world);
+        FollowDailyLog(session.World);
+        TellNotices(session.World);
 
         FadeBodies(now);
 
@@ -306,6 +340,105 @@ internal sealed class FriendGame : IFriendGame
 
             if (_statusFailures == 1) _log($"Couldn't follow the host's game: {ex}");
         }
+    }
+
+    /// <summary>
+    /// Keeps this copy at the host's speed, so the models move at the host's pace and the speed buttons show the one
+    /// the host picked. The world here never runs, so only the speed shown and the pace of the models change.
+    /// </summary>
+    private void FollowSpeed(FriendWorld world, BattleLogicWorld game)
+    {
+        if (world.LastSpeed is not { } host || game._GameTimeManager is not { } time) return;
+
+        try
+        {
+            var steps = _speed.Next(host.Now, Game.SpeedOf(game, time));
+
+            if (steps.IsNothing) return;
+
+            _isMirroring = true;
+            Follow(game, time, steps);
+        }
+        catch (Exception ex)
+        {
+            _speedFailures++;
+
+            if (_speedFailures == 1) _log($"Couldn't match the host's speed: {ex}");
+        }
+        finally
+        {
+            _isMirroring = false;
+        }
+    }
+
+    private static void Follow(BattleLogicWorld game, GameTimeManager time, SpeedSteps steps)
+    {
+        if (steps.Press is { } level) time.ChangeGameSpeed(level);
+        if (steps.Scale is { } scale) TimeScale.Hold(time, scale);
+
+        if (steps.IsWorldPaused == true) game.OnPause();
+        else if (steps.IsWorldPaused == false) game.OnResume();
+    }
+
+    /// <summary>Opens the host's end of day log here when the host's game opens it, and closes it when the host closes it.</summary>
+    private void FollowDailyLog(FriendWorld world)
+    {
+        if (ReferenceEquals(world.DailyLog, _shownLog)) return;
+
+        var log = world.DailyLog;
+
+        // Set first, so a log that fails to open isn't tried again every frame.
+        _shownLog = log;
+
+        try
+        {
+            if (log is null) DailyLogClose.SendAction();
+            else Show(log);
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't {(log is null ? "close" : "show")} the host's end of day log: {ex}");
+        }
+    }
+
+    private static void Show(DailyLog log)
+    {
+        var points = new Il2CppStructArray<int>(log.Points.Count);
+        var plans = new GameInts();
+
+        for (var i = 0; i < log.Points.Count; i++) points[i] = log.Points[i];
+        foreach (var plan in log.SurvivalPlans) plans.Add(plan);
+
+        DailyLogOpen.SendAction(log.Day, log.HistoryMaxDay, log.MoraleBeforeConvert, log.MaxMorale, log.DailyPoints, log.Description, points,
+            log.WishesDone, plans, log.CampContributors, log.AllyContributors);
+    }
+
+    private void TellNotices(FriendWorld world)
+    {
+        while (world.TakeNotice() is { } kind)
+        {
+            switch (kind)
+            {
+                case NoticeKind.ScreenNotShared:
+                    TellSometimes(Text.T("This screen isn't shared yet", "这个界面还不能共享"),
+                        Text.T("Screens like the oven's only open for the host for now, so your character stopped.", "烤箱这类界面目前只会在主机上打开，所以你的角色停下了。"));
+                    break;
+
+                case NoticeKind.PopupNotShared:
+                    TellSometimes(Text.T("A story popup was skipped", "跳过了一个剧情弹窗"), Text.T("Story popups don't work for friends yet.", "剧情弹窗暂时不支持朋友。"));
+                    break;
+            }
+        }
+    }
+
+    private void TellSometimes(string title, string line)
+    {
+        var now = Clock.Now;
+
+        if (_told.TryGetValue(title, out var last) && now - last < TellEvery) return;
+
+        _told[title] = now;
+        _tell(title, line);
     }
 
     /// <summary>
@@ -654,6 +787,60 @@ internal sealed class FriendGame : IFriendGame
         __result = false;
 
         return false;
+    }
+
+    /// <summary>
+    /// The friend pressed a speed button or the pause key. The host's game sets the speed, so the press goes to the
+    /// host, and this copy changes speed when the host's does.
+    /// </summary>
+    private static bool AskHostForSpeed(int __0)
+    {
+        if (_joined is not { _isMirroring: false } game || game._session is not { State: FriendState.Playing } session) return true;
+
+        try
+        {
+            if (session.World.LastSpeed is { FriendsMayChange: false })
+            {
+                game.TellSometimes(Text.T("Only the host can change the speed", "只有主机可以调整速度"),
+                    Text.T("The host turned this off in Multiplayer's settings.", "主机在多人联机的设置里关掉了这个选项。"));
+            }
+            else
+            {
+                session.SendSpeedRequest(__0);
+            }
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(AskingForSpeed, ex);
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Screens on a friend's copy, like the end of day log, pause and unpause it the way they do for the host. The
+    /// host's pause is the one that counts, so here the pause only changes to match the host's.
+    /// </summary>
+    private static bool KeepHostsPause() => _joined is not { _isMirroring: false, _session: { State: FriendState.Playing } };
+
+    /// <summary>The end of day log stays open on a friend's copy until the host closes it, since the host's game runs what comes after it.</summary>
+    private static bool KeepHostsLog(DailyLogState __1, ref DailyLogState __result)
+    {
+        if (_joined is not { _session: { State: FriendState.Playing } } game) return true;
+
+        try
+        {
+            __result = __1;
+            game.TellSometimes(Text.T("Only the host can close the day's log", "只有主机可以关闭每日记录"), Text.T("It closes here when the host closes it.", "主机关闭后，你这边也会关闭。"));
+
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(KeepingLog, ex);
+
+            return true;
+        }
     }
 
     private sealed class Puppet

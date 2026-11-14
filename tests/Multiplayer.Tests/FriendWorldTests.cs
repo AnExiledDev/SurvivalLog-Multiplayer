@@ -86,4 +86,49 @@ public class FriendWorldTests
         Assert.Equal(new long[] { 2 }, world.Agents);
         Assert.Null(world.Track(1));
     }
+
+    [Fact]
+    public void The_newest_speed_wins_and_stays_until_another_comes()
+    {
+        var world = new FriendWorld();
+        var slow = new Speed(new GameSpeed(4, 0.5f, false), true);
+        var paused = new Speed(new GameSpeed(0, 0.0001f, false), false);
+
+        Assert.Null(world.LastSpeed);
+
+        world.Heard(slow);
+        world.Heard(paused);
+
+        Assert.Equal(paused, world.LastSpeed);
+        Assert.Equal(paused, world.LastSpeed);
+    }
+
+    [Fact]
+    public void The_end_of_day_log_stays_open_until_the_host_closes_it()
+    {
+        var world = new FriendWorld();
+        var log = new DailyLog(4, 4, 10, 100, 300, "", new[] { 1 }, 0, Array.Empty<int>(), "", "");
+
+        world.Heard(log);
+
+        Assert.Same(log, world.DailyLog);
+        Assert.Same(log, world.DailyLog);
+
+        world.DailyLogClosed();
+
+        Assert.Null(world.DailyLog);
+    }
+
+    [Fact]
+    public void Every_notice_is_shown_in_the_order_it_came()
+    {
+        var world = new FriendWorld();
+
+        world.Heard(new Notice(NoticeKind.ScreenNotShared));
+        world.Heard(new Notice(NoticeKind.PopupNotShared));
+
+        Assert.Equal(NoticeKind.ScreenNotShared, world.TakeNotice());
+        Assert.Equal(NoticeKind.PopupNotShared, world.TakeNotice());
+        Assert.Null(world.TakeNotice());
+    }
 }

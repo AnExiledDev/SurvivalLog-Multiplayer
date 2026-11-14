@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- Friends can now use the speed buttons and the pause key, and the speed changes for everyone. The host can turn this off with the new `FriendsChangeSpeed` setting.
+- A friend's game now follows the host's speed all the time. Before, a friend could stay paused after the end of day log while the host played on.
+- The end of day log now shows for friends too. Only the host can close it, and it closes for everyone when the host does.
+- A friend who uses something that opens a screen, like the oven, no longer gets stuck. Before, the screen opened on the host's game and the friend's character kept waiting for it. Screens like that only open for the host for now, so the friend's character stops and the friend gets a message.
+- Needs Exiled's Toolkit 0.22.0 or newer. Time Control 0.11.0 uses it to stop pausing the game when a friend is playing.
+- Made for Survival Log 1.1.21271.
+
 ## 0.6.7
 
 - A second copy of the game on the same PC now has its menus. Before, it showed the title screen with no buttons, since both copies tried to use the same folder for their menus.

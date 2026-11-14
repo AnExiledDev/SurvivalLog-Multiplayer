@@ -32,6 +32,12 @@ public interface IHostGame
 
     /// <summary>A friend's character's needs as the game stores them, or null when they can't be read.</summary>
     IReadOnlyList<Need>? Needs(long body);
+
+    /// <summary>How fast the host's game runs, or null when it can't be read.</summary>
+    GameSpeed? Speed();
+
+    /// <summary>Presses one of the game's speed buttons, as a friend asked. The level is one of the game's levels.</summary>
+    void ChangeSpeed(int level);
 }
 
 /// <summary>A friend in the host's game.</summary>
@@ -86,6 +92,7 @@ public sealed class HostSession
     private readonly Action<string> _log;
     private readonly Dictionary<ulong, Friend> _friends = new();
     private double _nextStatus;
+    private Speed? _lastSpeed;
 
     // Reused each frame, since a friend can be removed while the friends are gone through.
     private readonly List<Friend> _ticking = new();
@@ -106,6 +113,9 @@ public sealed class HostSession
 
     /// <summary>How many friends can be in at once. Changing it never drops anyone already in.</summary>
     public int MostFriends { get; set; }
+
+    /// <summary>True when friends may press the speed buttons and the pause key. Friends hear about a change within a frame.</summary>
+    public bool FriendsChangeSpeed { get; set; } = true;
 
     /// <summary>True when at least one friend has the whole save, so there is someone to send updates to.</summary>
     public bool AnyoneHasSave
@@ -155,6 +165,9 @@ public sealed class HostSession
             case Command command when friend.HasSave:
                 _game.Run(friend.Body, command);
                 break;
+            case SpeedRequest request when friend.HasSave:
+                ChangeSpeed(friend, request.Level);
+                break;
             case Orders orders when friend.HasSave:
                 foreach (var step in orders.Steps)
                 {
@@ -176,8 +189,9 @@ public sealed class HostSession
     }
 
     /// <summary>
-    /// Sends each joining friend the next piece of the save, then every friend's character, then the time and their
-    /// character's needs every <see cref="StatusSeconds"/>, and drops friends who went silent. Call it once a frame,
+    /// Sends each joining friend the next piece of the save, then every friend's character, then the game's speed when
+    /// it changes, then the time, the speed and their character's needs every <see cref="StatusSeconds"/>, and drops
+    /// friends who went silent. Call it once a frame,
     /// after every message that arrived that frame went to <see cref="Heard"/>, so a long frame doesn't make
     /// everyone look silent.
     /// </summary>
@@ -192,6 +206,8 @@ public sealed class HostSession
 
             if (_game.Time() is { } read) time = Protocol.Encode(read);
         }
+
+        var speed = SpeedDue(isStatusDue);
 
         _ticking.Clear();
         _ticking.AddRange(_friends.Values);
@@ -212,6 +228,8 @@ public sealed class HostSession
 
             ShareBodies(friend);
 
+            if (speed.Bytes is not null) _link.Send(friend.Player, speed.Bytes, speed.IsReliable);
+
             if (isStatusDue) SendStatus(friend, time);
         }
     }
@@ -224,6 +242,18 @@ public sealed class HostSession
         foreach (var friend in _friends.Values)
         {
             if (friend.HasSave) _link.Send(friend.Player, bytes ??= Protocol.Encode(message), isReliable);
+        }
+    }
+
+    /// <summary>Sends a message to the friend who plays <paramref name="body"/>, if they have the whole save.</summary>
+    public void ToFriend(long body, Message message)
+    {
+        foreach (var friend in _friends.Values)
+        {
+            if (friend.Body != body || !friend.HasSave) continue;
+
+            _link.Send(friend.Player, Protocol.Encode(message), isReliable: true);
+            return;
         }
     }
 
@@ -286,6 +316,41 @@ public sealed class HostSession
 
             _link.Send(friend.Player, Protocol.Encode(new AgentBytes(other.Body, bytes)), isReliable: true);
         }
+    }
+
+    /// <summary>
+    /// The game's speed when it changed since the last frame, on the reliable channel so a pause is never missed, or
+    /// once a second on the other channel for friends who joined since.
+    /// </summary>
+    private (byte[]? Bytes, bool IsReliable) SpeedDue(bool isStatusDue)
+    {
+        if (_friends.Count == 0 || _game.Speed() is not { } now) return (null, false);
+
+        var speed = new Speed(now, FriendsChangeSpeed);
+        var hasChanged = speed != _lastSpeed;
+
+        if (!hasChanged && !isStatusDue) return (null, false);
+
+        _lastSpeed = speed;
+
+        return (Protocol.Encode(speed), hasChanged);
+    }
+
+    private void ChangeSpeed(Friend friend, int level)
+    {
+        if (!FriendsChangeSpeed)
+        {
+            _log($"Ignored a speed change from {friend.Name}: friends can't change the speed");
+            return;
+        }
+
+        if (!GameSpeed.IsLevel(level))
+        {
+            _log($"Ignored a speed change from {friend.Name}: {level} isn't a speed the game has");
+            return;
+        }
+
+        _game.ChangeSpeed(level);
     }
 
     /// <summary>The time and the friend's needs. Each goes out again a second later, so neither needs the reliable channel.</summary>

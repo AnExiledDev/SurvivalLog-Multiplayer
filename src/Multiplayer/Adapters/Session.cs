@@ -71,10 +71,17 @@ internal sealed class Session
         });
     }
 
-    public void WatchSettings() => LiveSettings.Watch(_settings.MostFriends, most =>
+    public void WatchSettings()
     {
-        if (_hosted != null) _hosted.Direct.Session.MostFriends = most;
-    });
+        LiveSettings.Watch(_settings.MostFriends, most =>
+        {
+            if (_hosted != null) _hosted.Direct.Session.MostFriends = most;
+        });
+        LiveSettings.Watch(_settings.FriendsChangeSpeed, isAllowed =>
+        {
+            if (_hosted != null) _hosted.Direct.Session.FriendsChangeSpeed = isAllowed;
+        });
+    }
 
     public void Frame(double now)
     {
@@ -127,7 +134,10 @@ internal sealed class Session
             return;
         }
 
-        var session = new HostSession(link, game, _version, Application.version, _settings.MostFriends.Value, Clock.Now, _log);
+        var session = new HostSession(link, game, _version, Application.version, _settings.MostFriends.Value, Clock.Now, _log)
+        {
+            FriendsChangeSpeed = _settings.FriendsChangeSpeed.Value,
+        };
 
         _hosted = new Hosted(link, new DirectHosting(link, session), game);
         _toldFriends.Clear();

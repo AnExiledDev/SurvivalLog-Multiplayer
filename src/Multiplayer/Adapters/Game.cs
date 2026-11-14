@@ -8,6 +8,7 @@ using GameCore.HotUpdate.Battle.Logic;
 using Il2CppInterop.Runtime;
 using UnityEngine;
 using BattleShowWorld = GameCore.HotUpdate.Battle.Show.BattleShowWorld;
+using GameSpeed = Multiplayer.Core.GameSpeed;
 using Pose = Multiplayer.Core.Pose;
 
 namespace Multiplayer.Adapters;
@@ -38,6 +39,10 @@ internal static class Game
 
     /// <summary>The world's address, which changes when a save loads, a trip starts or ends, or the game goes back to the title.</summary>
     public static IntPtr WorldPointer => GameSingleton.Pointer<BattleLogicWorld>();
+
+    /// <summary>How fast the world runs now. The game's speed level never reads as paused, so the pause is read on its own.</summary>
+    public static GameSpeed SpeedOf(BattleLogicWorld world, GameTimeManager time) =>
+        new(time.IsPausedScale() ? GameSpeed.Paused : time.GetSpeedLevel(), time.BattleTimeScale, world._IsPause_k__BackingField);
 
     public static bool IsInRun => GameSingleton.Existing<GameSaveManager>()?.IsInBattle == true;
 

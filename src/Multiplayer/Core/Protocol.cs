@@ -28,8 +28,13 @@ public static class Protocol
         Needs = 13,
         TimeOfDay = 14,
         Zombies = 15,
+        Speed = 16,
+        DailyLog = 17,
+        DailyLogClosed = 18,
+        Notice = 19,
         Command = 20,
         Orders = 21,
+        SpeedRequest = 22,
         Ping = 30,
         Pong = 31,
         Bye = 32,
@@ -69,6 +74,8 @@ public static class Protocol
 
     /// <summary>The fewest bytes one zombie takes: its id, type and map, the pose, then its two health numbers.</summary>
     private const int LeastZombieBytes = 5 + Pose.Bytes;
+
+    private const int LeastIntBytes = 1;
 
     public static byte[] Encode(Message message)
     {
@@ -163,6 +170,33 @@ public static class Protocol
                 wire.Byte((byte)Kind.Bye);
                 break;
 
+            case Speed speed:
+                wire.Byte((byte)Kind.Speed);
+                wire.VarInt(speed.Now.Level);
+                wire.Float(speed.Now.Scale);
+                wire.Bool(speed.Now.IsWorldPaused);
+                wire.Bool(speed.FriendsMayChange);
+                break;
+
+            case SpeedRequest request:
+                wire.Byte((byte)Kind.SpeedRequest);
+                wire.VarInt(request.Level);
+                break;
+
+            case DailyLog log:
+                wire.Byte((byte)Kind.DailyLog);
+                WriteDailyLog(wire, log);
+                break;
+
+            case DailyLogClosed:
+                wire.Byte((byte)Kind.DailyLogClosed);
+                break;
+
+            case Notice notice:
+                wire.Byte((byte)Kind.Notice);
+                wire.Byte((byte)notice.Kind);
+                break;
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(message), message.GetType().Name, "no layout for this message");
         }
@@ -208,6 +242,11 @@ public static class Protocol
             Kind.Ping => new Ping(wire.UInt()),
             Kind.Pong => new Pong(wire.UInt()),
             Kind.Bye => new Bye(),
+            Kind.Speed => new Speed(new GameSpeed(wire.Int(), wire.Float(), wire.Bool()), wire.Bool()),
+            Kind.SpeedRequest => new SpeedRequest(wire.Int()),
+            Kind.DailyLog => ReadDailyLog(wire),
+            Kind.DailyLogClosed => new DailyLogClosed(),
+            Kind.Notice => new Notice(ReadNoticeKind(wire)),
             _ => throw new WireException($"message kind {(byte)kind} is not one this version knows"),
         };
     }
@@ -219,6 +258,50 @@ public static class Protocol
         if (!Enum.IsDefined(reason)) throw new WireException($"refuse reason {(byte)reason} is not one this version knows");
 
         return reason;
+    }
+
+    private static NoticeKind ReadNoticeKind(WireReader wire)
+    {
+        var kind = (NoticeKind)wire.Byte();
+
+        if (!Enum.IsDefined(kind)) throw new WireException($"notice kind {(byte)kind} is not one this version knows");
+
+        return kind;
+    }
+
+    private static void WriteDailyLog(WireWriter wire, DailyLog log)
+    {
+        wire.VarInt(log.Day);
+        wire.VarInt(log.HistoryMaxDay);
+        wire.VarInt(log.MoraleBeforeConvert);
+        wire.VarInt(log.MaxMorale);
+        wire.VarInt(log.DailyPoints);
+        wire.String(log.Description);
+        WriteInts(wire, log.Points);
+        wire.VarInt(log.WishesDone);
+        WriteInts(wire, log.SurvivalPlans);
+        wire.String(log.CampContributors);
+        wire.String(log.AllyContributors);
+    }
+
+    private static DailyLog ReadDailyLog(WireReader wire) => new(
+        wire.Int(), wire.Int(), wire.Int(), wire.Int(), wire.Int(), wire.String(), ReadInts(wire), wire.Int(), ReadInts(wire), wire.String(), wire.String());
+
+    private static void WriteInts(WireWriter wire, IReadOnlyList<int> values)
+    {
+        wire.VarUInt((ulong)values.Count);
+
+        foreach (var value in values) wire.VarInt(value);
+    }
+
+    private static List<int> ReadInts(WireReader wire)
+    {
+        var count = wire.Items(LeastIntBytes);
+        var values = new List<int>(count);
+
+        for (var i = 0; i < count; i++) values.Add(wire.Int());
+
+        return values;
     }
 
     private static void WritePoses(WireWriter wire, IReadOnlyList<AgentPose> agents)

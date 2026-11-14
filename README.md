@@ -2,7 +2,7 @@
 
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-**Multiplayer is early in development.** Version 0.6.7 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
+**Multiplayer is early in development.** Version 0.7.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 ## How to play
 
@@ -18,6 +18,8 @@ How it works:
 - The friend plays a copy of the host's save, kept apart from their own saves. It never shows in their save list or replaces their Continue, and it's deleted once they're back at the title.
 - Everyone needs the same version of Multiplayer and of the game. A friend on a different version is told which one the host has.
 - A friend who joins again with the same `Name` gets the same character back, as long as the host is still in that run.
+- Anyone can use the speed buttons and the pause key, and the speed changes for everyone. The host can turn this off with `FriendsChangeSpeed`.
+- The end of day log shows for everyone. Only the host can close it.
 
 ## Two copies on one PC
 
@@ -38,6 +40,8 @@ Windows may ask whether to let the game through the firewall. Either answer work
 - Apart from zombies, a friend doesn't see anything that appears in the host's world after they joined.
 - A zombie that runs off stays on a friend's screen for a few seconds, then fades out.
 - On a friend's screen, the list of queued actions stays empty and their bag doesn't change.
+- Screens that furniture opens, like the oven's, only open for the host. A friend who uses one gets a message and their character stops.
+- Story popups and the screens after the end of day log only show for the host.
 - A friend's character stays in the host's run after they leave, and isn't kept in the host's save.
 - Joining over Steam.
 
@@ -45,7 +49,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 
 - Survival Log 1.1.21271. Built for this version; a game update can break it until the mod is updated.
 - The [BepInEx Pack for Survival Log](https://www.nexusmods.com/survivallog/mods/12), the BepInEx 6 (IL2CPP) build for the game.
-- [Exiled's Toolkit](https://github.com/AnExiledDev/SurvivalLog-ExiledToolkit) 0.21.0 or newer. Multiplayer does not load without it.
+- [Exiled's Toolkit](https://github.com/AnExiledDev/SurvivalLog-ExiledToolkit) 0.22.0 or newer. Multiplayer does not load without it.
 
 ## Install
 

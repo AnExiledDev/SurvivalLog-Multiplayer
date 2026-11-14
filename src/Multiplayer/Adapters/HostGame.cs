@@ -1,11 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using ExiledToolkit.Game;
 using GameCore.HotUpdate;
 using GameCore.HotUpdate.Battle.Logic;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Multiplayer.Core;
 using UnityEngine;
+using DailyLogClose = GameCore.HotUpdate.ReduxUI.Ac_DailySettlement_WebClose;
+using DailyLogOpen = GameCore.HotUpdate.ReduxUI.Ac_DailySettlement_WebOpen;
+using DailyLogScreen = GameCore.HotUpdate.ReduxUI.Reducer_Web_DailySettlement;
+using DailyLogState = GameCore.HotUpdate.ReduxUI.State_Web_DailySettlement;
 using Events = Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppSystem.Collections.Generic.List<long>>;
+using GameInts = Il2CppSystem.Collections.Generic.List<int>;
 using Listeners = Il2CppSystem.Collections.Generic.List<long>;
 
 namespace Multiplayer.Adapters;
@@ -19,11 +27,18 @@ internal sealed class HostGame : IHostGame
     private const float FriendStartMeters = 1.5f;
     private const double PosesEvery = 0.1;
     private const double MoversEvery = 1;
+    private const double BusyEvery = 0.5;
+    private const string SkippingFriendScreens = "keeping screens a friend opens off the host's screen";
+    private const string SharingDailyLog = "sharing the end of day log with friends";
     private const string QuietingMapChange = "keeping a friend's map change from moving the host's view";
     private const string HidingFloorEvents = "keeping a friend's floor change from moving the host's camera";
 
     private static HostGame? _hosting;
     private static PatchKit? _hooks;
+    private static bool _isWatchingSteps;
+
+    /// <summary>Which steps only work for the host, by the step's class. A class's name never changes, so each is read once.</summary>
+    private static readonly Dictionary<IntPtr, HostOnlyStep> StepsByClass = new();
 
     private readonly Action<string> _log;
     private readonly IntPtr _world;
@@ -37,8 +52,13 @@ internal sealed class HostGame : IHostGame
     private readonly List<ZombieSeen> _zombies = new();
     private readonly Action<ShowEvent> _addShow;
     private readonly PoseFilter _filter = new();
+    private readonly List<Held> _held = new();
+    private readonly List<(long Body, NoticeKind Kind)> _notices = new();
+    private readonly List<Message> _logChanges = new();
     private double _nextPoses;
     private double _nextMovers;
+    private double _nextBusy;
+    private bool _isAnyBusy;
     private int _statusFailures;
 
     private HostGame(Action<string> log, IntPtr world)
@@ -64,6 +84,25 @@ internal sealed class HostGame : IHostGame
                 prefix: nameof(HideFloorEvents), finalizer: nameof(PutBackFloorEvents), done: $"hooked {floorStep.Name}.Run",
                 consequence: "a friend taking the stairs may move the host's camera");
         }
+
+        hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState) },
+            postfix: nameof(ShareDailyLog), done: "hooked Reducer_Web_DailySettlement.RA_Open", consequence: "friends won't see the end of day log");
+        hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Close), new[] { typeof(DailyLogClose), typeof(DailyLogState) },
+            prefix: nameof(ShareDailyLogClosed), done: "hooked Reducer_Web_DailySettlement.RA_Close", consequence: "the end of day log may stay open on friends' screens");
+    }
+
+    /// <summary>
+    /// Every step any character's action runs goes through this, so it only goes in once someone hosts, and then
+    /// stays in.
+    /// </summary>
+    private static void WatchSteps()
+    {
+        if (_isWatchingSteps || _hooks == null) return;
+
+        _isWatchingSteps = true;
+        _hooks.Patch(typeof(HostGame), typeof(BTEffectManager), nameof(BTEffectManager.RunBtNode), new[] { typeof(BtNode), typeof(EffectBtArgs) },
+            prefix: nameof(KeepFriendScreensOff), done: "hooked BTEffectManager.RunBtNode",
+            consequence: "a friend using the oven or a workbench opens its screen on the host's game and gets stuck there");
     }
 
     /// <summary>Starts hosting in the loaded run, or returns null when no run is loaded.</summary>
@@ -72,6 +111,7 @@ internal sealed class HostGame : IHostGame
         if (Game.World?._AgentManager is not { } agents || agents.GetLeadingRole() == null) return null;
 
         Bodies.Use(agents);
+        WatchSteps();
         _hosting = new HostGame(log, Game.WorldPointer);
 
         return _hosting;
@@ -83,6 +123,7 @@ internal sealed class HostGame : IHostGame
     public void Stop()
     {
         ShowRelay.Sink = null;
+        OtherPlayers.Clear();
 
         if (_hosting == this) _hosting = null;
     }
@@ -93,12 +134,19 @@ internal sealed class HostGame : IHostGame
         var isSending = session.AnyoneHasSave;
 
         ShowRelay.Sink = isSending ? _addShow : null;
+        LetGoOfFriends();
+        ReportOthers(session, now);
 
         if (!isSending)
         {
             _shows.Clear();
+            _notices.Clear();
+            _logChanges.Clear();
             return;
         }
+
+        SendNotices(session);
+        SendDailyLog(session);
 
         if (_shows.Count > 0)
         {
@@ -191,6 +239,34 @@ internal sealed class HostGame : IHostGame
         }
     }
 
+    public GameSpeed? Speed()
+    {
+        try
+        {
+            if (!IsCurrent || Game.World is not { } world || world._GameTimeManager is not { } time) return null;
+
+            return Game.SpeedOf(world, time);
+        }
+        catch (Exception ex)
+        {
+            StatusFailed("the game's speed", ex);
+
+            return null;
+        }
+    }
+
+    public void ChangeSpeed(int level)
+    {
+        try
+        {
+            if (IsCurrent && Game.World?._GameTimeManager is { } time) time.ChangeGameSpeed(level);
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't change the speed to {level} for a friend: {ex}");
+        }
+    }
+
     public void Run(long body, Command command) => _log($"Screens aren't shared yet, so {command.Action} from character {body} was skipped");
 
     public void RunOrder(long body, Order order)
@@ -276,6 +352,153 @@ internal sealed class HostGame : IHostGame
         _statusFailures++;
 
         if (_statusFailures == 1) _log($"Couldn't read {what} to send: {ex}");
+    }
+
+    /// <summary>Tells mods like Time Control how many friends are in, and whether any of them is doing something.</summary>
+    private void ReportOthers(HostSession session, double now)
+    {
+        if (now >= _nextBusy)
+        {
+            _nextBusy = now + BusyEvery;
+            _isAnyBusy = IsAnyFriendBusy(session);
+        }
+
+        OtherPlayers.Report(session.Friends.Count, isGuest: false, _isAnyBusy);
+    }
+
+    private bool IsAnyFriendBusy(HostSession session)
+    {
+        try
+        {
+            if (!IsCurrent || Game.World?._ActionManager is not { } actions) return false;
+
+            foreach (var friend in session.Friends)
+            {
+                if (friend.HasSave && actions.HasManualActionInQueue(friend.Body)) return true;
+            }
+
+            return false;
+        }
+        catch (Exception ex)
+        {
+            StatusFailed("whether friends are doing something", ex);
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// A friend's character whose screen was skipped still waits for that screen to close, so it is let go a frame
+    /// later, the way closing the screen lets the host's character go.
+    /// </summary>
+    private void LetGoOfFriends()
+    {
+        if (_held.Count == 0) return;
+
+        try
+        {
+            if (IsCurrent && Game.World?._AgentManager is { } agents)
+            {
+                foreach (var held in _held) LetGo(agents, held);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't let a friend's character go after skipping a screen: {ex}");
+        }
+        finally
+        {
+            _held.Clear();
+        }
+    }
+
+    private static void LetGo(AgentManager agents, Held held)
+    {
+        if (agents.GetAgent(held.Body)?.TryCast<LeadingRole>() is not { } role) return;
+
+        var action = role.GetAgentComponent<ActionComponent>();
+
+        // Anything the friend started since then is left alone.
+        if (action == null || ActionOf(action) != held.Action || action._TargetId_k__BackingField != held.Target) return;
+
+        role.CloseBtBag();
+    }
+
+    private static IntPtr ActionOf(ActionComponent action) => action._ActionConfig_k__BackingField?.Pointer ?? IntPtr.Zero;
+
+    /// <summary>Remembers a friend's character to let go next frame, with the action it is doing now.</summary>
+    private void Hold(long body)
+    {
+        if (Game.World?._AgentManager?.GetAgent(body)?.TryCast<LeadingRole>()?.GetAgentComponent<ActionComponent>() is not { } action) return;
+
+        _held.Add(new Held(body, ActionOf(action), action._TargetId_k__BackingField));
+    }
+
+    private void Skip(long body, HostOnlyStep step)
+    {
+        if (FriendScreens.NoticeFor(step) is { } notice) _notices.Add((body, notice));
+        if (step == HostOnlyStep.Screen) Hold(body);
+    }
+
+    private void SendNotices(HostSession session)
+    {
+        foreach (var (body, notice) in _notices) session.ToFriend(body, new Notice(notice));
+
+        _notices.Clear();
+    }
+
+    private void SendDailyLog(HostSession session)
+    {
+        foreach (var change in _logChanges) session.ToEveryone(change, isReliable: true);
+
+        _logChanges.Clear();
+    }
+
+    private static DailyLog DailyLogFrom(DailyLogOpen open) => new(
+        open.Day,
+        open.HistoryMaxDay,
+        open.MoraleBeforeConvert,
+        open.MaxMorale,
+        open.DailyPoints,
+        open.DayDescriptionLog ?? "",
+        IntsOf(open.Points),
+        open.WishCompletedCount,
+        IntsOf(open.SurvivalPlanIds),
+        open.CampContributors ?? "",
+        open.AllyContributors ?? "");
+
+    private static int[] IntsOf(Il2CppStructArray<int>? values)
+    {
+        if (values == null) return Array.Empty<int>();
+
+        var copy = new int[values.Length];
+
+        for (var i = 0; i < copy.Length; i++) copy[i] = values[i];
+
+        return copy;
+    }
+
+    private static int[] IntsOf(GameInts? values)
+    {
+        if (values == null) return Array.Empty<int>();
+
+        var copy = new int[values.Count];
+
+        for (var i = 0; i < copy.Length; i++) copy[i] = values[i];
+
+        return copy;
+    }
+
+    private static HostOnlyStep StepOf(BtNode node)
+    {
+        var type = IL2CPP.il2cpp_object_get_class(node.Pointer);
+
+        if (StepsByClass.TryGetValue(type, out var step)) return step;
+
+        step = FriendScreens.StepFor(Marshal.PtrToStringAnsi(IL2CPP.il2cpp_class_get_name(type)));
+        StepsByClass[type] = step;
+
+        return step;
     }
 
     private bool IsFree(AgentManager agents, long id) =>
@@ -407,6 +630,55 @@ internal sealed class HostGame : IHostGame
     // ---- Hooks ----
 
     /// <summary>
+    /// A step that opens a screen or a story popup only knows one player, so it would open on the host's screen when a
+    /// friend's character runs it. It is skipped, and the friend hears why.
+    /// </summary>
+    private static bool KeepFriendScreensOff(BtNode __0, EffectBtArgs __1)
+    {
+        if (_hosting == null || __0 == null || __1 == null) return true;
+
+        try
+        {
+            var owner = __1._OwnerId_k__BackingField;
+
+            if (!IsHostingFor(owner)) return true;
+
+            var step = StepOf(__0);
+
+            if (step == HostOnlyStep.None) return true;
+
+            _hosting.Skip(owner, step);
+
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(SkippingFriendScreens, ex);
+
+            return true;
+        }
+    }
+
+    private static void ShareDailyLog(DailyLogOpen __0)
+    {
+        if (_hosting is not { IsCurrent: true } hosting || __0 == null) return;
+
+        try
+        {
+            hosting._logChanges.Add(DailyLogFrom(__0));
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(SharingDailyLog, ex);
+        }
+    }
+
+    private static void ShareDailyLogClosed()
+    {
+        if (_hosting is { IsCurrent: true } hosting) hosting._logChanges.Add(new DailyLogClosed());
+    }
+
+    /// <summary>
     /// A friend's character changing map tells the game "the player changed map", which moves the host's view. The map
     /// is set without telling anyone.
     /// </summary>
@@ -495,6 +767,9 @@ internal sealed class HostGame : IHostGame
     }
 
     private sealed record Mover(TransformComponent Move, UserComponent? User, Zombie? Zombie);
+
+    /// <summary>A friend's character waiting on a skipped screen, with the action and target it had then.</summary>
+    private readonly record struct Held(long Body, IntPtr Action, long Target);
 
     private sealed record HiddenEvents(Events Events, Listeners? Camera, Listeners? Floor);
 }
