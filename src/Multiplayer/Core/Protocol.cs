@@ -126,6 +126,7 @@ public static class Protocol
                 wire.Byte((byte)Kind.TimeOfDay);
                 wire.VarInt(time.Day);
                 wire.VarInt(time.Second);
+                wire.VarInt(time.Weather);
                 break;
 
             case Command command:
@@ -191,7 +192,7 @@ public static class Protocol
             Kind.Shows => new Shows(wire.Int(), ReadShows(wire)),
             Kind.AgentBytes => new AgentBytes(wire.VarInt(), wire.Bytes()),
             Kind.Needs => new Needs(wire.VarInt(), ReadNeeds(wire)),
-            Kind.TimeOfDay => new TimeOfDay(wire.Int(), wire.Int()),
+            Kind.TimeOfDay => new TimeOfDay(wire.Int(), wire.Int(), wire.Int()),
             Kind.Command => new Command(wire.String(), wire.String()),
             Kind.Orders => new Orders(ReadOrders(wire)),
             Kind.Ping => new Ping(wire.UInt()),

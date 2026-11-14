@@ -6,6 +6,7 @@ using GameCore.HotUpdate.Battle.Logic;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Multiplayer.Core;
 using UnityEngine;
+using BattleShowWorld = GameCore.HotUpdate.Battle.Show.BattleShowWorld;
 using LightType = GameCore.HotUpdate.LightType;
 using Pose = Multiplayer.Core.Pose;
 using MapSearcher = Il2CppSystem.Collections.Generic.Dictionary<long, long>;
@@ -54,6 +55,7 @@ internal sealed class FriendGame : IFriendGame
     private int _moveFailures;
     private int _statusFailures;
     private Daylight? _daylight;
+    private HostWeather _weather = new();
 
     /// <param name="tell">Shows the player a message: a title and a line under it.</param>
     public FriendGame(Action<string> log, Action<string, string> tell)
@@ -130,6 +132,7 @@ internal sealed class FriendGame : IFriendGame
         _save = null;
         _ids.Clear();
         _daylight = null;
+        _weather = new HostWeather();
         _isLoading = true;
         _world = IntPtr.Zero;
         _settledSince = now;
@@ -274,19 +277,23 @@ internal sealed class FriendGame : IFriendGame
         _tell(Text.T("Joined", "已加入"), Text.T("You are in the host's game.", "你已进入主机的游戏。"));
     }
 
-    /// <summary>The clock and the friend's needs bars show what the host's game has.</summary>
+    /// <summary>Shows the time and weather the host sent, and the friend's needs.</summary>
     private void FollowHost(FriendWorld world, BattleLogicWorld game, AgentManager agents)
     {
         try
         {
             if (world.TakeNeeds() is { } needs && agents.GetAgent(_mine) is { } mine) NeedBars.Write(mine, needs.Values);
-            if (world.TakeTime() is { } time && game._GameTimeManager is { } clock) SetClock(clock, time);
+            if (world.TakeTime() is { } time && game._GameTimeManager is { } clock)
+            {
+                SetClock(clock, time);
+                SetWeather(game, time.Weather);
+            }
         }
         catch (Exception ex)
         {
             _statusFailures++;
 
-            if (_statusFailures == 1) _log($"Couldn't show the host's clock or needs: {ex}");
+            if (_statusFailures == 1) _log($"Couldn't follow the host's game: {ex}");
         }
     }
 
@@ -306,6 +313,23 @@ internal sealed class FriendGame : IFriendGame
 
         // The same event the clock sends when it runs into a new part of the day; only the lights listen to it.
         if (_daylight?.Change(time.Second) is { } light) EventDispatcherTools.NotifyGlobal<LightType>(EnumNotify_Show.LightTypeChange, (LightType)light);
+    }
+
+    /// <summary>
+    /// Shows the host's weather on screen and in the icon by the clock, by telling the parts of the game that draw it.
+    /// The event the game sends when the weather changes isn't sent here, since the wishes and the plants also listen
+    /// to it and would act on it in this copy.
+    /// </summary>
+    private void SetWeather(BattleLogicWorld game, int weather)
+    {
+        if (game._WeatherManager is not { } manager || _weather.Change(weather) is not { } shown) return;
+
+        var show = GameSingleton.Existing<BattleShowWorld>();
+
+        manager._currentWeatherConfigId = shown;
+        show?._LightManager?.OnWeatherChanged(shown);
+        show?._TimedPlaybackManager?.OnWeatherChanged(shown);
+        manager.OnRequestWeatherSync();
     }
 
     private static Dictionary<int, int> LightByStartHour(CountUpTimer clock)

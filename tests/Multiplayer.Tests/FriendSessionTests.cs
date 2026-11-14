@@ -389,10 +389,10 @@ public class FriendSessionTests
         var friend = Playing(Ask());
         var needs = new Needs(Body, new[] { new Need(1, 50_000, 0) });
 
-        friend.Heard(HostId, Bytes(new TimeOfDay(4, 3_600)), now: 1001);
+        friend.Heard(HostId, Bytes(new TimeOfDay(4, 3_600, 2)), now: 1001);
         friend.Heard(HostId, Bytes(needs), now: 1001);
 
-        Assert.Equal(new TimeOfDay(4, 3_600), friend.World.TakeTime());
+        Assert.Equal(new TimeOfDay(4, 3_600, 2), friend.World.TakeTime());
         Assert.Equal(needs.Values, friend.World.TakeNeeds()?.Values);
     }
 
@@ -412,7 +412,7 @@ public class FriendSessionTests
         var friend = Ask();
         Receive(friend, SaveBytes);
 
-        friend.Heard(HostId, Bytes(new TimeOfDay(4, 3_600)), now: 1001);
+        friend.Heard(HostId, Bytes(new TimeOfDay(4, 3_600, 2)), now: 1001);
         friend.Heard(HostId, Bytes(new Needs(Body, new[] { new Need(1, 50_000, 0) })), now: 1001);
         friend.Loaded();
 

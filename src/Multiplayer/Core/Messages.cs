@@ -60,8 +60,11 @@ public sealed record Needs(long Agent, IReadOnlyList<Need> Values) : Message;
 /// </summary>
 public readonly record struct Need(int Attr, int Base, int Bonus);
 
-/// <summary>The time in the host's game: <paramref name="Second"/> seconds into day <paramref name="Day"/>.</summary>
-public sealed record TimeOfDay(int Day, int Second) : Message;
+/// <summary>
+/// The time in the host's game: <paramref name="Second"/> seconds into day <paramref name="Day"/>. The host's weather
+/// comes with it, as its id in the game's weather table, or 0 when the host's game has none.
+/// </summary>
+public sealed record TimeOfDay(int Day, int Second, int Weather) : Message;
 
 /// <summary>Something a friend did on a screen, as the name of the game's UI action and its JSON, for the host to run for them.</summary>
 public sealed record Command(string Action, string Json) : Message;

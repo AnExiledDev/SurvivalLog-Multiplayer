@@ -51,7 +51,7 @@ public sealed class FakeHostGame : IHostGame
     public List<long> LeftBodies { get; } = new();
 
     /// <summary>The time the game gives, or null for a game that can't read it.</summary>
-    public TimeOfDay? TimeNow { get; set; } = new(3, 36_000);
+    public TimeOfDay? TimeNow { get; set; } = new(3, 36_000, 1);
 
     /// <summary>Bodies whose needs can't be read.</summary>
     public HashSet<long> UnreadableNeeds { get; } = new();

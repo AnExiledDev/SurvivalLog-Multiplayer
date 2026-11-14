@@ -158,9 +158,9 @@ internal sealed class HostGame : IHostGame
     {
         try
         {
-            if (!IsCurrent || Game.World?._GameTimeManager?.Timer?.TryCast<CountUpTimer>() is not { } clock) return null;
+            if (!IsCurrent || Game.World is not { } world || world._GameTimeManager?.Timer?.TryCast<CountUpTimer>() is not { } clock) return null;
 
-            return new TimeOfDay(clock.GetDay(), clock.GetTime());
+            return new TimeOfDay(clock.GetDay(), clock.GetTime(), world._WeatherManager?.GetWeatherConfigId() ?? 0);
         }
         catch (Exception ex)
         {

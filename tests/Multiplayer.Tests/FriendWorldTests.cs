@@ -51,12 +51,12 @@ public class FriendWorldTests
         var world = new FriendWorld();
         var newer = new Needs(1, new[] { new Need(1, 2, 0) });
 
-        world.Heard(new TimeOfDay(1, 100));
-        world.Heard(new TimeOfDay(1, 101));
+        world.Heard(new TimeOfDay(1, 100, 1));
+        world.Heard(new TimeOfDay(1, 101, 3));
         world.Heard(new Needs(1, new[] { new Need(1, 1, 0) }));
         world.Heard(newer);
 
-        Assert.Equal(new TimeOfDay(1, 101), world.TakeTime());
+        Assert.Equal(new TimeOfDay(1, 101, 3), world.TakeTime());
         Assert.Same(newer, world.TakeNeeds());
         Assert.Null(world.TakeTime());
         Assert.Null(world.TakeNeeds());
