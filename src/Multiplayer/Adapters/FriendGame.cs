@@ -69,6 +69,7 @@ internal sealed class FriendGame : IFriendGame
     private readonly Func<long, long?> _localId;
     private readonly Func<bool> _isMine;
     private FriendSession? _session;
+    private PlayerLink? _players;
     private byte[]? _save;
     private bool _isLoading;
     private IntPtr _world;
@@ -193,10 +194,13 @@ internal sealed class FriendGame : IFriendGame
     /// <summary>The world the host's save opened in here, or zero before it opened.</summary>
     public IntPtr World => _world;
 
-    public void Attach(FriendSession session)
+    /// <summary>Plays <paramref name="session"/> here, and lets other mods reach the host through <paramref name="players"/>.</summary>
+    public void Attach(FriendSession session, PlayerLink players)
     {
         _session = session;
+        _players = players;
         _joined = this;
+        players.Join(session, _ids);
     }
 
     public void Load(byte[] save, long body) => _save = save;
@@ -403,6 +407,7 @@ internal sealed class FriendGame : IFriendGame
         FollowSpeed(session.World, world);
         FollowDailyLog(session.World);
         TellNotices(session.World);
+        PassOnModMessages(session.World);
 
         FadeBodies(now);
 
@@ -732,6 +737,12 @@ internal sealed class FriendGame : IFriendGame
         DayTips.SendAction(shown.Day);
 
         if (shown.SurvivalPlans.Count > 0) _tell(Text.T("The host is picking a plan", "主机正在选择生存规划"), Text.T("The new day starts once they pick one.", "主机选好后，新的一天就开始了。"));
+    }
+
+    /// <summary>Other mods' messages from the host, held while the save loaded so none is lost.</summary>
+    private void PassOnModMessages(FriendWorld world)
+    {
+        while (world.TakeMod() is { } message) _players?.HeardFromHost(message);
     }
 
     private void TellNotices(FriendWorld world)

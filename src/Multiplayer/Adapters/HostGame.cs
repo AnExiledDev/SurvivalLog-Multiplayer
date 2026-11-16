@@ -59,6 +59,7 @@ internal sealed class HostGame : IHostGame
 
     private readonly Action<string> _log;
     private readonly Action<string, string> _tell;
+    private readonly PlayerLink _players;
     private readonly IntPtr _world;
     private readonly HashSet<long> _inUse = new();
     private readonly Dictionary<long, Mover> _movers = new();
@@ -84,10 +85,11 @@ internal sealed class HostGame : IHostGame
     private bool _isBusBroken;
     private int _statusFailures;
 
-    private HostGame(Action<string> log, Action<string, string> tell, IntPtr world)
+    private HostGame(Action<string> log, Action<string, string> tell, PlayerLink players, IntPtr world)
     {
         _log = log;
         _tell = tell;
+        _players = players;
         _world = world;
         _addShow = _shows.Add;
     }
@@ -168,9 +170,9 @@ internal sealed class HostGame : IHostGame
 
     /// <summary>
     /// Starts hosting in the loaded run, or returns null when no run is loaded. <paramref name="tell"/> shows the host a
-    /// title and a line.
+    /// title and a line, and <paramref name="players"/> tells other mods who joined and passes on their messages.
     /// </summary>
-    public static HostGame? Start(Action<string> log, Action<string, string> tell)
+    public static HostGame? Start(Action<string> log, Action<string, string> tell, PlayerLink players)
     {
         if (Game.World?._AgentManager is not { } agents || agents.GetLeadingRole() == null) return null;
 
@@ -178,7 +180,7 @@ internal sealed class HostGame : IHostGame
         WatchSteps(log);
         WorldWatch.Start(log);
         GroundWatch.Start(log);
-        _hosting = new HostGame(log, tell, Game.WorldPointer);
+        _hosting = new HostGame(log, tell, players, Game.WorldPointer);
 
         return _hosting;
     }
@@ -413,10 +415,15 @@ internal sealed class HostGame : IHostGame
         }
     }
 
+    public void Joined(long body) => _players.Joined(body);
+
+    public void HeardMod(long body, ModMessage message) => _players.Heard(body, message);
+
     /// <summary>A friend who left stops what their character had queued, so it doesn't carry on without them.</summary>
     public void Left(long body)
     {
         _inUse.Remove(body);
+        _players.Left(body);
         RunOrder(body, new ClearQueued());
     }
 

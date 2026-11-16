@@ -56,6 +56,12 @@ public sealed class FakeHostGame : IHostGame
 
     public List<long> LeftBodies { get; } = new();
 
+    /// <summary>Each time the game heard a friend joined, in order.</summary>
+    public List<long> JoinedBodies { get; } = new();
+
+    /// <summary>Mod messages friends' copies sent, in order.</summary>
+    public List<(long Body, ModMessage Message)> ModsHeard { get; } = new();
+
     /// <summary>What the game says its save leaves out, sent to each friend who joins.</summary>
     public List<Message> Unsaved { get; } = new();
 
@@ -100,6 +106,10 @@ public sealed class FakeHostGame : IHostGame
     public void RunOrder(long body, Order order) => Ordered.Add((body, order));
 
     public void Left(long body) => LeftBodies.Add(body);
+
+    public void Joined(long body) => JoinedBodies.Add(body);
+
+    public void HeardMod(long body, ModMessage message) => ModsHeard.Add((body, message));
 
     public int TimeReads { get; private set; }
 

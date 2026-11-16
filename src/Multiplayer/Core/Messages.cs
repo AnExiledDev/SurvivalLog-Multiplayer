@@ -206,6 +206,17 @@ public sealed record DailyLogClosed : Message;
 /// <summary>Something the host's game did for a friend that the friend should hear about.</summary>
 public sealed record Notice(NoticeKind Kind) : Message;
 
+/// <summary>
+/// A message between two copies of another mod, on a channel that mod picked, sent through Exiled's Toolkit. The
+/// host knows which friend sent one from the connection it came on, and a friend only ever hears from the host, so the
+/// sender is not on the wire.
+/// </summary>
+public sealed record ModMessage(string Channel, byte[] Body) : Message
+{
+    /// <summary>The biggest body one mod message may carry. The Toolkit tells mods the same limit.</summary>
+    public const int MostBodyBytes = 64 * 1024;
+}
+
 /// <summary>Game events the host's game raised for one friend's screens, in the order it raised them.</summary>
 public sealed record BusEvents(IReadOnlyList<BusEvent> Events) : Message;
 

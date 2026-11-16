@@ -36,6 +36,7 @@ internal sealed class Session
     private readonly Dictionary<ulong, string> _toldFriends = new();
     private readonly HashSet<ulong> _currentFriends = new();
     private readonly List<ulong> _goneFriends = new();
+    private readonly PlayerLink _players = PlayerLink.Connect();
     private Hosted? _hosted;
     private Joined? _joined;
     private Following? _following;
@@ -142,7 +143,7 @@ internal sealed class Session
             return;
         }
 
-        var game = HostGame.Start(_log, _tellInfo);
+        var game = HostGame.Start(_log, _tellInfo, _players);
 
         if (game == null)
         {
@@ -168,6 +169,7 @@ internal sealed class Session
         };
 
         _hosted = new Hosted(link, new DirectHosting(link, session), game);
+        _players.Host(session);
         _toldFriends.Clear();
         KeepRunningInBackground();
 
@@ -209,6 +211,7 @@ internal sealed class Session
     /// </summary>
     private void StartMoving(Hosted hosted, double now)
     {
+        _players.StopHosting();
         hosted.Game.Stop();
         hosted.Direct.Session.Move();
         hosted.MoveStarted = now;
@@ -235,11 +238,12 @@ internal sealed class Session
             return;
         }
 
-        if (!hosted.SawLoading || HostGame.Start(_log, _tellInfo) is not { } game) return;
+        if (!hosted.SawLoading || HostGame.Start(_log, _tellInfo, _players) is not { } game) return;
 
         game.SharesScreens = _settings.ShareScreens.Value;
         hosted.Game = game;
         hosted.Direct.Session.Moved(game, now);
+        _players.Host(hosted.Direct.Session);
         _log("The new world loaded; friends can join again");
     }
 
@@ -277,6 +281,7 @@ internal sealed class Session
         if (_hosted is not { } hosted) return;
 
         _hosted = null;
+        _players.StopHosting();
         hosted.Direct.Stop();
         hosted.Game.Stop();
         hosted.Link.Dispose();
@@ -333,7 +338,7 @@ internal sealed class Session
         var hello = new Hello(_version, Application.version, PlayerName());
         var session = new FriendSession(link, game, LanFriend.Host, hello, Clock.Now, _log);
 
-        game.Attach(session);
+        game.Attach(session, _players);
         _joined = new Joined(link, new Visiting(link, session), game, address, port);
         _isForgetDue = false;
         KeepRunningInBackground();
@@ -390,6 +395,7 @@ internal sealed class Session
     {
         _joined = null;
         _isForgetDue = true;
+        _players.StopJoining();
         joined.Game.Stop();
         joined.Link.Dispose();
 

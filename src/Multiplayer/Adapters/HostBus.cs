@@ -560,6 +560,31 @@ internal sealed unsafe class HostBus : IBusListener
         }
     }
 
+    /// <summary>The friend's character the host's game is acting for right now, or null for the host and the world.</summary>
+    public static long? ActingFor => Inside.Current is { Kind: WindowKind.Friend } window ? window.Body : null;
+
+    /// <summary>
+    /// Runs <paramref name="run"/> for another mod as the player whose character <paramref name="body"/> is, in their
+    /// window and seat. False when it is no player's character, and then nothing ran.
+    /// </summary>
+    public static bool RunAs(long body, Action run)
+    {
+        if (body == 0 || !IsPlayer(body)) return false;
+
+        var opened = OpenFor(body, swapsSeat: true);
+
+        try
+        {
+            run();
+        }
+        finally
+        {
+            Leave(opened);
+        }
+
+        return true;
+    }
+
     private abstract record Departure(long Body);
 
     private sealed record Trip(long Body, int Chapter, int Map) : Departure(Body);

@@ -185,6 +185,10 @@ public sealed class FriendSession
             case GroundItems ground when State is FriendState.Loading or FriendState.Playing:
                 World.Heard(ground);
                 break;
+            // The host's mods can send as soon as the save is out. They are kept until the world is in, so none is lost.
+            case ModMessage mod when State is FriendState.Loading or FriendState.Playing:
+                World.Heard(mod);
+                break;
             case Pong pong:
                 RoundTripSeconds = unchecked(Stamp(now) - pong.Stamp) / 1000.0;
                 break;
@@ -259,6 +263,19 @@ public sealed class FriendSession
 
         _toldShowing = isShowing;
         _link.Send(_host, Protocol.Encode(new ScreenSharing(isShowing)), isReliable: true);
+    }
+
+    /// <summary>
+    /// Sends the host's copy of a mod a message from this copy. False before the world is ready, and for a body bigger
+    /// than <see cref="ModMessage.MostBodyBytes"/>.
+    /// </summary>
+    public bool SendMod(string channel, byte[] body)
+    {
+        if (State != FriendState.Playing || body.Length > ModMessage.MostBodyBytes) return false;
+
+        _link.Send(_host, Protocol.Encode(new ModMessage(channel, body)), isReliable: true);
+
+        return true;
     }
 
     /// <summary>Asks the host to press a speed button for the friend. Asking before the world is ready does nothing.</summary>

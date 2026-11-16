@@ -16,7 +16,7 @@ public sealed class Plugin : BasePlugin
 
     /// <summary>Exiled's Toolkit: menu buttons, messages, hooks, the log and live settings come from it.</summary>
     private const string ToolkitGuid = "com.dev.survivallog.exiledtoolkit";
-    private const string ToolkitVersion = ">=0.22.0";
+    private const string ToolkitVersion = ">=0.23.0";
 
     public override void Load()
     {

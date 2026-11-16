@@ -48,6 +48,7 @@ public static class Protocol
         SystemSwitched = 34,
         GroundItems = 35,
         Moving = 36,
+        ModMessage = 37,
     }
 
     private enum ShowKind : byte
@@ -242,6 +243,12 @@ public static class Protocol
                 wire.Byte((byte)notice.Kind);
                 break;
 
+            case ModMessage mod:
+                wire.Byte((byte)Kind.ModMessage);
+                wire.String(mod.Channel);
+                wire.Bytes(mod.Body);
+                break;
+
             case BusEvents events:
                 wire.Byte((byte)Kind.BusEvents);
                 WriteBusEvents(wire, events.Events);
@@ -328,6 +335,7 @@ public static class Protocol
             Kind.DailyLog => ReadDailyLog(wire),
             Kind.DailyLogClosed => new DailyLogClosed(),
             Kind.Notice => new Notice(ReadNoticeKind(wire)),
+            Kind.ModMessage => new ModMessage(wire.String(), wire.Bytes()),
             Kind.BusEvents => new BusEvents(ReadBusEvents(wire)),
             Kind.BusCalls => new BusCalls(ReadBusCalls(wire)),
             Kind.BusReply => new BusReply(wire.Int(), BusWire.ReadArgs(wire)),

@@ -977,4 +977,139 @@ public class HostSessionTests
 
         Assert.Empty(_link.Sent);
     }
+
+    private static readonly ModMessage SomeMod = new("AnExiledDev.PackRat.moves", new byte[] { 4, 5, 6 });
+
+    [Fact]
+    public void The_game_hears_a_friend_joined_once_they_have_the_whole_save_and_not_before()
+    {
+        var host = Host();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        while (!host.Friends.Single().HasSave) host.Tick(1000);
+
+        Assert.Empty(_game.JoinedBodies);
+
+        host.Tick(1000);
+        host.Tick(1000);
+
+        Assert.Equal(new[] { _game.Bodies[Ann] }, _game.JoinedBodies);
+    }
+
+    [Fact]
+    public void A_friend_who_joins_again_is_announced_again_so_mods_send_them_what_they_keep()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Tick(1000);
+
+        Join(host, Ann, "Ann", now: 1001);
+        host.Tick(1001);
+
+        Assert.Equal(new[] { _game.Bodies[Ann], _game.Bodies[Ann] }, _game.JoinedBodies);
+    }
+
+    [Fact]
+    public void A_mod_message_from_a_friend_goes_to_the_game_with_their_character()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        Join(host, Bob, "Bob");
+
+        host.Heard(Bob, Bytes(SomeMod), now: 1001);
+
+        var heard = Assert.Single(_game.ModsHeard);
+        Assert.Equal(_game.Bodies[Bob], heard.Body);
+        Assert.Equal(SomeMod.Channel, heard.Message.Channel);
+        Assert.Equal(SomeMod.Body, heard.Message.Body);
+    }
+
+    [Fact]
+    public void A_mod_message_from_a_friend_still_getting_the_save_is_ignored()
+    {
+        var host = Host();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        host.Heard(Ann, Bytes(SomeMod), now: 1000);
+
+        Assert.Empty(_game.ModsHeard);
+    }
+
+    [Fact]
+    public void A_mod_message_goes_only_to_the_friend_who_plays_that_character_on_the_reliable_channel()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        Join(host, Bob, "Bob");
+        _link.Take();
+
+        Assert.True(host.SendMod(_game.Bodies[Bob], SomeMod));
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(Bob, sent.To);
+        Assert.True(sent.IsReliable);
+        Assert.Equal(SomeMod.Body, Assert.IsType<ModMessage>(sent.Message).Body);
+    }
+
+    [Fact]
+    public void A_mod_message_for_nobody_here_or_someone_still_getting_the_save_is_not_sent()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Heard(Bob, HelloFrom("Bob"), now: 1000);
+        _link.Take();
+
+        Assert.False(host.SendMod(_game.Bodies[Ann] + 50, SomeMod));
+        Assert.False(host.SendMod(_game.Bodies[Bob], SomeMod));
+        Assert.Empty(_link.Sent);
+    }
+
+    [Fact]
+    public void A_mod_message_bigger_than_the_limit_is_not_sent()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        _link.Take();
+        var big = new ModMessage("big", new byte[ModMessage.MostBodyBytes + 1]);
+
+        Assert.False(host.SendMod(_game.Bodies[Ann], big));
+        Assert.False(host.SendModToEveryone(big));
+        Assert.True(host.SendMod(_game.Bodies[Ann], new ModMessage("fits", new byte[ModMessage.MostBodyBytes])));
+        Assert.Single(_link.Sent);
+    }
+
+    [Fact]
+    public void A_mod_message_to_everyone_reaches_each_friend_with_the_save()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        Join(host, Bob, "Bob");
+        _link.Take();
+
+        Assert.True(host.SendModToEveryone(SomeMod));
+
+        Assert.Equal(new[] { Ann, Bob }, _link.Sent.Select(s => s.To).OrderBy(p => p));
+    }
+
+    [Fact]
+    public void A_mod_message_to_everyone_with_nobody_in_says_nobody_got_it()
+    {
+        var host = Host();
+
+        Assert.False(host.SendModToEveryone(SomeMod));
+    }
+
+    [Fact]
+    public void What_the_world_did_while_the_save_went_out_reaches_the_friend_before_a_mod_message()
+    {
+        var host = Host();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        host.WorldChanged(new AgentGone(77));
+        while (!host.Friends.Single().HasSave) host.Tick(1000);
+        _link.Take();
+
+        host.SendMod(_game.Bodies[Ann], SomeMod);
+
+        Assert.Collection(_link.Sent.Select(s => s.Message), m => Assert.IsType<AgentGone>(m), m => Assert.IsType<ModMessage>(m));
+    }
 }

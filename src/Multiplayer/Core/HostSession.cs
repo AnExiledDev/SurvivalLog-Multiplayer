@@ -42,6 +42,15 @@ public interface IHostGame
     /// <summary>Gives a friend's character an order the friend gave it.</summary>
     void RunOrder(long body, Order order);
 
+    /// <summary>
+    /// A friend has the whole save and every character, so mods may send them what they keep. Comes again each time
+    /// the friend joins, after a trip or a crash too.
+    /// </summary>
+    void Joined(long body);
+
+    /// <summary>A friend's copy of a mod sent the host's copy a message.</summary>
+    void HeardMod(long body, ModMessage message);
+
     /// <summary>A friend left or was dropped. The game decides what happens to their character now.</summary>
     void Left(long body);
 
@@ -81,6 +90,9 @@ public sealed class Friend
 
     /// <summary>True when the friend's copy said it shows the host's screens, so their character's screens open there.</summary>
     public bool ShowsScreens { get; internal set; }
+
+    /// <summary>True once the game heard this friend joined.</summary>
+    internal bool IsAnnounced { get; set; }
 
     /// <summary>What the friend was last told about the host sharing its screens.</summary>
     internal bool ToldSharing { get; set; }
@@ -232,6 +244,9 @@ public sealed class HostSession
                 if (sharing.IsOn) _game.StartedShowingScreens(friend.Body);
 
                 break;
+            case ModMessage mod when friend.HasSave:
+                _game.HeardMod(friend.Body, mod);
+                break;
             case SpeedRequest request when friend.HasSave:
                 ChangeSpeed(friend, request.Level);
                 break;
@@ -303,6 +318,7 @@ public sealed class HostSession
             SendAfterSave(friend);
             ShareBodies(friend);
             TellSharing(friend);
+            Announce(friend);
 
             if (speed.Bytes is not null) _link.Send(friend.Player, speed.Bytes, speed.IsReliable);
 
@@ -360,6 +376,46 @@ public sealed class HostSession
             _link.Send(friend.Player, Protocol.Encode(message), isReliable: true);
             return;
         }
+    }
+
+    /// <summary>
+    /// Sends a mod's message to the friend who plays <paramref name="body"/>. False when no friend plays it, when the
+    /// save is still going out to them, and for a body bigger than <see cref="ModMessage.MostBodyBytes"/>.
+    /// </summary>
+    public bool SendMod(long body, ModMessage message)
+    {
+        if (message.Body.Length > ModMessage.MostBodyBytes) return false;
+
+        foreach (var friend in _friends.Values)
+        {
+            if (friend.Body != body || !friend.HasSave) continue;
+
+            // What the world did while the save went out goes first, so the friend's mods hear about a world that has it.
+            SendAfterSave(friend);
+            _link.Send(friend.Player, Protocol.Encode(message), isReliable: true);
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Sends a mod's message to every friend who has the whole save. False when nobody got it.</summary>
+    public bool SendModToEveryone(ModMessage message)
+    {
+        if (message.Body.Length > ModMessage.MostBodyBytes) return false;
+
+        byte[]? bytes = null;
+
+        foreach (var friend in _friends.Values)
+        {
+            if (!friend.HasSave) continue;
+
+            SendAfterSave(friend);
+            _link.Send(friend.Player, bytes ??= Protocol.Encode(message), isReliable: true);
+        }
+
+        return bytes is not null;
     }
 
     /// <summary>Stops hosting: tells every friend, then forgets them. Their characters stay as they are.</summary>
@@ -503,6 +559,14 @@ public sealed class HostSession
 
             _link.Send(friend.Player, Protocol.Encode(new AgentBytes(other.Body, bytes)), isReliable: true);
         }
+    }
+
+    private void Announce(Friend friend)
+    {
+        if (friend.IsAnnounced) return;
+
+        friend.IsAnnounced = true;
+        _game.Joined(friend.Body);
     }
 
     private void TellSharing(Friend friend)

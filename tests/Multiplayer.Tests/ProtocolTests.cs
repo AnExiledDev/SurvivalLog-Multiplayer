@@ -85,6 +85,8 @@ public class ProtocolTests
         new Notice(NoticeKind.WaitingForTurn),
         new Notice(NoticeKind.CharacterDied),
         new Notice(NoticeKind.RunOver),
+        new ModMessage("AnExiledDev.PackRat.moves", new byte[] { 0, 1, 255 }),
+        new ModMessage("", Array.Empty<byte>()),
     };
 
     public static TheoryData<Message> Messages()
@@ -216,6 +218,11 @@ public class ProtocolTests
             case (SaveChunk chunk, SaveChunk back):
                 Assert.Equal(chunk.Offset, back.Offset);
                 Assert.Equal(chunk.Bytes, back.Bytes);
+                break;
+
+            case (ModMessage mod, ModMessage back):
+                Assert.Equal(mod.Channel, back.Channel);
+                Assert.Equal(mod.Body, back.Body);
                 break;
 
             case (AgentBytes agent, AgentBytes back):

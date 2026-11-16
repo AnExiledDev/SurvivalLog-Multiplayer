@@ -13,6 +13,7 @@ public sealed class FriendWorld
     private readonly Queue<Message> _changes = new();
     private readonly Queue<NoticeKind> _notices = new();
     private readonly Queue<Message> _bus = new();
+    private readonly Queue<ModMessage> _mods = new();
     private TimeOfDay? _time;
     private Needs? _needs;
     private Zombies? _zombies;
@@ -153,6 +154,11 @@ public sealed class FriendWorld
 
     /// <summary>The oldest notice not yet shown, or null when there is none.</summary>
     public NoticeKind? TakeNotice() => _notices.Count > 0 ? _notices.Dequeue() : null;
+
+    /// <summary>A message from another mod's copy on the host. They wait here until the world is in, and come out in order.</summary>
+    public void Heard(ModMessage mod) => _mods.Enqueue(mod);
+
+    public ModMessage? TakeMod() => _mods.Count > 0 ? _mods.Dequeue() : null;
 
     /// <summary>Game events for the friend's screens and answers to the friend's calls, kept in the order they came.</summary>
     public void Heard(BusEvents events) => _bus.Enqueue(events);

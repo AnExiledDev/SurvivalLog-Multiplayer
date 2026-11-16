@@ -691,4 +691,59 @@ public class FriendSessionTests
 
         Assert.Empty(_link.Sent);
     }
+
+    private static readonly ModMessage SomeMod = new("AnExiledDev.PackRat.moves", new byte[] { 4, 5, 6 });
+
+    [Fact]
+    public void A_mod_message_while_the_save_loads_waits_for_the_world_and_comes_out_in_order()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+
+        friend.Heard(HostId, Bytes(SomeMod), now: 1001);
+        friend.Heard(HostId, Bytes(new ModMessage("second", Array.Empty<byte>())), now: 1001);
+        friend.Loaded();
+
+        Assert.Equal(SomeMod.Body, friend.World.TakeMod()!.Body);
+        Assert.Equal("second", friend.World.TakeMod()!.Channel);
+        Assert.Null(friend.World.TakeMod());
+    }
+
+    [Fact]
+    public void A_mod_message_before_the_save_starts_is_ignored()
+    {
+        var friend = Ask();
+
+        friend.Heard(HostId, Bytes(SomeMod), now: 1000);
+
+        Assert.Null(friend.World.TakeMod());
+    }
+
+    [Fact]
+    public void A_mod_message_to_the_host_goes_on_the_reliable_channel_once_the_world_is_in()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+        _link.Take();
+
+        Assert.False(friend.SendMod("early", new byte[] { 1 }));
+
+        friend.Loaded();
+
+        Assert.True(friend.SendMod(SomeMod.Channel, SomeMod.Body));
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(HostId, sent.To);
+        Assert.True(sent.IsReliable);
+        Assert.Equal(SomeMod.Channel, Assert.IsType<ModMessage>(sent.Message).Channel);
+    }
+
+    [Fact]
+    public void A_mod_message_to_the_host_bigger_than_the_limit_is_not_sent()
+    {
+        var friend = Playing(Ask());
+        _link.Take();
+
+        Assert.False(friend.SendMod("big", new byte[ModMessage.MostBodyBytes + 1]));
+        Assert.Empty(_link.Sent);
+    }
 }
