@@ -26,6 +26,7 @@ internal static class Bodies
 
     // A friend who joins again by the same name gets the same character back, even after the host stopped hosting.
     private static readonly Dictionary<string, long> ByName = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, long> NoNames = new();
 
     private static PatchKit? _hooks;
     private static Action<string> _log = _ => { };
@@ -97,6 +98,9 @@ internal static class Bodies
     public static long? Named(string name) => IsCurrent && ByName.TryGetValue(name, out var id) ? id : null;
 
     public static void Name(string name, long id) => ByName[name] = id;
+
+    /// <summary>Every friend's character in the host's world, by the name its friend joined with.</summary>
+    public static IReadOnlyDictionary<string, long> Names => IsCurrent ? ByName : NoNames;
 
     /// <summary>
     /// The character the game treats as the player right now. The host's game asks for "the player" in many places, so

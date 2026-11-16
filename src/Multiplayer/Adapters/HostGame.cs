@@ -398,7 +398,12 @@ internal sealed class HostGame : IHostGame
         }
     }
 
-    public void Left(long body) => _inUse.Remove(body);
+    /// <summary>A friend who left stops what their character had queued, so it doesn't carry on without them.</summary>
+    public void Left(long body)
+    {
+        _inUse.Remove(body);
+        RunOrder(body, new ClearQueued());
+    }
 
     private long? BodyFor(string name)
     {
@@ -432,13 +437,16 @@ internal sealed class HostGame : IHostGame
         var spot = yourMove.Position;
         var facing = yourMove.Rotation;
         var birth = Game.Ground(spot + facing * new Vector3(FriendStartMeters, 0, 0)) ?? spot;
-        var made = Bodies.Create(agents, Characters.FriendFor(you.AgentConfigId), map, birth, facing, time.WorldStateType);
+        // A friend with no character since the host loaded the run gets back the one kept with the save, if there is one.
+        var restored = Bodies.Named(name) == null ? KeptCharacters.Restore(agents, name, map, birth, facing, time.WorldStateType) : null;
+        var made = restored ?? Bodies.Create(agents, Characters.FriendFor(you.AgentConfigId), map, birth, facing, time.WorldStateType);
 
         if (made == null) return null;
 
         Bodies.Name(name, made.InstanceId);
         _inUse.Add(made.InstanceId);
-        _log($"Made character {made.InstanceId} for {name} on map {map}");
+
+        if (restored == null) _log($"Made character {made.InstanceId} for {name} on map {map}");
 
         return made.InstanceId;
     }

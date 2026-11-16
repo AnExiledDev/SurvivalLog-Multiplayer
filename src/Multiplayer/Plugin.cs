@@ -29,6 +29,7 @@ public sealed class Plugin : BasePlugin
         var hooks = new PatchKit(new Harmony(Guid), log.Write);
 
         Bodies.Apply(hooks, log.Write);
+        KeptCharacters.Apply(hooks, log.Write);
         HostGame.Apply(hooks);
         BusTap.Apply(hooks);
         HostBus.Apply(hooks);
