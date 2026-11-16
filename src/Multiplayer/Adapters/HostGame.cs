@@ -52,6 +52,7 @@ internal sealed class HostGame : IHostGame
 
     // True while the end of day log opens, the one screen besides the end of the run that stops the world for everyone.
     private static bool _isDayEnding;
+    private static readonly LastMarked Marked = new();
 
     /// <summary>Which hooked steps only work for the host, by the hooked method, worked out on first use.</summary>
     private static readonly Dictionary<MethodBase, HostOnlyStep> StepsByMethod = new();
@@ -129,6 +130,9 @@ internal sealed class HostGame : IHostGame
         hooks.Patch(typeof(HostGame), typeof(ActionManager), StartCheck, new[] { typeof(AgentActionSource), typeof(AgentAction) },
             postfix: nameof(WaitForBusyFurniture), done: $"hooked ActionManager.{StartCheck}",
             consequence: "two players can use the same furniture at once, and one of their queues may stop");
+        hooks.Patch(typeof(HostGame), typeof(ActionManager), nameof(ActionManager.PushItemActionMarks), new[] { typeof(AgentActionSource), typeof(bool) },
+            prefix: nameof(SendMarksForEachPlayer), done: "hooked ActionManager.PushItemActionMarks",
+            consequence: "the marks on items a player queued may stay after the action is done, or not show");
     }
 
     /// <summary>
@@ -878,6 +882,14 @@ internal sealed class HostGame : IHostGame
         {
             _hooks?.Fail(WaitingForFurniture, ex);
         }
+    }
+
+    /// <summary>Marks for a different character than last time are sent even when they match the last ones sent.</summary>
+    private static void SendMarksForEachPlayer(AgentActionSource __0, ref bool __1)
+    {
+        if (_hosting is not { IsCurrent: true } || __0 == null) return;
+
+        if (Marked.IsOtherThan(__0._AgentId_k__BackingField)) __1 = true;
     }
 
     private static void ShareDailyLog(DailyLogOpen __0)
