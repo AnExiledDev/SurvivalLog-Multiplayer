@@ -375,19 +375,10 @@ internal sealed class HostGame : IHostGame
                 return;
             }
 
-            var player = agents._LeadingRoleId_k__BackingField;
+            Bodies.Use(agents);
 
             // The game gives orders to "the player", so the friend's character sits in that seat while it gets one.
-            agents._LeadingRoleId_k__BackingField = body;
-
-            try
-            {
-                Give(role, order);
-            }
-            finally
-            {
-                agents._LeadingRoleId_k__BackingField = player;
-            }
+            HostBus.RunAsFriend(body, () => Give(role, order));
         }
         catch (Exception ex)
         {

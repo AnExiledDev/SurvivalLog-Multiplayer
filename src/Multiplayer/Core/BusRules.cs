@@ -57,6 +57,9 @@ public enum RouteKind : byte
     Host,
     Friend,
     Everyone,
+
+    /// <summary>Every player whose character has nothing queued, checked when it is sent.</summary>
+    Idle,
 }
 
 /// <summary>Which player's screen an event the host's game raised goes to.</summary>
@@ -64,10 +67,18 @@ public readonly record struct Route(RouteKind Kind, long Body)
 {
     public static readonly Route ToHost = new(RouteKind.Host, 0);
     public static readonly Route ToEveryone = new(RouteKind.Everyone, 0);
+    public static readonly Route ToIdle = new(RouteKind.Idle, 0);
 
     public static Route ToFriend(long body) => new(RouteKind.Friend, body);
 
-    public bool IsForHost => Kind != RouteKind.Friend;
+    /// <summary>True when the host's screen gets it. For <see cref="RouteKind.Idle"/>, only while the host has nothing queued.</summary>
+    public bool IsForHost(bool isHostIdle) => Kind switch
+    {
+        RouteKind.Host or RouteKind.Everyone => true,
+        RouteKind.Friend => false,
+        RouteKind.Idle => isHostIdle,
+        _ => throw new ArgumentOutOfRangeException(nameof(Kind), Kind, "a route with nowhere to go"),
+    };
 }
 
 public enum KeyRule : byte
@@ -120,7 +131,7 @@ public static class BusRules
         {
             WindowKind.Host => Route.ToHost,
             WindowKind.Friend => Route.ToFriend(window.Body),
-            WindowKind.World => RouteByBody(bodies, hostBody, friendBodies),
+            WindowKind.World => BusKeys.IsQueueEmptied(key) ? Route.ToIdle : RouteByBody(bodies, hostBody, friendBodies),
             _ => throw new ArgumentOutOfRangeException(nameof(window), window, "a window with no route"),
         };
     }
@@ -164,10 +175,12 @@ public static class BusRules
 public static class BusKeys
 {
     public const int AddLeadingRoleAction = 6000;
+    public const int ClearActionList = 6005;
     public const int ClearLeadingRoleAction = 6006;
     public const int DoLeadingRoleActionCache = 6007;
     public const int EnterPlanMode = 6008;
     public const int ExitPlanMode = 6009;
+    public const int UpdateItemActionMarks = 6024;
     public const int FloorMoveRequest = 13004;
     public const int MapJumpRequest = 13008;
     public const int SwitchFloor = 13011;
@@ -273,6 +286,12 @@ public static class BusKeys
     public static bool IsAnsweredByHost(int key) => AnsweredByHost.Contains(key);
 
     public static bool IsCamera(int key) => key is FloorChanged or SetCameraMode;
+
+    /// <summary>
+    /// What the world's update raises when a character's queue runs out: the queue list empties and the marks on queued
+    /// items go. It names no character, and an empty list is right for every player with nothing queued.
+    /// </summary>
+    public static bool IsQueueEmptied(int key) => key is ClearActionList or UpdateItemActionMarks;
 
     /// <summary>
     /// Keys where what the game shows belongs to one player: the sounds and the camera. A friend's character on the

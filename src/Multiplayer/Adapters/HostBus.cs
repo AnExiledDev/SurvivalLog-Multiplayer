@@ -26,6 +26,10 @@ internal sealed unsafe class HostBus : IBusListener
     private const string UpdateNodeInfo = "NativeMethodInfoPtr_UpdateNode_Public_Virtual_Void_BtConfig_EffectBtArgs_Single_Single_0";
     private const string NoWindow = "screens can't be shared";
 
+    // Private in the game, so they are hooked by name.
+    private const string QueueStep = "TryRecalibrateCrossFloorOnDequeue";
+    private const string QueueList = "SyncActionList";
+
     private static readonly Windows Inside = new();
 
     // The game calls these, so they are kept here where nothing collects them.
@@ -35,6 +39,9 @@ internal sealed unsafe class HostBus : IBusListener
     private static PatchKit? _hooks;
     private static bool? _isHooked;
     private static HostBus? _sharing;
+
+    // The character whose queued action the world's update is starting, open from the start until its list is synced.
+    private static Opened _queueStep;
     private static int _ownerOffset;
     private static INativeDetour? _runNodeDetour;
     private static INativeDetour? _updateNodeDetour;
@@ -231,8 +238,13 @@ internal sealed unsafe class HostBus : IBusListener
             Send(route, new BusEvent(side, listener.Key, listener.Entity, args.ReadAll(null)));
         }
 
-        return route.IsForHost;
+        return route.IsForHost(isHostIdle: route.Kind == RouteKind.Idle && IsIdle(Bodies.SavedPlayer));
     }
+
+    /// <summary>True when <paramref name="body"/> is doing nothing and has nothing queued, so an emptied queue list is right for it.</summary>
+    private static bool IsIdle(long body) =>
+        Game.World?._ActionManager?.GetActionSource(body) is not { } source
+        || (source._CurrentAction_k__BackingField == null && source._ActionList_k__BackingField is not { Count: > 0 });
 
     /// <summary>
     /// Runs what a friend's screens told the game, for the friend's character: inside the friend's window, with the
@@ -362,6 +374,14 @@ internal sealed unsafe class HostBus : IBusListener
 
                 return;
 
+            case RouteKind.Idle:
+                foreach (var (body, outbox) in _outboxes)
+                {
+                    if (IsIdle(body)) outbox.Add(shown);
+                }
+
+                return;
+
             case RouteKind.Host:
                 return;
 
@@ -400,6 +420,24 @@ internal sealed unsafe class HostBus : IBusListener
         ListenerSide.Logic => false,
         _ => throw new ArgumentOutOfRangeException(nameof(side), side, "a listener on no side"),
     };
+
+    /// <summary>
+    /// Runs <paramref name="run"/> in a friend's window with their character in the player's seat, so the queue list
+    /// and messages it raises go to that friend.
+    /// </summary>
+    public static void RunAsFriend(long body, Action run)
+    {
+        var opened = OpenWindow(Window.Friend(body), body);
+
+        try
+        {
+            run();
+        }
+        finally
+        {
+            Leave(opened);
+        }
+    }
 
     /// <summary>A window a hook opened: how many were open before it, and the seat to give back (zero when it kept the seat).</summary>
     private readonly record struct Opened(bool IsOpen, int Depth, long Seat);
@@ -442,7 +480,11 @@ internal sealed unsafe class HostBus : IBusListener
         if (_hooks is not { } hooks) return false;
 
         var isWorldHooked = hooks.Patch(typeof(HostBus), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnUpdateAction), new[] { typeof(float), typeof(float) },
-            prefix: nameof(EnterWorld), finalizer: nameof(LeaveHook), done: "hooked BattleLogicWorld.OnUpdateAction", consequence: NoWindow);
+            prefix: nameof(EnterWorld), finalizer: nameof(LeaveWorld), done: "hooked BattleLogicWorld.OnUpdateAction", consequence: NoWindow);
+        var isStepHooked = hooks.Patch(typeof(HostBus), typeof(ActionManager), QueueStep, new[] { typeof(AgentActionSource), typeof(AgentAction) },
+            prefix: nameof(EnterQueueStep), done: $"hooked ActionManager.{QueueStep} for screens", consequence: NoWindow);
+        var isQueueHooked = hooks.Patch(typeof(HostBus), typeof(ActionManager), QueueList, new[] { typeof(AgentActionSource) },
+            prefix: nameof(EnterQueueList), finalizer: nameof(LeaveQueueList), done: $"hooked ActionManager.{QueueList}", consequence: NoWindow);
         var isCharacterHooked = hooks.Patch(typeof(HostBus), typeof(LeadingRole), nameof(LeadingRole.Update), new[] { typeof(float), typeof(float) },
             prefix: nameof(EnterCharacter), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.Update for screens", consequence: NoWindow);
         var isActionHooked = hooks.Patch(typeof(HostBus), typeof(ActionComponent), nameof(ActionComponent.PlayAction),
@@ -450,7 +492,7 @@ internal sealed unsafe class HostBus : IBusListener
             prefix: nameof(EnterAction), finalizer: nameof(LeaveHook), done: "hooked ActionComponent.PlayAction", consequence: NoWindow);
         var areEffectsHooked = HookEffects(log);
 
-        _isHooked = isWorldHooked && isCharacterHooked && isActionHooked && areEffectsHooked;
+        _isHooked = isWorldHooked && isStepHooked && isQueueHooked && isCharacterHooked && isActionHooked && areEffectsHooked;
 
         return _isHooked.Value;
     }
@@ -541,6 +583,81 @@ internal sealed unsafe class HostBus : IBusListener
         {
             _hooks?.Fail("closing a window", ex);
         }
+    }
+
+    private static void LeaveWorld(Opened __state)
+    {
+        try
+        {
+            // The world opens no seat of its own, so a queue step still open here would leave a friend in the seat.
+            LeaveQueueStep();
+            Leave(__state);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("closing the world's window", ex);
+        }
+    }
+
+    /// <summary>
+    /// The world's update starts a character's next queued action here. What it shows until the queue list is synced
+    /// (why the action can't start, the wish it counts for) belongs to that character's player, and the game only
+    /// counts wishes for the character in the player's seat.
+    /// </summary>
+    private static void EnterQueueStep(AgentActionSource __0)
+    {
+        if (_sharing == null || __0 == null) return;
+
+        try
+        {
+            LeaveQueueStep();
+            _queueStep = OpenFor(__0._AgentId_k__BackingField, swapsSeat: true);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("opening a queue step's window", ex);
+        }
+    }
+
+    /// <summary>The game sends a queue list only for the character in the player's seat, so each character takes the seat for theirs.</summary>
+    private static void EnterQueueList(AgentActionSource __0, out Opened __state)
+    {
+        __state = default;
+
+        if (_sharing == null || __0 == null) return;
+
+        try
+        {
+            __state = OpenFor(__0._AgentId_k__BackingField, swapsSeat: true);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("opening a queue list's window", ex);
+        }
+    }
+
+    private static void LeaveQueueList(Opened __state)
+    {
+        try
+        {
+            Leave(__state);
+
+            // The world's update syncs the list last for each character, so the step ends here. A list synced deeper,
+            // inside the action it started, leaves the step open.
+            if (_queueStep.IsOpen && Inside.Depth == _queueStep.Depth + 1) LeaveQueueStep();
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("closing a queue list's window", ex);
+        }
+    }
+
+    private static void LeaveQueueStep()
+    {
+        var step = _queueStep;
+        _queueStep = default;
+
+        Leave(step);
     }
 
     private static void OnRunNode(nint manager, nint node, nint args, nint method)

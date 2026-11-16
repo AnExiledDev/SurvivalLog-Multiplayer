@@ -117,9 +117,35 @@ public class BusRulesTests
     [Fact]
     public void Only_a_friends_route_skips_the_hosts_screen()
     {
-        Assert.True(Route.ToHost.IsForHost);
-        Assert.True(Route.ToEveryone.IsForHost);
-        Assert.False(Route.ToFriend(Ann).IsForHost);
+        Assert.True(Route.ToHost.IsForHost(isHostIdle: false));
+        Assert.True(Route.ToEveryone.IsForHost(isHostIdle: false));
+        Assert.False(Route.ToFriend(Ann).IsForHost(isHostIdle: true));
+    }
+
+    [Fact]
+    public void An_emptied_queue_reaches_the_hosts_screen_only_while_the_host_has_nothing_queued()
+    {
+        Assert.True(Route.ToIdle.IsForHost(isHostIdle: true));
+        Assert.False(Route.ToIdle.IsForHost(isHostIdle: false));
+    }
+
+    [Theory]
+    [InlineData(BusKeys.ClearActionList)]
+    [InlineData(BusKeys.UpdateItemActionMarks)]
+    public void A_queue_the_worlds_update_empties_goes_to_every_player_with_nothing_queued(int key)
+    {
+        // The marks carry item ids, which say nothing about whose queue it was, even when one matches a character.
+        Assert.Equal(Route.ToIdle, RouteOf(key, Window.World, 0));
+        Assert.Equal(Route.ToIdle, RouteOf(key, Window.World, Ann));
+    }
+
+    [Theory]
+    [InlineData(BusKeys.ClearActionList)]
+    [InlineData(BusKeys.UpdateItemActionMarks)]
+    public void A_queue_emptied_while_acting_for_one_player_goes_to_that_player(int key)
+    {
+        Assert.Equal(Route.ToFriend(Ann), RouteOf(key, Window.Friend(Ann)));
+        Assert.Equal(Route.ToHost, RouteOf(key, Window.Host));
     }
 
     [Fact]
