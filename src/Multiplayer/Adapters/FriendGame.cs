@@ -19,6 +19,7 @@ using LogicAdapter = GameCore.HotUpdate.ReduxUI.LogicAdapter;
 using Pose = Multiplayer.Core.Pose;
 using WebGm = GameCore.HotUpdate.WebGm;
 using MapSearcher = Il2CppSystem.Collections.Generic.Dictionary<long, long>;
+using RewardSaves = Il2CppSystem.Collections.Generic.List<GameCore.HotUpdate.ItemRewardSave>;
 using SlotTypes = Il2CppSystem.Collections.Generic.List<int>;
 
 namespace Multiplayer.Adapters;
@@ -43,6 +44,7 @@ internal sealed class FriendGame : IFriendGame
     private const string AskingForSpeed = "sending the friend's speed change to the host";
     private const string KeepingLog = "keeping the end of day log open until the host closes it";
     private const string OpeningLogOnce = "opening the host's end of day log only once";
+    private const string PickingUp = "sending the friend's pick up to the host";
 
     /// <summary>The same message shows at most once in this many seconds, so pressing a key again and again shows it once.</summary>
     private const double TellEvery = 3;
@@ -81,6 +83,9 @@ internal sealed class FriendGame : IFriendGame
     private int _zombiesMade;
     private int _speedFailures;
     private bool _isMirroring;
+
+    /// <summary>True while this copy matches its ground to the host's. Nothing else may change the ground here.</summary>
+    private bool _isCopyingGround;
     private bool _isPlaying;
     private FriendBus? _bus;
     private bool _isBusBroken;
@@ -135,6 +140,54 @@ internal sealed class FriendGame : IFriendGame
             new[] { typeof(int), typeof(int), typeof(int), typeof(int), typeof(string), typeof(Il2CppStructArray<int>), typeof(int), typeof(GameInts) },
             prefix: nameof(SkipLogFromDayChange), finalizer: nameof(PutBackLogSkip), done: "hooked LogicAdapter.OpenDaySettlementUI",
             consequence: "a friend's end of day log may open twice");
+
+        ApplyGround(hooks);
+    }
+
+    /// <summary>
+    /// Items on the ground are the host's. A friend's pick up goes to the host, and the game's rules here never put an
+    /// item down or take one away, so nothing lies on this copy's ground that isn't on the host's.
+    /// </summary>
+    private static void ApplyGround(PatchKit hooks)
+    {
+        const string Ghosts = "an item may lie on a friend's ground that isn't on the host's";
+
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.TryPickupItem),
+            new[] { typeof(long), typeof(long), typeof(int).MakeByRefType(), typeof(bool) },
+            prefix: nameof(AskHostToPickUp), done: "hooked DropItemManager.TryPickupItem", consequence: "a friend picking up an item next to them only gets it on their copy");
+        hooks.Patch(typeof(FriendGame), typeof(ItemManager), nameof(ItemManager.TryAddGroundItemSplit),
+            new[] { typeof(long), typeof(ItemData), typeof(long), typeof(int).MakeByRefType() },
+            prefix: nameof(KeepHostsGroundBool), done: "hooked ItemManager.TryAddGroundItemSplit", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.SpawnGroundLootCore),
+            new[] { typeof(Vector3), typeof(float), typeof(int), typeof(int), typeof(int), typeof(int), typeof(int), typeof(bool) },
+            prefix: nameof(KeepHostsGroundLong), done: "hooked DropItemManager.SpawnGroundLootCore", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.DropItemFromBag),
+            new[] { typeof(long), typeof(bool), typeof(bool), typeof(long).MakeByRefType() },
+            prefix: nameof(KeepHostsGroundBool), done: "hooked DropItemManager.DropItemFromBag", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.DropItemFromBagAt),
+            new[] { typeof(long), typeof(Vector3), typeof(int), typeof(long).MakeByRefType() },
+            prefix: nameof(KeepHostsGroundBool), done: "hooked DropItemManager.DropItemFromBagAt", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.DropItemAtPosition),
+            new[] { typeof(Vector3), typeof(int), typeof(int), typeof(int), typeof(int), typeof(int) },
+            prefix: nameof(KeepHostsGroundBool), done: "hooked DropItemManager.DropItemAtPosition", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.DropItemAtPosition),
+            new[] { typeof(int), typeof(int), typeof(int), typeof(int), typeof(Vector3) },
+            prefix: nameof(KeepHostsGroundBool), done: "hooked DropItemManager.DropItemAtPosition", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.TryDropOverflowItemData), new[] { typeof(ItemData), typeof(long) },
+            prefix: nameof(KeepHostsGroundBool), done: "hooked DropItemManager.TryDropOverflowItemData", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.CutGroundItem), new[] { typeof(long) },
+            prefix: nameof(KeepHostsGroundBool), done: "hooked DropItemManager.CutGroundItem", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.DropAllFromBag), new[] { typeof(long) },
+            prefix: nameof(KeepHostsGroundInt), done: "hooked DropItemManager.DropAllFromBag", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.PickupNearbyOnEvacuate), Type.EmptyTypes,
+            prefix: nameof(KeepHostsGroundList), done: "hooked DropItemManager.PickupNearbyOnEvacuate", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.RotConvertDropItem),
+            new[] { typeof(long), typeof(Config_Item), typeof(int), typeof(int) },
+            prefix: nameof(KeepHostsGround), done: "hooked DropItemManager.RotConvertDropItem", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.RemoveWaveLoot), new[] { typeof(Il2CppSystem.Collections.Generic.List<long>) },
+            prefix: nameof(KeepHostsGround), done: "hooked DropItemManager.RemoveWaveLoot", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.ClearGroundLootItems), Type.EmptyTypes,
+            prefix: nameof(KeepHostsGround), done: "hooked DropItemManager.ClearGroundLootItems", consequence: Ghosts);
     }
 
     /// <summary>The world the host's save opened in here, or zero before it opened.</summary>
@@ -463,8 +516,58 @@ internal sealed class FriendGame : IFriendGame
             case SystemSwitched switched:
                 Switch(switched);
                 break;
+            case GroundItems ground:
+                CopyGround(ground);
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(change), change, "not a change to the host's world");
+        }
+    }
+
+    /// <summary>Puts down, updates or takes away items here until the ground matches what the host sent.</summary>
+    private void CopyGround(GroundItems ground)
+    {
+        if (Game.World?._DropItemManager is not { } drops) throw new InvalidOperationException("the world isn't loaded");
+
+        var here = new Dictionary<long, GroundItem>();
+
+        foreach (var item in Ground.Read(drops)) here[item.Drop] = item;
+
+        _isCopyingGround = true;
+
+        try
+        {
+            foreach (var step in GroundPlan.For(ground, here, _ids)) CopyStep(drops, step);
+        }
+        finally
+        {
+            _isCopyingGround = false;
+        }
+    }
+
+    /// <summary>One item that can't be copied is logged, and the rest of the ground still is.</summary>
+    private void CopyStep(DropItemManager drops, GroundStep step)
+    {
+        try
+        {
+            switch (step.Kind)
+            {
+                case GroundStepKind.TakeAway:
+                    Ground.TakeAway(drops, step.Local);
+                    break;
+                case GroundStepKind.Make:
+                    _ids.Add(step.Item.Drop, Ground.Make(drops, step.Item));
+                    break;
+                case GroundStepKind.Update:
+                    Ground.Update(drops, step.Local, step.Item);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(step), step.Kind, "not a step for the ground");
+            }
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't match item {step.Item.Config} to the host's ground ({step.Kind}): {ex}");
         }
     }
 
@@ -1063,6 +1166,73 @@ internal sealed class FriendGame : IFriendGame
     /// host's pause is the one that counts, so here the pause only changes to match the host's.
     /// </summary>
     private static bool KeepHostsPause() => _joined is not { _isMirroring: false, _session: { State: FriendState.Playing } };
+
+    /// <summary>True while joined, except while this copy matches its ground to the host's.</summary>
+    private static bool IsGroundTheHosts => _joined is { _isCopyingGround: false, _session: { State: FriendState.Playing } };
+
+    /// <summary>
+    /// The friend picking up an item next to their character. The host's character walks there and picks it up, the
+    /// same as for an item out of reach, so the item reaches the friend's bag on the host and comes back from there.
+    /// </summary>
+    private static bool AskHostToPickUp(long __0, long __1, ref int __2, ref bool __result)
+    {
+        if (_joined is not { _isCopyingGround: false, _session: { State: FriendState.Playing } } game) return true;
+
+        __2 = 0;
+        __result = false;
+
+        try
+        {
+            if (!game.IsMine(__1) || Game.World?._DropItemManager?.FindDropItem(__0) is not { } drop) return false;
+
+            game._outbox.QueueAction(QueueAction.PickUp, __0, Game.PoseOf(drop.Position, Quaternion.identity), game._ids);
+            game._outbox.StartQueued();
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(PickingUp, ex);
+        }
+
+        return false;
+    }
+
+    private static bool KeepHostsGround() => !IsGroundTheHosts;
+
+    private static bool KeepHostsGroundBool(ref bool __result)
+    {
+        if (!IsGroundTheHosts) return true;
+
+        __result = false;
+
+        return false;
+    }
+
+    private static bool KeepHostsGroundInt(ref int __result)
+    {
+        if (!IsGroundTheHosts) return true;
+
+        __result = 0;
+
+        return false;
+    }
+
+    private static bool KeepHostsGroundLong(ref long __result)
+    {
+        if (!IsGroundTheHosts) return true;
+
+        __result = 0;
+
+        return false;
+    }
+
+    private static bool KeepHostsGroundList(ref RewardSaves __result)
+    {
+        if (!IsGroundTheHosts) return true;
+
+        __result = new RewardSaves();
+
+        return false;
+    }
 
     /// <summary>
     /// The host's day change reaches this copy's screens and would open the log a second time. The host's log already

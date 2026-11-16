@@ -375,6 +375,20 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void Ground_items_from_the_host_wait_in_line_with_what_it_made()
+    {
+        var friend = Ask();
+        var ground = Assert.Single(GroundDiff.All(Array.Empty<GroundItem>()));
+
+        Receive(friend, SaveBytes);
+        friend.Heard(HostId, Bytes(ground), now: 1000);
+        friend.Heard(HostId, Bytes(new AgentGone(12)), now: 1000);
+
+        Assert.True(Assert.IsType<GroundItems>(friend.World.TakeChange()).IsAll);
+        Assert.Equal(new AgentGone(12), friend.World.TakeChange());
+    }
+
+    [Fact]
     public void What_the_host_made_reaches_a_friend_who_is_playing()
     {
         var friend = Playing(Ask());

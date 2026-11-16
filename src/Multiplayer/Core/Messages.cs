@@ -75,6 +75,43 @@ public sealed record AgentGone(long Agent) : Message;
 public sealed record SystemSwitched(int System, bool IsOpen) : Message;
 
 /// <summary>
+/// Items on the ground in the host's world that were dropped, picked up, split or rotted into something else since the
+/// last time. The game saves ground items without their ids and leaves out the loot it put down since the run was
+/// loaded, so a friend's copy keeps its ground in step from these. When <paramref name="IsAll"/> is true,
+/// <paramref name="Lying"/> is every item on the host's ground and the friend's copy takes away any of its own that
+/// aren't on the list.
+/// </summary>
+public sealed record GroundItems(bool IsAll, IReadOnlyList<GroundItem> Lying, IReadOnlyList<long> Gone) : Message;
+
+/// <summary>
+/// One item on the host's ground: its id, the map it is on, where it lies and which way it turns, whether it is loot an
+/// attack wave left, whether it is loot put down since the run was loaded, and the item as the game saves it.
+/// <paramref name="Config"/> and <paramref name="Count"/> are also in <paramref name="Item"/>; they are here so a change
+/// to them shows without reading the saved bytes.
+/// </summary>
+public readonly record struct GroundItem(
+    long Drop,
+    int Map,
+    float X,
+    float Y,
+    float Z,
+    float Turn,
+    bool IsWaveLoot,
+    bool IsNewLoot,
+    int Config,
+    int Count,
+    byte[] Item)
+{
+    /// <summary>
+    /// True when <paramref name="other"/> looks the same on the ground. How long until the item rots is left out: it
+    /// changes all the time, and a friend's copy only needs it when the item is picked up, which the host does.
+    /// </summary>
+    public bool LooksLike(GroundItem other) =>
+        Drop == other.Drop && Map == other.Map && X == other.X && Y == other.Y && Z == other.Z && Turn == other.Turn &&
+        IsWaveLoot == other.IsWaveLoot && IsNewLoot == other.IsNewLoot && Config == other.Config && Count == other.Count;
+}
+
+/// <summary>
 /// A character's needs on the host: food, mood, stamina, health and vitality, and the most each can be. The host's
 /// game runs them, so a friend's bars show these.
 /// </summary>
@@ -247,6 +284,9 @@ public sealed record QueueAction(int ActionId, long Target, Pose Spot, int Func 
     /// queued for, so a friend's map change goes as <see cref="GoToMap"/> instead and this one never does.
     /// </summary>
     public const int MapJump = 46;
+
+    /// <summary>The action that walks a character to something on the ground and picks it up.</summary>
+    public const int PickUp = 53;
 }
 
 /// <summary>Starts the actions added since the last start.</summary>

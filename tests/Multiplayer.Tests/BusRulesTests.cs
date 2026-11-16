@@ -229,6 +229,12 @@ public class BusRulesTests
     }
 
     [Fact]
+    public void Holding_tab_on_a_friends_copy_lists_the_items_near_them_on_the_host()
+    {
+        Assert.Equal(CallPlan.SendToHost, BusRules.PlanOf(BusKeys.CtrlPickup, isNested: false, isMine: false, hasCallback: false));
+    }
+
+    [Fact]
     public void A_call_made_while_another_one_runs_here_also_runs_here()
     {
         Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(ScreenCall, isNested: true, isMine: false, hasCallback: false));

@@ -202,6 +202,12 @@ public static class BusKeys
     public const int UserUIPauseHoldBegin = 19011;
     public const int UserUIPauseHoldEnd = 19012;
 
+    /// <summary>
+    /// Holding Tab. The game lists the items lying near the player's character in the pick up window, so the host makes
+    /// the list around the friend's character, with the ids the host's pick up knows.
+    /// </summary>
+    public const int CtrlPickup = 23003;
+
     public const int HandMadeBatchCollect = 24013;
     public const int HandMadeBatchDropRemaining = 24014;
     public const int HandMadeUnpackPackages = 24015;
@@ -274,7 +280,7 @@ public static class BusKeys
         16012, 17001, 17002, 17006, 17008, 17013, 18004, 18005, 18006, 18007, 18012, 18015,
         18016, 18017, 18018, 18020, 18021, 19003, 19004, 19005, 19007, 19011, 19012, 21000,
         21005, 21011, 21013, 21014, 21016, 21017, 22002, 22004, 22005, 22007, 22008, 22010,
-        24003, 24004, 24005, 24008, 24012, 24013, 24014, 24015, 24016, 25005, 26001, 26002,
+        CtrlPickup, 24003, 24004, 24005, 24008, 24012, 24013, 24014, 24015, 24016, 25005, 26001, 26002,
         26006, 26009, 26010, 26011, 26013, 26016, 26017, 27000, 27001, 27002, 27003, 27004,
         27007, 27008, 28004, 28009, 29003, 29004, 29007, 30000, 30001, 30007, 30009, 30013,
         31004, 32001, 32003, 32004, 32010, 32012, 32015, 32016, 33000, 35006, 35007, 35012,

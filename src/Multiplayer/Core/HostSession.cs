@@ -18,6 +18,12 @@ public interface IHostGame
     /// <summary>One friend's character saved to bytes, the way the game saves any character, or null when that failed.</summary>
     byte[]? BodySave(long body);
 
+    /// <summary>
+    /// What the host's world has that its save leaves out or saves in a way a friend's copy can't match up, like the
+    /// items on the ground. A friend who just joined gets these right after the save.
+    /// </summary>
+    IReadOnlyList<Message> NotInSave();
+
     /// <summary>Runs what a friend's screens told the game, in order, for their character.</summary>
     void RunCalls(long body, IReadOnlyList<BusCall> calls);
 
@@ -372,7 +378,11 @@ public sealed class HostSession
             return;
         }
 
-        _friends[player] = new Friend(player, hello.Name, body.Value, Joining.Split(save), now);
+        var friend = new Friend(player, hello.Name, body.Value, Joining.Split(save), now);
+
+        foreach (var missing in _game.NotInSave()) friend.AfterSave.Add(Protocol.Encode(missing));
+
+        _friends[player] = friend;
 
         _link.Send(player, Protocol.Encode(new Welcome(body.Value, save.Length, Joining.Hash(save))), isReliable: true);
         _log($"{hello.Name} joined as character {body.Value}; sending a save of {save.Length} bytes");

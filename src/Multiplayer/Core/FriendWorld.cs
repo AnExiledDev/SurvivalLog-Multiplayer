@@ -82,6 +82,9 @@ public sealed class FriendWorld
     /// <summary>A part of the game the host's world unlocked or locked, waiting in line with what it made and took away.</summary>
     public void Heard(SystemSwitched switched) => _changes.Enqueue(switched);
 
+    /// <summary>Items that changed on the host's ground, waiting in line with what the host's world made and took away.</summary>
+    public void Heard(GroundItems ground) => _changes.Enqueue(ground);
+
     /// <summary>The oldest change from the host's world that the friend's copy hasn't made yet, or null when none waits.</summary>
     public Message? TakeChange() => _changes.Count > 0 ? _changes.Dequeue() : null;
 

@@ -46,6 +46,7 @@ public static class Protocol
         Bye = 32,
         AgentGone = 33,
         SystemSwitched = 34,
+        GroundItems = 35,
     }
 
     private enum ShowKind : byte
@@ -84,6 +85,14 @@ public static class Protocol
     private const int LeastZombieBytes = 5 + Pose.Bytes;
 
     private const int LeastIntBytes = 1;
+
+    /// <summary>
+    /// The fewest bytes one ground item takes: its id and map, four floats, two flags, its config and count, and the
+    /// length of the saved item.
+    /// </summary>
+    private const int LeastGroundItemBytes = 2 + 4 * 4 + 2 + 2 + 1;
+
+    private const int LeastIdBytes = 1;
 
     /// <summary>The fewest bytes one bus event takes: its side, key, entity and argument count.</summary>
     private const int LeastBusEventBytes = 4;
@@ -157,6 +166,11 @@ public static class Protocol
                 wire.Byte((byte)Kind.SystemSwitched);
                 wire.VarInt(switched.System);
                 wire.Bool(switched.IsOpen);
+                break;
+
+            case GroundItems ground:
+                wire.Byte((byte)Kind.GroundItems);
+                WriteGround(wire, ground);
                 break;
 
             case Needs needs:
@@ -295,6 +309,7 @@ public static class Protocol
             Kind.AgentMade => new AgentMade(wire.VarInt(), ReadMadeKind(wire), wire.Bytes()),
             Kind.AgentGone => new AgentGone(wire.VarInt()),
             Kind.SystemSwitched => new SystemSwitched(wire.Int(), wire.Bool()),
+            Kind.GroundItems => ReadGround(wire),
             Kind.Needs => new Needs(wire.VarInt(), ReadNeeds(wire)),
             Kind.TimeOfDay => new TimeOfDay(wire.Int(), wire.Int(), wire.Int()),
             Kind.Zombies => new Zombies(ReadZombies(wire)),
@@ -421,6 +436,51 @@ public static class Protocol
         for (var i = 0; i < count; i++) values.Add(new Need(wire.Int(), wire.Int(), wire.Int()));
 
         return values;
+    }
+
+    private static void WriteGround(WireWriter wire, GroundItems ground)
+    {
+        wire.Bool(ground.IsAll);
+        wire.VarUInt((ulong)ground.Lying.Count);
+
+        foreach (var item in ground.Lying)
+        {
+            wire.VarInt(item.Drop);
+            wire.VarInt(item.Map);
+            wire.Float(item.X);
+            wire.Float(item.Y);
+            wire.Float(item.Z);
+            wire.Float(item.Turn);
+            wire.Bool(item.IsWaveLoot);
+            wire.Bool(item.IsNewLoot);
+            wire.VarInt(item.Config);
+            wire.VarInt(item.Count);
+            wire.Bytes(item.Item);
+        }
+
+        wire.VarUInt((ulong)ground.Gone.Count);
+
+        foreach (var drop in ground.Gone) wire.VarInt(drop);
+    }
+
+    private static GroundItems ReadGround(WireReader wire)
+    {
+        var isAll = wire.Bool();
+        var count = wire.Items(LeastGroundItemBytes);
+        var lying = new List<GroundItem>(count);
+
+        for (var i = 0; i < count; i++)
+        {
+            lying.Add(new GroundItem(wire.VarInt(), wire.Int(), wire.Float(), wire.Float(), wire.Float(), wire.Float(), wire.Bool(), wire.Bool(),
+                wire.Int(), wire.Int(), wire.Bytes()));
+        }
+
+        var goneCount = wire.Items(LeastIdBytes);
+        var gone = new List<long>(goneCount);
+
+        for (var i = 0; i < goneCount; i++) gone.Add(wire.VarInt());
+
+        return new GroundItems(isAll, lying, gone);
     }
 
     private static void WriteZombies(WireWriter wire, IReadOnlyList<ZombieSeen> alive)

@@ -39,6 +39,14 @@ public class ProtocolTests
         new AgentGone(3_000_000_000_001L),
         new SystemSwitched(7, true),
         new SystemSwitched(-1, false),
+        new GroundItems(true,
+            new[]
+            {
+                new GroundItem(3_000_000_000_001L, 102, 12.5f, -0.75f, 300f, 271.5f, false, true, 1001, 3, new byte[] { 1, 2, 3, 0, 255 }),
+                new GroundItem(8, 1, 0f, 0f, 0f, 0f, true, false, 2205, 1, Array.Empty<byte>()),
+            },
+            Array.Empty<long>()),
+        new GroundItems(false, Array.Empty<GroundItem>(), new[] { 3_000_000_000_002L, 9L }),
         new Needs(3_000_000_000_001L, new[] { new Need(1, 87_500, -1_200), new Need(104, 100_000, 25_000), new Need(5, 0, 0) }),
         new Needs(7, Array.Empty<Need>()),
         new TimeOfDay(51, 86_399, 17),
@@ -263,6 +271,19 @@ public class ProtocolTests
 
             case (Zombies zombies, Zombies back):
                 Assert.Equal(zombies.Alive, back.Alive);
+                break;
+
+            case (GroundItems ground, GroundItems back):
+                Assert.Equal(ground.IsAll, back.IsAll);
+                Assert.Equal(ground.Gone, back.Gone);
+                Assert.Equal(ground.Lying.Count, back.Lying.Count);
+
+                for (var i = 0; i < ground.Lying.Count; i++)
+                {
+                    Assert.True(ground.Lying[i].LooksLike(back.Lying[i]));
+                    Assert.Equal(ground.Lying[i].Item, back.Lying[i].Item);
+                }
+
                 break;
 
             case (DailyLog log, DailyLog back):

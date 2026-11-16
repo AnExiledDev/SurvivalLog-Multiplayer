@@ -572,6 +572,41 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void A_new_friend_gets_what_the_save_leaves_out_after_the_save_and_before_later_changes()
+    {
+        var host = Host();
+        var ground = Assert.Single(GroundDiff.All(new[] { new GroundItem(40, 1, 0f, 0f, 0f, 0f, false, true, 1001, 1, new byte[] { 1 }) }));
+
+        _game.Unsaved.Add(ground);
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        host.WorldChanged(new AgentGone(41));
+
+        Assert.Empty(_link.To<GroundItems>(Ann));
+
+        while (!host.Friends.Single().HasSave) host.Tick(1000);
+        host.Tick(1000);
+
+        var order = _link.To<Message>(Ann).Where(m => m is SaveChunk or GroundItems or AgentGone).ToList();
+        Assert.All(order.SkipLast(2), m => Assert.IsType<SaveChunk>(m));
+        Assert.True(Assert.IsType<GroundItems>(order[^2]).IsAll);
+        Assert.Equal(new AgentGone(41), order[^1]);
+    }
+
+    [Fact]
+    public void What_the_save_leaves_out_goes_only_to_the_friend_who_joined()
+    {
+        var host = Host();
+
+        Join(host, Ann, "Ann");
+        _game.Unsaved.AddRange(GroundDiff.All(Array.Empty<GroundItem>()));
+        Join(host, Bob, "Bob");
+        host.Tick(1000);
+
+        Assert.Empty(_link.To<GroundItems>(Ann));
+        Assert.Single(_link.To<GroundItems>(Bob));
+    }
+
+    [Fact]
     public void What_was_held_for_a_friend_goes_out_only_once()
     {
         var host = Host();

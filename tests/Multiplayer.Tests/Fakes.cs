@@ -56,6 +56,9 @@ public sealed class FakeHostGame : IHostGame
 
     public List<long> LeftBodies { get; } = new();
 
+    /// <summary>What the game says its save leaves out, sent to each friend who joins.</summary>
+    public List<Message> Unsaved { get; } = new();
+
     /// <summary>The time the game gives, or null for a game that can't read it.</summary>
     public TimeOfDay? TimeNow { get; set; } = new(3, 36_000, 1);
 
@@ -79,6 +82,8 @@ public sealed class FakeHostGame : IHostGame
     public byte[]? Save() => SaveBytes;
 
     public byte[]? BodySave(long body) => BrokenBodies.Contains(body) ? null : BodyBytes(body);
+
+    public IReadOnlyList<Message> NotInSave() => Unsaved;
 
     public void RunCalls(long body, IReadOnlyList<BusCall> calls)
     {

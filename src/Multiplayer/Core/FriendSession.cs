@@ -179,6 +179,9 @@ public sealed class FriendSession
             case SystemSwitched switched when State is FriendState.Loading or FriendState.Playing:
                 World.Heard(switched);
                 break;
+            case GroundItems ground when State is FriendState.Loading or FriendState.Playing:
+                World.Heard(ground);
+                break;
             case Pong pong:
                 RoundTripSeconds = unchecked(Stamp(now) - pong.Stamp) / 1000.0;
                 break;

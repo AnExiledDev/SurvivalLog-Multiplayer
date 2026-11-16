@@ -103,6 +103,7 @@ internal sealed class HostGame : IHostGame
 
         Bodies.FriendDied += TellDied;
         WorldWatch.Apply(hooks);
+        GroundWatch.Apply(hooks);
         hooks.Patch(typeof(HostGame), typeof(UserComponent), nameof(UserComponent.SetMapConfigId), new[] { typeof(int), typeof(bool) },
             prefix: nameof(QuietFriendMapChange), done: "hooked UserComponent.SetMapConfigId", consequence: "a friend changing map may move the host's view");
 
@@ -172,6 +173,7 @@ internal sealed class HostGame : IHostGame
         Bodies.Use(agents);
         WatchSteps(log);
         WorldWatch.Start(log);
+        GroundWatch.Start(log);
         _hosting = new HostGame(log, tell, Game.WorldPointer);
 
         return _hosting;
@@ -189,6 +191,7 @@ internal sealed class HostGame : IHostGame
         if (_hosting != this) return;
 
         WorldWatch.Stop();
+        GroundWatch.Stop();
         _hosting = null;
     }
 
@@ -202,6 +205,7 @@ internal sealed class HostGame : IHostGame
         LetGoOfFriends();
         ReportOthers(session, now);
         WorldWatch.Frame(session);
+        GroundWatch.Frame(session);
 
         if (!isSending)
         {
@@ -254,6 +258,8 @@ internal sealed class HostGame : IHostGame
     }
 
     public byte[]? Save() => Saves.HostSave(_log);
+
+    public IReadOnlyList<Message> NotInSave() => GroundWatch.NotInSave();
 
     public byte[]? BodySave(long body)
     {
