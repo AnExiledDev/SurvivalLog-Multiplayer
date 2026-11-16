@@ -14,6 +14,7 @@ using DailyLogScreen = GameCore.HotUpdate.ReduxUI.Reducer_Web_DailySettlement;
 using DailyLogState = GameCore.HotUpdate.ReduxUI.State_Web_DailySettlement;
 using GameInts = Il2CppSystem.Collections.Generic.List<int>;
 using LightType = GameCore.HotUpdate.LightType;
+using LogicAdapter = GameCore.HotUpdate.ReduxUI.LogicAdapter;
 using Pose = Multiplayer.Core.Pose;
 using MapSearcher = Il2CppSystem.Collections.Generic.Dictionary<long, long>;
 using SlotTypes = Il2CppSystem.Collections.Generic.List<int>;
@@ -120,6 +121,9 @@ internal sealed class FriendGame : IFriendGame
             prefix: nameof(KeepHostsPause), done: "hooked BattleLogicWorld.OnPause", consequence: "a screen on a friend's copy can pause it while the host plays on");
         hooks.Patch(typeof(FriendGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnResume), Type.EmptyTypes,
             prefix: nameof(KeepHostsPause), done: "hooked BattleLogicWorld.OnResume", consequence: "a screen on a friend's copy can unpause it while the host is paused");
+        hooks.Patch(typeof(FriendGame), typeof(LogicAdapter), nameof(LogicAdapter.OnSendInitialState),
+            new[] { typeof(long), typeof(WorldStateType), typeof(int), typeof(int), typeof(GameMode), typeof(int) },
+            prefix: nameof(KeepScreensOnMine), done: "hooked LogicAdapter.OnSendInitialState", consequence: "after a map change a friend's bag button may open the host's bag");
         hooks.Patch(typeof(FriendGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Confirm), new[] { typeof(DailyLogConfirm), typeof(DailyLogState) },
             prefix: nameof(KeepHostsLog), done: "hooked Reducer_Web_DailySettlement.RA_Confirm", consequence: "a friend can close the end of day log before the host does");
     }
@@ -387,6 +391,8 @@ internal sealed class FriendGame : IFriendGame
         _mine = local;
         _myUser = mine.GetAgentComponent<UserComponent>();
         _log($"Playing as character {local} (the host's {body})");
+
+        if (!Game.ShowScreensFor(local)) _log("Can't point the screens at this player's character, so the bag button may open the host's bag");
         _tell(Text.T("Joined", "已加入"), Text.T("You are in the host's game.", "你已进入主机的游戏。"));
     }
 
@@ -837,6 +843,12 @@ internal sealed class FriendGame : IFriendGame
         game._outbox.ClearQueued();
 
         return false;
+    }
+
+    /// <summary>The game tells the screens who the player is again after a map loads; on a friend's copy that is the friend.</summary>
+    private static void KeepScreensOnMine(ref long __0)
+    {
+        if (_joined is { _mine: not 0 } game) __0 = game._mine;
     }
 
     private static bool SendMapJump(int __0)

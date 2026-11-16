@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using ExiledToolkit.Game;
 using GameCore.HotUpdate;
 using GameCore.HotUpdate.Battle.Logic;
+using GameCore.HotUpdate.ReduxUI;
 using Il2CppInterop.Runtime;
 using UnityEngine;
 using BattleShowWorld = GameCore.HotUpdate.Battle.Show.BattleShowWorld;
@@ -118,6 +119,19 @@ internal static class Game
         from.GetAgentComponent<AttributeComponent>()?.SetIsNeedSyncAttr(false);
         to.SyncAttr2UI();
         StartCameraFix();
+    }
+
+    /// <summary>
+    /// Points the screens at <paramref name="agent"/>, so the bag button, shops and furniture menus act for that
+    /// character. False when the screens aren't loaded.
+    /// </summary>
+    public static bool ShowScreensFor(long agent)
+    {
+        if (GameSingleton.Existing<ReduxUISystem>()?.GetData<State_Data_Player>(Il2CppType.Of<State_Data_Player>()) is not { } player) return false;
+
+        player._PlayerId_k__BackingField = agent;
+
+        return true;
     }
 
     /// <summary>Loads a character saved on the host over <paramref name="body"/>, keeping the id it has here.</summary>
