@@ -73,6 +73,7 @@ public class ProtocolTests
         new Ping(uint.MaxValue),
         new Pong(42),
         new Bye(),
+        new Moving(),
         new Speed(new GameSpeed(3, 2.5f, false), true),
         new Speed(new GameSpeed(GameSpeed.Paused, 0.0001f, true), false),
         new SpeedRequest(GameSpeed.Normal),

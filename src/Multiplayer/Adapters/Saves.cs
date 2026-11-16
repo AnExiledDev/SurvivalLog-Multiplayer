@@ -25,6 +25,38 @@ internal static class Saves
 
     private static GameSaveManager? Manager => GameSingleton.Existing<GameSaveManager>();
 
+    /// <summary>True when the mod can tell the title screen opened, which a friend needs to follow the host.</summary>
+    public static bool IsTitleWatched { get; private set; }
+
+    /// <summary>When the title screen last opened, in <see cref="Clock"/> seconds.</summary>
+    public static double TitleOpenedAt { get; private set; } = double.NegativeInfinity;
+
+    public static void Apply(PatchKit hooks) =>
+        IsTitleWatched = hooks.Patch(typeof(Saves), typeof(Ac_MainUI_Open), nameof(Ac_MainUI_Open.SendAction), new[] { typeof(string) },
+            postfix: nameof(TitleOpened), done: "hooked Ac_MainUI_Open.SendAction",
+            consequence: "friends don't follow the host on trips or to another save, and join again by hand");
+
+    // Leaving a run for the title ends with this, once the title screen is up.
+    private static void TitleOpened() => TitleOpenedAt = Clock.Now;
+
+    /// <summary>Leaves the loaded run for the title screen, the way the menu's Save and exit does. Gives null when it started, or why not.</summary>
+    public static string? GoToTitle()
+    {
+        var entrance = GameSingleton.Existing<MainAction>()?.Entrance;
+
+        if (entrance == null) return "the game can't leave the run yet";
+
+        try
+        {
+            entrance.BattleToMain();
+            return null;
+        }
+        catch (Exception e)
+        {
+            return $"the game can't leave the run: {e.Message}";
+        }
+    }
+
     /// <summary>
     /// The host's run saved now, as bytes, or null when no run is loaded. It saves the host's file too, the same way
     /// quitting to the menu does.

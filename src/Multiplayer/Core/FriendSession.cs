@@ -41,6 +41,9 @@ public enum EndReason
     HostLeft,
     HostSilent,
     Quit,
+
+    /// <summary>The host is loading a new world (a trip, the way home, or another save), so the friend joins again.</summary>
+    HostMoved,
 }
 
 /// <summary>
@@ -187,6 +190,9 @@ public sealed class FriendSession
                 break;
             case Bye:
                 End(EndReason.HostLeft);
+                break;
+            case Moving:
+                End(EndReason.HostMoved);
                 break;
         }
     }

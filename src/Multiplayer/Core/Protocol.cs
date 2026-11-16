@@ -47,6 +47,7 @@ public static class Protocol
         AgentGone = 33,
         SystemSwitched = 34,
         GroundItems = 35,
+        Moving = 36,
     }
 
     private enum ShowKind : byte
@@ -210,6 +211,10 @@ public static class Protocol
                 wire.Byte((byte)Kind.Bye);
                 break;
 
+            case Moving:
+                wire.Byte((byte)Kind.Moving);
+                break;
+
             case Speed speed:
                 wire.Byte((byte)Kind.Speed);
                 wire.VarInt(speed.Now.Level);
@@ -317,6 +322,7 @@ public static class Protocol
             Kind.Ping => new Ping(wire.UInt()),
             Kind.Pong => new Pong(wire.UInt()),
             Kind.Bye => new Bye(),
+            Kind.Moving => new Moving(),
             Kind.Speed => new Speed(new GameSpeed(wire.Int(), wire.Float(), wire.Bool()), wire.Bool()),
             Kind.SpeedRequest => new SpeedRequest(wire.Int()),
             Kind.DailyLog => ReadDailyLog(wire),

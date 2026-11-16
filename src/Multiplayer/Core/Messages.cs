@@ -152,6 +152,12 @@ public sealed record Pong(uint Stamp) : Message;
 public sealed record Bye : Message;
 
 /// <summary>
+/// The host is loading a new world: a trip, the way home, or another save. The friend goes back to the title and
+/// joins again, and gets in once the host's new world is ready.
+/// </summary>
+public sealed record Moving : Message;
+
+/// <summary>
 /// How fast the host's game runs, sent when it changes and once a second. <paramref name="FriendsMayChange"/> says
 /// whether the host lets friends change it.
 /// </summary>

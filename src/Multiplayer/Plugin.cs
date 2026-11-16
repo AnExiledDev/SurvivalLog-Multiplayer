@@ -35,6 +35,7 @@ public sealed class Plugin : BasePlugin
         HostBus.Apply(hooks);
         ShowRelay.Apply(hooks);
         FriendGame.Apply(hooks);
+        Saves.Apply(hooks);
         log.Write($"{ShowRelay.Hooked} of {ShowRelay.HookCount} animation hooks in; hosting {(HostGame.CanHost ? "can" : "can't")} start");
 
         var session = new Session(Settings.Bind(Config), Version, log.Write);

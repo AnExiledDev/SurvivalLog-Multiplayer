@@ -23,6 +23,12 @@ internal sealed class Session
     private const double ProgressEvery = 0.5;
     private const double ForgetEvery = 1;
 
+    // How long hosting waits for a new run after the last one closed, and how long a friend waits to follow the host.
+    private const double LongestMove = 300;
+
+    // The title screen takes a moment to settle after it opens before a save can be opened from it.
+    private const double TitleSettleSeconds = 1;
+
     private readonly Settings _settings;
     private readonly string _version;
     private readonly Action<string> _log;
@@ -32,6 +38,7 @@ internal sealed class Session
     private readonly List<ulong> _goneFriends = new();
     private Hosted? _hosted;
     private Joined? _joined;
+    private Following? _following;
     private IntPtr _leftWorld;
     private bool? _ranInBackground;
     private bool _isForgetDue = true;
@@ -45,7 +52,7 @@ internal sealed class Session
         _tellInfo = (title, body) => Tell(ToastKind.Info, title, body);
     }
 
-    private bool IsIdle => _hosted == null && _joined == null;
+    private bool IsIdle => _hosted == null && _joined == null && _following == null;
 
     public void AddButtons()
     {
@@ -63,6 +70,18 @@ internal sealed class Session
         {
             ChineseLabel = "通过 IP 加入",
             IsShown = () => IsIdle,
+        });
+
+        // A host can wait at the title for the next run, and a friend for the host's next world.
+        GameMenu.Add(new GameMenuButton("multiplayer.stophost.title", "Stop hosting", GameMenuPlace.Title, () => StopHosting(Text.T("Stopped hosting", "已停止开主机"), Text.T("Friends are no longer connected to your game.", "朋友们已和你的游戏断开连接。")))
+        {
+            ChineseLabel = "停止开主机",
+            IsShown = () => _hosted != null,
+        });
+        GameMenu.Add(new GameMenuButton("multiplayer.leave.title", "Leave multiplayer", GameMenuPlace.Title, LeaveFromTitle)
+        {
+            ChineseLabel = "离开联机",
+            IsShown = () => _joined != null || _following != null,
         });
         GameMenu.Add(new GameMenuButton("multiplayer.leave", "Leave multiplayer", GameMenuPlace.PauseTop, Closing(Leave))
         {
@@ -105,6 +124,8 @@ internal sealed class Session
         }
 
         KeepLeftWorldStopped();
+
+        if (_following != null) Follow(_following, now);
 
         if (_isForgetDue && now >= _nextForget) ForgetHostSave(now);
     }
@@ -158,9 +179,15 @@ internal sealed class Session
 
     private void Host(Hosted hosted, double now)
     {
+        if (hosted.Direct.Session.IsMoving)
+        {
+            WaitForNewWorld(hosted, now);
+            return;
+        }
+
         if (!hosted.Game.IsCurrent)
         {
-            StopHosting(Text.T("Stopped hosting", "已停止开主机"), Text.T("The run you were hosting closed. Trips and loading another save end hosting for now.", "你开主机的这局游戏已关闭。目前探索和读取其他存档都会结束开主机。"));
+            StartMoving(hosted, now);
             return;
         }
 
@@ -171,6 +198,46 @@ internal sealed class Session
 
         hosted.NextFriends = now + FriendsEvery;
         TellFriendChanges(hosted.Direct.Session);
+    }
+
+    /// <summary>
+    /// The run closed for a trip, the way home or another save. The game saved friends' characters as it closed, so
+    /// hosting stays on: friends go back to the title and join again, and get in once the new world has loaded.
+    /// </summary>
+    private void StartMoving(Hosted hosted, double now)
+    {
+        hosted.Game.Stop();
+        hosted.Direct.Session.Move();
+        hosted.MoveStarted = now;
+        hosted.SawLoading = false;
+        _toldFriends.Clear();
+        Tell(ToastKind.Info, Text.T("Still hosting", "仍在开主机"), Text.T("Friends join you again once the next place has loaded.", "下一个地点载入后，朋友们会重新加入你。"));
+    }
+
+    private void WaitForNewWorld(Hosted hosted, double now)
+    {
+        // Friends waiting to join are answered meanwhile, so they don't give up.
+        hosted.Direct.Frame(now);
+
+        if (now - hosted.MoveStarted > LongestMove)
+        {
+            StopHosting(Text.T("Stopped hosting", "已停止开主机"), Text.T("No run was loaded for 5 minutes after the last one closed.", "上一局关闭后 5 分钟内没有载入新的一局。"));
+            return;
+        }
+
+        // Every load marks the world unfinished first, so a finished mark left from the old world doesn't count for the new one.
+        if (!Game.IsLoadingFinished)
+        {
+            hosted.SawLoading = true;
+            return;
+        }
+
+        if (!hosted.SawLoading || HostGame.Start(_log, _tellInfo) is not { } game) return;
+
+        game.SharesScreens = _settings.ShareScreens.Value;
+        hosted.Game = game;
+        hosted.Direct.Session.Moved(game, now);
+        _log("The new world loaded; friends can join again");
     }
 
     /// <summary>Says when a friend got the save and is in, and when one left.</summary>
@@ -253,14 +320,18 @@ internal sealed class Session
             return;
         }
 
-        var port = _settings.Port.Value;
+        JoinAt(address, _settings.Port.Value);
+    }
+
+    private void JoinAt(IPAddress address, int port)
+    {
         var link = new LanFriend(address, port);
         var game = new FriendGame(_log, _tellInfo) { SharesScreens = _settings.ShareScreens.Value };
         var hello = new Hello(_version, Application.version, PlayerName());
         var session = new FriendSession(link, game, LanFriend.Host, hello, Clock.Now, _log);
 
         game.Attach(session);
-        _joined = new Joined(link, new Visiting(link, session), game, $"{address}:{port}");
+        _joined = new Joined(link, new Visiting(link, session), game, address, port);
         _isForgetDue = false;
         KeepRunningInBackground();
         _log($"Joining {address}:{port} as {hello.Name}");
@@ -298,21 +369,43 @@ internal sealed class Session
 
     private void Leave() => _joined?.Visiting.Session.Quit();
 
+    private void LeaveFromTitle()
+    {
+        if (_following == null)
+        {
+            Leave();
+            return;
+        }
+
+        _following = null;
+        StopRunningInBackground();
+        _log("Stopped following the host");
+        Tell(ToastKind.Info, Text.T("Left multiplayer", "已离开联机"), Text.T("You stopped following the host.", "你已不再跟随主机。"), JoinToast);
+    }
+
     private void EndJoin(Joined joined, FriendSession session)
     {
         _joined = null;
         _isForgetDue = true;
         joined.Game.Stop();
         joined.Link.Dispose();
-        StopRunningInBackground();
 
-        // Back in their own run, a friend's copy would play on by itself; it waits for them to quit to the title.
-        if (Game.IsInRun && joined.Game.World != IntPtr.Zero && joined.Game.World == Game.WorldPointer) _leftWorld = Game.WorldPointer;
-
-        var why = Why(joined, session);
+        var isInCopy = Game.IsInRun && joined.Game.World != IntPtr.Zero && joined.Game.World == Game.WorldPointer;
 
         _log($"The join ended: {session.Ended}, {joined.Link.Problem ?? "no connection problem"}");
 
+        if (session.Ended == EndReason.HostMoved && Saves.IsTitleWatched)
+        {
+            Follow(joined, isInCopy);
+            return;
+        }
+
+        StopRunningInBackground();
+
+        // Back in their own run, a friend's copy would play on by itself; it waits for them to quit to the title.
+        if (isInCopy) _leftWorld = Game.WorldPointer;
+
+        var why = Why(joined, session);
         var title = session.Ended == EndReason.Quit ? Text.T("Left the host's game", "已离开主机的游戏") : Text.T("Multiplayer ended", "联机已结束");
         var body = _leftWorld != IntPtr.Zero ? why + Text.T(" Quit to the title to play your own saves.", " 退回标题画面即可玩你自己的存档。") : why;
 
@@ -346,6 +439,9 @@ internal sealed class Session
             case EndReason.HostSilent:
                 return Text.T("The host stopped answering.", "主机没有回应了。");
 
+            case EndReason.HostMoved:
+                return Text.T("The host went somewhere else. Join again once their next place has loaded.", "主机去了别处。等主机的下一个地点载入后再重新加入。");
+
             default:
                 return Text.T("You left the host's game.", "你离开了主机的游戏。");
         }
@@ -358,6 +454,77 @@ internal sealed class Session
         if (name.Length == 0) name = Environment.UserName;
 
         return name.Length > LongestName ? name.Substring(0, LongestName) : name;
+    }
+
+    // ---- Following the host ----
+
+    /// <summary>
+    /// The host is loading a new world. A friend in the host's copy, or still opening it, goes back to the title
+    /// first (a save only opens from there), then joins again; the host lets them in once the new world has loaded.
+    /// Two copies on one PC keep running in the background meanwhile.
+    /// </summary>
+    private void Follow(Joined joined, bool isInCopy)
+    {
+        var isLeavingRun = isInCopy || joined.LastState == FriendState.Loading;
+
+        _following = new Following(joined.Address, joined.Port, isInCopy, isLeavingRun, Clock.Now);
+        Tell(ToastKind.Info, Text.T("Following the host", "正在跟随主机"), Text.T("The host is going somewhere else. You'll go back to the title and join again once the host's next place has loaded.", "主机正在前往别处。你会回到标题画面，等主机的下一个地点载入后重新加入。"), JoinToast);
+    }
+
+    private void Follow(Following following, double now)
+    {
+        if (now - following.Since > LongestMove)
+        {
+            StopFollowing(Text.T("Couldn't follow the host. Quit to the title and join again.", "无法跟随主机。请退回标题画面后重新加入。"));
+            return;
+        }
+
+        if (following.IsLeavingRun && !following.AskedForTitle)
+        {
+            LeaveCopy(following);
+            return;
+        }
+
+        if (Game.IsInRun || now - following.TitleSince() < TitleSettleSeconds) return;
+
+        _following = null;
+        _log("Following the host: joining again");
+        JoinAt(following.Address, following.Port);
+    }
+
+    private void LeaveCopy(Following following)
+    {
+        // The friend went to the title by hand.
+        if (!Game.IsInRun && following.WasLoaded)
+        {
+            following.AskedForTitle = true;
+            following.AskedAt = following.Since;
+            return;
+        }
+
+        // Every load marks the world unfinished first; a copy still opening is left to finish before it closes.
+        if (!Game.IsLoadingFinished) following.SawLoading = true;
+
+        var isLoaded = following.WasLoaded || following.SawLoading && Game.IsLoadingFinished;
+
+        if (!Game.IsInRun || !isLoaded) return;
+
+        following.AskedForTitle = true;
+        following.AskedAt = Clock.Now;
+
+        var problem = Saves.GoToTitle();
+
+        if (problem == null) return;
+
+        _log($"Couldn't go back to the title to follow the host: {problem}");
+        StopFollowing(Text.T("Couldn't go back to the title to follow the host. Quit to the title and join again.", "无法回到标题画面跟随主机。请退回标题画面后重新加入。"));
+    }
+
+    private void StopFollowing(string why)
+    {
+        _following = null;
+        StopRunningInBackground();
+        Tell(ToastKind.Warning, Text.T("Multiplayer ended", "联机已结束"), why, JoinToast);
     }
 
     // ---- After joining ----
@@ -433,19 +600,25 @@ internal sealed class Session
 
         public DirectHosting Direct { get; }
 
-        public HostGame Game { get; }
+        /// <summary>The run being hosted. A new one takes over after a trip, the way home or another save.</summary>
+        public HostGame Game { get; set; }
 
         public double NextFriends { get; set; }
+
+        public double MoveStarted { get; set; }
+
+        public bool SawLoading { get; set; }
     }
 
     private sealed class Joined
     {
-        public Joined(LanFriend link, Visiting visiting, FriendGame game, string where)
+        public Joined(LanFriend link, Visiting visiting, FriendGame game, IPAddress address, int port)
         {
             Link = link;
             Visiting = visiting;
             Game = game;
-            Where = where;
+            Address = address;
+            Port = port;
         }
 
         public LanFriend Link { get; }
@@ -454,10 +627,52 @@ internal sealed class Session
 
         public FriendGame Game { get; }
 
-        public string Where { get; }
+        public IPAddress Address { get; }
+
+        public int Port { get; }
+
+        public string Where => $"{Address}:{Port}";
 
         public FriendState LastState { get; set; } = FriendState.Asking;
 
         public double NextProgress { get; set; }
+    }
+
+    private sealed class Following
+    {
+        public Following(IPAddress address, int port, bool wasLoaded, bool isLeavingRun, double since)
+        {
+            Address = address;
+            Port = port;
+            WasLoaded = wasLoaded;
+            IsLeavingRun = isLeavingRun;
+            Since = since;
+        }
+
+        public IPAddress Address { get; }
+
+        public int Port { get; }
+
+        /// <summary>The friend was playing the host's copy, so it had finished loading.</summary>
+        public bool WasLoaded { get; }
+
+        /// <summary>The friend was in the host's copy or opening it, and goes back to the title before joining again.</summary>
+        public bool IsLeavingRun { get; }
+
+        public double Since { get; }
+
+        public bool SawLoading { get; set; }
+
+        public bool AskedForTitle { get; set; }
+
+        public double AskedAt { get; set; }
+
+        /// <summary>When the title opened after the copy left: infinity while it hasn't yet, minus infinity for a friend who never left it.</summary>
+        public double TitleSince()
+        {
+            if (!AskedForTitle) return double.NegativeInfinity;
+
+            return Saves.TitleOpenedAt >= AskedAt ? Saves.TitleOpenedAt : double.PositiveInfinity;
+        }
     }
 }

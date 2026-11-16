@@ -9,6 +9,7 @@ using GameCore.HotUpdate.Battle.Logic;
 using GameCore.HotUpdate.ReduxUI;
 using Il2CppInterop.Runtime;
 using UnityEngine;
+using BattleMain = GameCore.HotUpdate.Battle.BattleMain;
 using BattleShowWorld = GameCore.HotUpdate.Battle.Show.BattleShowWorld;
 using GameSpeed = Multiplayer.Core.GameSpeed;
 using Pose = Multiplayer.Core.Pose;
@@ -47,6 +48,12 @@ internal static class Game
         new(time.IsPausedScale() ? GameSpeed.Paused : time.GetSpeedLevel(), time.BattleTimeScale, world._IsPause_k__BackingField);
 
     public static bool IsInRun => GameSingleton.Existing<GameSaveManager>()?.IsInBattle == true;
+
+    /// <summary>
+    /// True once a run has finished loading. Every load (a save, a trip, the way home) sets it false first and true at
+    /// the very end, but it can still be true from the last run for a moment after a new one starts.
+    /// </summary>
+    public static bool IsLoadingFinished => GameSingleton.Existing<BattleMain>()?.IsLoadingFinished == true;
 
     public static int MapOf(BaseAgent agent) => agent.GetAgentComponent<UserComponent>()?._MapConfigId_k__BackingField ?? -1;
 

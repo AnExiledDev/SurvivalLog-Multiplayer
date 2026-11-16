@@ -420,6 +420,95 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void Moving_tells_every_friend_to_join_again_and_lets_nobody_in_until_the_new_world_is_ready()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        _link.Take();
+
+        host.Move();
+        host.Heard(Bob, HelloFrom("Bob"), now: 1001);
+
+        Assert.Single(_link.To<Moving>(Ann));
+        Assert.Empty(_link.To<Welcome>(Bob));
+        Assert.Empty(host.Friends);
+    }
+
+    [Fact]
+    public void Friends_who_asked_while_the_new_world_loaded_get_in_with_it()
+    {
+        var host = Host();
+        var trip = new FakeHostGame { SaveBytes = new byte[] { 1, 2, 3 } };
+        Join(host, Ann, "Ann");
+        host.Move();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1001);
+        _link.Take();
+
+        host.Moved(trip, now: 1005);
+
+        var welcome = Assert.Single(_link.To<Welcome>(Ann));
+        Assert.Equal(trip.Bodies[Ann], welcome.YourBody);
+        Assert.Equal(3, welcome.SaveLength);
+        Assert.Equal("Ann", Assert.Single(host.Friends).Name);
+    }
+
+    [Fact]
+    public void A_friend_waiting_for_the_new_world_is_answered_so_they_dont_give_up()
+    {
+        var host = Host();
+        host.Move();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        host.Heard(Ann, Bytes(new Ping(5)), now: 1020);
+        host.Tick(1045);
+        host.Moved(new FakeHostGame(), now: 1046);
+
+        Assert.Equal(new Pong(5), Assert.Single(_link.To<Pong>(Ann)));
+        Assert.Single(_link.To<Welcome>(Ann));
+    }
+
+    [Fact]
+    public void A_friend_who_goes_quiet_while_waiting_is_let_go()
+    {
+        var host = Host();
+        host.Move();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        host.Tick(1000 + HostSession.SilentSeconds + 1);
+        host.Moved(new FakeHostGame(), now: 1040);
+
+        Assert.Empty(_link.To<Welcome>(Ann));
+        Assert.Empty(host.Friends);
+    }
+
+    [Fact]
+    public void The_closed_world_is_never_read_while_the_next_one_loads()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Move();
+        var readsBefore = _game.TimeReads;
+
+        host.Tick(1000 + 10 * HostSession.StatusSeconds);
+
+        Assert.Equal(readsBefore, _game.TimeReads);
+    }
+
+    [Fact]
+    public void Stopping_while_the_new_world_loads_says_bye_to_friends_still_waiting()
+    {
+        var host = Host();
+        host.Move();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        host.Stop();
+        host.Moved(new FakeHostGame(), now: 1001);
+
+        Assert.Single(_link.To<Bye>(Ann));
+        Assert.Empty(_link.To<Welcome>(Ann));
+    }
+
+    [Fact]
     public void Host_time_counts_milliseconds_from_when_hosting_started()
     {
         var host = Host();

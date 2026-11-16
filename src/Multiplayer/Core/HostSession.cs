@@ -112,12 +112,16 @@ public sealed class HostSession
     public const double StatusSeconds = 1;
 
     private readonly ILink _link;
-    private readonly IHostGame _game;
+    private IHostGame _game;
     private readonly string _modVersion;
     private readonly string _gameBuild;
     private readonly double _started;
     private readonly Action<string> _log;
     private readonly Dictionary<ulong, Friend> _friends = new();
+
+    // Friends who asked to join while the host was loading a new world. They get in once it is ready.
+    private readonly Dictionary<ulong, Held> _held = new();
+    private readonly List<ulong> _silent = new();
     private double _nextStatus;
     private Speed? _lastSpeed;
 
@@ -137,6 +141,9 @@ public sealed class HostSession
     }
 
     public IReadOnlyCollection<Friend> Friends => _friends.Values;
+
+    /// <summary>True from <see cref="Move"/> until <see cref="Moved"/>, while the host loads a new world. Nobody gets in meanwhile.</summary>
+    public bool IsMoving { get; private set; }
 
     /// <summary>How many friends can be in at once. Changing it never drops anyone already in.</summary>
     public int MostFriends { get; set; }
@@ -186,6 +193,12 @@ public sealed class HostSession
         }
 
         var message = ((Readable)decoded).Message;
+
+        if (IsMoving)
+        {
+            Hold(player, message, now);
+            return;
+        }
 
         if (message is Hello hello)
         {
@@ -251,6 +264,13 @@ public sealed class HostSession
     /// </summary>
     public void Tick(double now)
     {
+        // Nobody is in while a new world loads, and the old one is gone, so there is nothing to read or send.
+        if (IsMoving)
+        {
+            LetGoOfSilentHeld(now);
+            return;
+        }
+
         var isStatusDue = now >= _nextStatus;
         byte[]? time = null;
 
@@ -348,8 +368,75 @@ public sealed class HostSession
         var bye = Protocol.Encode(new Bye());
 
         foreach (var friend in _friends.Values) _link.Send(friend.Player, bye, isReliable: true);
+        foreach (var player in _held.Keys) _link.Send(player, bye, isReliable: true);
 
         _friends.Clear();
+        _held.Clear();
+    }
+
+    /// <summary>
+    /// The host is about to load a new world: a trip, the way home, or another save. Tells every friend to join
+    /// again, and lets nobody in until <see cref="Moved"/>. The game saved their characters first, so they get them back.
+    /// </summary>
+    public void Move()
+    {
+        if (IsMoving) return;
+
+        var moving = Protocol.Encode(new Moving());
+
+        foreach (var friend in _friends.Values) _link.Send(friend.Player, moving, isReliable: true);
+
+        _log($"The host is loading a new world; {_friends.Count} friends join again once it is ready");
+        _friends.Clear();
+        IsMoving = true;
+    }
+
+    /// <summary>The host's new world is ready, and <paramref name="game"/> plays it. Lets in every friend who asked meanwhile.</summary>
+    public void Moved(IHostGame game, double now)
+    {
+        if (!IsMoving) return;
+
+        _game = game;
+        IsMoving = false;
+
+        foreach (var (player, held) in _held) Admit(player, held.Hello, now);
+
+        _held.Clear();
+    }
+
+    /// <summary>While the host loads a new world, a friend who asks to join waits, and their pings are answered so they don't give up.</summary>
+    private void Hold(ulong player, Message message, double now)
+    {
+        switch (message)
+        {
+            case Hello hello:
+                _held[player] = new Held(hello, now);
+                _log($"{hello.Name} waits to join until the host's world is ready");
+                break;
+            case Ping ping when _held.TryGetValue(player, out var held):
+                held.LastHeard = now;
+                _link.Send(player, Protocol.Encode(new Pong(ping.Stamp)), isReliable: false);
+                break;
+            case Bye:
+                _held.Remove(player);
+                break;
+        }
+    }
+
+    private void LetGoOfSilentHeld(double now)
+    {
+        _silent.Clear();
+
+        foreach (var (player, held) in _held)
+        {
+            if (now - held.LastHeard > SilentSeconds) _silent.Add(player);
+        }
+
+        foreach (var player in _silent)
+        {
+            _log($"{_held[player].Hello.Name} stopped waiting to join");
+            _held.Remove(player);
+        }
     }
 
     private void Admit(ulong player, Hello hello, double now)
@@ -463,5 +550,18 @@ public sealed class HostSession
         _friends.Remove(friend.Player);
         _game.Left(friend.Body);
         _log($"{friend.Name} {why}");
+    }
+
+    private sealed class Held
+    {
+        public Held(Hello hello, double now)
+        {
+            Hello = hello;
+            LastHeard = now;
+        }
+
+        public Hello Hello { get; }
+
+        public double LastHeard { get; set; }
     }
 }

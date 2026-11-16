@@ -101,7 +101,14 @@ public sealed class FakeHostGame : IHostGame
 
     public void Left(long body) => LeftBodies.Add(body);
 
-    public TimeOfDay? Time() => TimeNow;
+    public int TimeReads { get; private set; }
+
+    public TimeOfDay? Time()
+    {
+        TimeReads++;
+
+        return TimeNow;
+    }
 
     public IReadOnlyList<Need>? Needs(long body) => UnreadableNeeds.Contains(body) ? null : NeedsOf(body);
 

@@ -219,6 +219,16 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void The_host_moving_to_another_place_ends_the_session_so_the_friend_joins_again()
+    {
+        var friend = Playing(Ask());
+
+        friend.Heard(HostId, Bytes(new Moving()), now: 1001);
+
+        Assert.Equal(EndReason.HostMoved, friend.Ended);
+    }
+
+    [Fact]
     public void Nothing_is_taken_in_once_the_session_ended()
     {
         var friend = Playing(Ask());
