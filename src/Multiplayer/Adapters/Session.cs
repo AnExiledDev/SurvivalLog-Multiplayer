@@ -191,6 +191,9 @@ internal sealed class Session
             return;
         }
 
+        // Before anything reads the world, since a trip a friend started closes it.
+        if (hosted.Game.Depart()) return;
+
         hosted.Direct.Frame(now);
         hosted.Game.Frame(hosted.Direct.Session, now);
 
@@ -469,7 +472,7 @@ internal sealed class Session
         var isLeavingRun = isInCopy || joined.LastState == FriendState.Loading;
 
         _following = new Following(joined.Address, joined.Port, isInCopy, isLeavingRun, Clock.Now);
-        Tell(ToastKind.Info, Text.T("Following the host", "正在跟随主机"), Text.T("The host is going somewhere else. You'll go back to the title and join again once the host's next place has loaded.", "主机正在前往别处。你会回到标题画面，等主机的下一个地点载入后重新加入。"), JoinToast);
+        Tell(ToastKind.Info, Text.T("Following the host", "正在跟随主机"), Text.T("Everyone is going somewhere else. You'll go back to the title and join again once the next place has loaded.", "大家正在前往别处。你会回到标题画面，等下一个地点载入后重新加入。"), JoinToast);
     }
 
     private void Follow(Following following, double now)

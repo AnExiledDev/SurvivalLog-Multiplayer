@@ -345,6 +345,9 @@ internal sealed class HostGame : IHostGame
         }
     }
 
+    /// <summary>Starts a trip or the way home a friend asked for. True when it did, and the world is closing.</summary>
+    public bool Depart() => _bus?.Depart() == true;
+
     public void StartedShowingScreens(long body) => _bus?.FillScreens(body);
 
     public void Asked(long body, IReadOnlyList<BusCall> questions) => _bus?.Asked(body, questions);

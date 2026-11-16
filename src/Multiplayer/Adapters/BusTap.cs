@@ -82,6 +82,12 @@ internal readonly unsafe ref struct BusArgs
         return found;
     }
 
+    /// <summary>The argument at <paramref name="i"/> when it is true or false, or null when it is anything else.</summary>
+    public bool? BoolAt(int i) => i < Count && _method.Kinds[i] == TypeBoolean ? *DataOf(i) != 0 : null;
+
+    /// <summary>The argument at <paramref name="i"/> when it is a 4-byte whole number, or null when it is anything else.</summary>
+    public int? IntAt(int i) => i < Count && _method.Kinds[i] == TypeI4 ? *(int*)DataOf(i) : null;
+
     /// <summary>The first argument that is text, or null when there is none.</summary>
     public string? FirstText()
     {

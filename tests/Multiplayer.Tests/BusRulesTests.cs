@@ -22,6 +22,45 @@ public class BusRulesTests
         BusRules.RouteOf(key, window, bodies, HostBody, Friends);
 
     [Fact]
+    public void A_trip_a_friend_started_is_started_by_the_host_so_everyone_goes()
+    {
+        Assert.True(BusRules.IsTripStartedByFriend(BusKeys.ExploreGoResult, Window.Friend(Ann), isGoing: true));
+    }
+
+    [Fact]
+    public void A_friend_told_they_cant_go_sees_why_on_their_screen()
+    {
+        Assert.False(BusRules.IsTripStartedByFriend(BusKeys.ExploreGoResult, Window.Friend(Ann), isGoing: false));
+        Assert.Equal(Route.ToFriend(Ann), RouteOf(BusKeys.ExploreGoResult, Window.Friend(Ann)));
+    }
+
+    [Fact]
+    public void A_trip_the_host_started_runs_as_usual()
+    {
+        Assert.False(BusRules.IsTripStartedByFriend(BusKeys.ExploreGoResult, Window.Host, isGoing: true));
+    }
+
+    [Fact]
+    public void Only_the_answer_to_go_starts_a_trip()
+    {
+        Assert.False(BusRules.IsTripStartedByFriend(ScreenKey, Window.Friend(Ann), isGoing: true));
+        Assert.False(BusRules.IsTripStartedByFriend(BusKeys.ExploreGoResult, Window.Friend(Ann), isGoing: null));
+    }
+
+    [Fact]
+    public void Leaving_a_trip_runs_from_the_hosts_seat_and_other_calls_dont()
+    {
+        Assert.True(BusKeys.IsRunFromHostSeat(BusKeys.ExploreExitConfirmed));
+        Assert.False(BusKeys.IsRunFromHostSeat(ScreenCall));
+    }
+
+    [Fact]
+    public void Leaving_a_trip_still_goes_from_a_friends_copy_to_the_host()
+    {
+        Assert.Equal(CallPlan.SendToHost, BusRules.PlanOf(BusKeys.ExploreExitConfirmed, isNested: false, isMine: false, hasCallback: false));
+    }
+
+    [Fact]
     public void A_screen_opened_for_a_friend_shows_only_on_that_friends_screen()
     {
         Assert.Equal(Route.ToFriend(Ann), RouteOf(ScreenKey, Window.Friend(Ann)));

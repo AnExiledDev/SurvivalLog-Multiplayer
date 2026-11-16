@@ -164,6 +164,14 @@ public static class BusRules
         return side == BusSide.Show && route.Kind == RouteKind.Everyone && BusKeys.IsCamera(key) ? Route.ToHost : route;
     }
 
+    /// <summary>
+    /// True when the game's answer to a friend's Go on the map of places says the trip starts. Starting it closes the
+    /// whole world, so the host's game starts it after the friend's calls, and everyone follows. A no goes to the
+    /// friend as usual, so they see why.
+    /// </summary>
+    public static bool IsTripStartedByFriend(int key, Window window, bool? isGoing) =>
+        key == BusKeys.ExploreGoResult && window.Kind == WindowKind.Friend && isGoing == true;
+
     private static Route RouteByBody(ReadOnlySpan<long> bodies, long hostBody, IReadOnlySet<long> friendBodies)
     {
         foreach (var body in bodies)
@@ -190,6 +198,10 @@ public static class BusKeys
     public const int MapJumpRequest = 13008;
     public const int SwitchFloor = 13011;
     public const int ChangeGameSpeed = 10001;
+
+    /// <summary>Leave at a trip's exit, and the game's answer to Go on the map of places.</summary>
+    public const int ExploreExitConfirmed = 30001;
+    public const int ExploreGoResult = 30002;
 
     /// <summary>
     /// The day tips after the end of day log send this when they close. On a friend's copy it only finishes the day on
@@ -303,6 +315,12 @@ public static class BusKeys
     public static bool IsKeptHere(int key) => KeptHere.Contains(key);
 
     public static bool IsAnsweredByHost(int key) => AnsweredByHost.Contains(key);
+
+    /// <summary>
+    /// Calls that take everyone home from a trip. The game gives the trip's results to the player's character and then
+    /// closes the world, so the host's game runs them with the host in the player's seat, after the friend's calls.
+    /// </summary>
+    public static bool IsRunFromHostSeat(int key) => key == ExploreExitConfirmed;
 
     public static bool IsCamera(int key) => key is FloorChanged or SetCameraMode;
 

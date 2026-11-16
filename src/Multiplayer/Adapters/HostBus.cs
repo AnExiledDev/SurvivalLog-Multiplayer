@@ -8,6 +8,7 @@ using Il2CppInterop.Runtime;
 using Multiplayer.Core;
 using UnityEngine;
 using static Multiplayer.Adapters.Il2CppApi;
+using BattleMain = GameCore.HotUpdate.Battle.BattleMain;
 
 namespace Multiplayer.Adapters;
 
@@ -69,6 +70,9 @@ internal sealed unsafe class HostBus : IBusListener
     private readonly GameValues.CallbackMaker _answers;
 
     private AskedQuestion? _asking;
+
+    // A trip or the way home a friend asked for. Either one closes the world, so it waits for the host's next frame.
+    private Departure? _departure;
     private BusOutbox? _answerTo;
 
     private HostBus(Action<string> log)
@@ -233,6 +237,14 @@ internal sealed unsafe class HostBus : IBusListener
         // A listener that answers through a callback runs here, since the code that raised the event waits for the answer.
         if (listener.Method.HasCallback) return true;
 
+        if (BusRules.IsTripStartedByFriend(listener.Key, Inside.Current, args.BoolAt(0)) && args.IntAt(1) is { } chapter && args.IntAt(2) is { } map)
+        {
+            // No screen runs this answer: the friend's copy would go on the trip by itself and leave the host's world,
+            // and the host's game would close the world in the middle of the friend's call, with the friend in the seat.
+            _departure = new Trip(Inside.Current.Body, chapter, map);
+            return false;
+        }
+
         var side = SideOf(listener.Side);
         Span<long> numbers = stackalloc long[MostNumbers];
         numbers[0] = listener.Entity;
@@ -278,7 +290,16 @@ internal sealed unsafe class HostBus : IBusListener
         {
             var callbacks = CallbacksFor(body);
 
-            foreach (var call in calls) RunCall(body, call, callbacks);
+            foreach (var call in calls)
+            {
+                if (BusKeys.IsRunFromHostSeat(call.Key))
+                {
+                    _departure = new WayHome(body, call);
+                    continue;
+                }
+
+                RunCall(body, call, callbacks);
+            }
         }
         catch (Exception ex)
         {
@@ -288,6 +309,56 @@ internal sealed unsafe class HostBus : IBusListener
         {
             Leave(opened);
         }
+    }
+
+    /// <summary>
+    /// Starts the trip or the way home a friend asked for, with the host in the player's seat, as if the host had
+    /// clicked it. Call it first in the host's frame, since it closes the world. Returns true when it started one.
+    /// </summary>
+    public bool Depart()
+    {
+        if (_departure is not { } departure) return false;
+
+        _departure = null;
+
+        try
+        {
+            switch (departure)
+            {
+                case Trip trip:
+                    StartTrip(trip);
+                    break;
+
+                case WayHome wayHome:
+                    _log($"Character {wayHome.Body} left the trip, so everyone goes home");
+                    RunCall(Bodies.SavedPlayer, wayHome.Call, CallbacksFor(Bodies.SavedPlayer));
+                    break;
+
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(departure), departure, "a kind of trip this mod doesn't know");
+            }
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't go where a friend asked: {ex.Message}");
+        }
+
+        return true;
+    }
+
+    private void StartTrip(Trip trip)
+    {
+        if (GameSingleton.Existing<BattleMain>() is not { } main)
+        {
+            _log("A friend started a trip, but the game isn't ready to go");
+            return;
+        }
+
+        _log($"Character {trip.Body} started a trip to map {trip.Map}, so everyone goes");
+
+        // What the game does when its player clicks Go: close the map of places, in case the host has it open, then leave.
+        GameCore.HotUpdate.ReduxUI.Ac_ExploreMap_Close.SendAction();
+        main.TriggerSubGames(trip.Chapter, trip.Map);
     }
 
     private void RunCall(long body, BusCall call, GameValues.CallbackMaker callbacks)
@@ -458,6 +529,12 @@ internal sealed unsafe class HostBus : IBusListener
             Leave(opened);
         }
     }
+
+    private abstract record Departure(long Body);
+
+    private sealed record Trip(long Body, int Chapter, int Map) : Departure(Body);
+
+    private sealed record WayHome(long Body, BusCall Call) : Departure(Body);
 
     /// <summary>A window a hook opened: how many were open before it, and the seat to give back (zero when it kept the seat).</summary>
     private readonly record struct Opened(bool IsOpen, int Depth, long Seat);
