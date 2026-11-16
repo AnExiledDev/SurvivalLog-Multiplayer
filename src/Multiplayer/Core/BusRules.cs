@@ -185,6 +185,12 @@ public static class BusKeys
     public const int MapJumpRequest = 13008;
     public const int SwitchFloor = 13011;
     public const int ChangeGameSpeed = 10001;
+
+    /// <summary>
+    /// The day tips after the end of day log send this when they close. On a friend's copy it only finishes the day on
+    /// that friend's screen; the host's game finishes the day when the host closes theirs.
+    /// </summary>
+    public const int DaySettlementCommitted = 10016;
     public const int PauseBattleLogic = 19003;
     public const int RequestInitialState = 19004;
     public const int ResumeBattleLogic = 19005;
@@ -227,7 +233,7 @@ public static class BusKeys
     private static readonly HashSet<int> KeptHere = new()
     {
         AddLeadingRoleAction, ClearLeadingRoleAction, DoLeadingRoleActionCache, EnterPlanMode, ExitPlanMode,
-        FloorMoveRequest, MapJumpRequest, SwitchFloor, ChangeGameSpeed,
+        FloorMoveRequest, MapJumpRequest, SwitchFloor, ChangeGameSpeed, DaySettlementCommitted,
         PauseBattleLogic, RequestInitialState, ResumeBattleLogic, UserUIPauseHoldBegin, UserUIPauseHoldEnd,
     };
 

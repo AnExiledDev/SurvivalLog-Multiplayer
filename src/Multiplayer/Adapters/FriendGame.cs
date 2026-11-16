@@ -12,10 +12,12 @@ using DailyLogConfirm = GameCore.HotUpdate.ReduxUI.Ac_DailySettlement_WebConfirm
 using DailyLogOpen = GameCore.HotUpdate.ReduxUI.Ac_DailySettlement_WebOpen;
 using DailyLogScreen = GameCore.HotUpdate.ReduxUI.Reducer_Web_DailySettlement;
 using DailyLogState = GameCore.HotUpdate.ReduxUI.State_Web_DailySettlement;
+using DayTips = GameCore.HotUpdate.ReduxUI.Ac_TipsPopup_OpenDay;
 using GameInts = Il2CppSystem.Collections.Generic.List<int>;
 using LightType = GameCore.HotUpdate.LightType;
 using LogicAdapter = GameCore.HotUpdate.ReduxUI.LogicAdapter;
 using Pose = Multiplayer.Core.Pose;
+using WebGm = GameCore.HotUpdate.WebGm;
 using MapSearcher = Il2CppSystem.Collections.Generic.Dictionary<long, long>;
 using SlotTypes = Il2CppSystem.Collections.Generic.List<int>;
 
@@ -40,6 +42,7 @@ internal sealed class FriendGame : IFriendGame
     private const string SendingInput = "sending the friend's click to the host";
     private const string AskingForSpeed = "sending the friend's speed change to the host";
     private const string KeepingLog = "keeping the end of day log open until the host closes it";
+    private const string OpeningLogOnce = "opening the host's end of day log only once";
 
     /// <summary>The same message shows at most once in this many seconds, so pressing a key again and again shows it once.</summary>
     private const double TellEvery = 3;
@@ -128,6 +131,10 @@ internal sealed class FriendGame : IFriendGame
             prefix: nameof(KeepScreensOnMine), done: "hooked LogicAdapter.OnSendInitialState", consequence: "after a map change a friend's bag button may open the host's bag");
         hooks.Patch(typeof(FriendGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Confirm), new[] { typeof(DailyLogConfirm), typeof(DailyLogState) },
             prefix: nameof(KeepHostsLog), done: "hooked Reducer_Web_DailySettlement.RA_Confirm", consequence: "a friend can close the end of day log before the host does");
+        hooks.Patch(typeof(FriendGame), typeof(LogicAdapter), nameof(LogicAdapter.OpenDaySettlementUI),
+            new[] { typeof(int), typeof(int), typeof(int), typeof(int), typeof(string), typeof(Il2CppStructArray<int>), typeof(int), typeof(GameInts) },
+            prefix: nameof(SkipLogFromDayChange), finalizer: nameof(PutBackLogSkip), done: "hooked LogicAdapter.OpenDaySettlementUI",
+            consequence: "a friend's end of day log may open twice");
     }
 
     /// <summary>The world the host's save opened in here, or zero before it opened.</summary>
@@ -572,6 +579,7 @@ internal sealed class FriendGame : IFriendGame
     {
         if (ReferenceEquals(world.DailyLog, _shownLog)) return;
 
+        var shown = _shownLog;
         var log = world.DailyLog;
 
         // Set first, so a log that fails to open isn't tried again every frame.
@@ -579,8 +587,8 @@ internal sealed class FriendGame : IFriendGame
 
         try
         {
-            if (log is null) DailyLogClose.SendAction();
-            else Show(log);
+            if (log is not null) Show(log);
+            else if (shown is not null) Close(shown);
         }
         catch (Exception ex)
         {
@@ -598,6 +606,18 @@ internal sealed class FriendGame : IFriendGame
 
         DailyLogOpen.SendAction(log.Day, log.HistoryMaxDay, log.MoraleBeforeConvert, log.MaxMorale, log.DailyPoints, log.Description, points,
             log.WishesDone, plans, log.CampContributors, log.AllyContributors);
+    }
+
+    /// <summary>
+    /// Closes the log and shows the new day, like the host's game does once the host closes it. A log that offered plans
+    /// means the host is picking one, and the world stays stopped until they do.
+    /// </summary>
+    private void Close(DailyLog shown)
+    {
+        DailyLogClose.SendAction();
+        DayTips.SendAction(shown.Day);
+
+        if (shown.SurvivalPlans.Count > 0) _tell(Text.T("The host is picking a plan", "主机正在选择生存规划"), Text.T("The new day starts once they pick one.", "主机选好后，新的一天就开始了。"));
     }
 
     private void TellNotices(FriendWorld world)
@@ -1019,6 +1039,42 @@ internal sealed class FriendGame : IFriendGame
     /// host's pause is the one that counts, so here the pause only changes to match the host's.
     /// </summary>
     private static bool KeepHostsPause() => _joined is not { _isMirroring: false, _session: { State: FriendState.Playing } };
+
+    /// <summary>
+    /// The host's day change reaches this copy's screens and would open the log a second time. The host's log already
+    /// has everything in it, including who helped, so here the day change only moves the day on screen.
+    /// The game has a switch that skips the log; it is on for this call only.
+    /// </summary>
+    private static void SkipLogFromDayChange(out bool? __state)
+    {
+        __state = null;
+
+        if (_joined is not { _session: { State: FriendState.Playing } }) return;
+
+        try
+        {
+            __state = WebGm._SkipDailySettlement_k__BackingField;
+            WebGm._SkipDailySettlement_k__BackingField = true;
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(OpeningLogOnce, ex);
+        }
+    }
+
+    private static void PutBackLogSkip(bool? __state)
+    {
+        if (__state is not { } wasSkipping) return;
+
+        try
+        {
+            WebGm._SkipDailySettlement_k__BackingField = wasSkipping;
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(OpeningLogOnce, ex);
+        }
+    }
 
     /// <summary>The end of day log stays open on a friend's copy until the host closes it, since the host's game runs what comes after it.</summary>
     private static bool KeepHostsLog(DailyLogState __1, ref DailyLogState __result)

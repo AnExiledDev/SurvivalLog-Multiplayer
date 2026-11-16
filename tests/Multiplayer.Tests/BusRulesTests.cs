@@ -227,6 +227,13 @@ public class BusRulesTests
     }
 
     [Fact]
+    public void A_friend_closing_their_day_tips_commits_only_their_copys_day_never_the_hosts()
+    {
+        // The host's game finishes the day when the host's tips close; a friend's close sent to the host would finish it early.
+        Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(BusKeys.DaySettlementCommitted, isNested: false, isMine: false, hasCallback: false));
+    }
+
+    [Fact]
     public void A_screen_waiting_on_an_answer_asks_the_host_because_the_answer_is_about_the_hosts_world()
     {
         Assert.Equal(CallPlan.AskHost, BusRules.PlanOf(ScreenCall, isNested: false, isMine: false, hasCallback: true));
