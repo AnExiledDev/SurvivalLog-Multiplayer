@@ -57,9 +57,6 @@ internal sealed unsafe class HostBus : IBusListener
 
     private delegate void UpdateNode(nint manager, nint config, nint args, float delta, float unscaledDelta, nint method);
 
-    /// <summary>True while the host's screen events are shared with friends.</summary>
-    public static bool IsSharing => _sharing != null;
-
     /// <summary>Keeps the hook kit for <see cref="Start"/>. The hooks go in on the first share, and then stay in.</summary>
     public static void Apply(PatchKit hooks) => _hooks = hooks;
 
@@ -88,10 +85,13 @@ internal sealed unsafe class HostBus : IBusListener
         _sentSides.Clear();
     }
 
-    /// <summary>Sends each friend what their screens got since the last frame, and keeps up with who has the save.</summary>
+    /// <summary>True when the friend who plays <paramref name="body"/> gets the host's screens on their copy.</summary>
+    public static bool SharesWith(long body) => _sharing is { } bus && bus._friends.Contains(body);
+
+    /// <summary>Sends each friend what their screens got since the last frame, and keeps up with whose copies show them.</summary>
     public void Frame(HostSession session)
     {
-        session.FriendsWithSave(_friends);
+        session.FriendsShowingScreens(_friends);
 
         foreach (var body in _friends)
         {

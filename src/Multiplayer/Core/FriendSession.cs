@@ -61,6 +61,7 @@ public sealed class FriendSession
     private SaveAssembly? _save;
     private double _lastHeard;
     private double _lastPing;
+    private bool _toldShowing;
 
     /// <summary>Asks <paramref name="host"/> to join, with <paramref name="hello"/>.</summary>
     public FriendSession(ILink link, IFriendGame game, ulong host, Hello hello, double now, Action<string>? log = null)
@@ -92,6 +93,9 @@ public sealed class FriendSession
     public double? RoundTripSeconds { get; private set; }
 
     public FriendWorld World { get; } = new();
+
+    /// <summary>True while the host says it shares its screens.</summary>
+    public bool HostSharesScreens { get; private set; }
 
     public void Heard(ulong player, byte[] bytes, double now)
     {
@@ -149,6 +153,10 @@ public sealed class FriendSession
                 break;
             case BusReply reply when State == FriendState.Playing:
                 World.Heard(reply);
+                break;
+            // The host says this as soon as the save is sent, which can be before it finished loading here.
+            case ScreenSharing sharing when State is FriendState.Loading or FriendState.Playing:
+                HostSharesScreens = sharing.IsOn;
                 break;
             // A friend's bars show only their character's needs.
             case Needs needs when State == FriendState.Playing && needs.Agent == Body:
@@ -209,6 +217,18 @@ public sealed class FriendSession
         if (State != FriendState.Playing || calls.Count == 0) return;
 
         _link.Send(_host, Protocol.Encode(new BusCalls(calls)), isReliable: true);
+    }
+
+    /// <summary>
+    /// Tells the host whether this copy shows the host's screens, when that changed. Only while playing, so the host
+    /// hears it before any call the screens make.
+    /// </summary>
+    public void ShowScreens(bool isShowing)
+    {
+        if (State != FriendState.Playing || isShowing == _toldShowing) return;
+
+        _toldShowing = isShowing;
+        _link.Send(_host, Protocol.Encode(new ScreenSharing(isShowing)), isReliable: true);
     }
 
     /// <summary>Asks the host to press a speed button for the friend. Asking before the world is ready does nothing.</summary>

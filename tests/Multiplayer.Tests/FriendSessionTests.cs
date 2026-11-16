@@ -499,6 +499,58 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void The_host_sharing_its_screens_is_kept_even_when_it_says_so_while_the_save_loads()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+
+        friend.Heard(HostId, Bytes(new ScreenSharing(true)), now: 1001);
+
+        Assert.True(friend.HostSharesScreens);
+
+        friend.Loaded();
+        friend.Heard(HostId, Bytes(new ScreenSharing(false)), now: 1002);
+
+        Assert.False(friend.HostSharesScreens);
+    }
+
+    [Fact]
+    public void The_host_sharing_screens_before_the_save_starts_is_ignored()
+    {
+        var friend = Ask();
+
+        friend.Heard(HostId, Bytes(new ScreenSharing(true)), now: 1001);
+
+        Assert.False(friend.HostSharesScreens);
+    }
+
+    [Fact]
+    public void The_host_hears_once_each_time_this_copy_starts_or_stops_showing_its_screens()
+    {
+        var friend = Playing(Ask());
+        _link.Take();
+
+        friend.ShowScreens(false);
+        friend.ShowScreens(true);
+        friend.ShowScreens(true);
+        friend.ShowScreens(false);
+
+        Assert.Equal(new[] { true, false }, _link.To<ScreenSharing>(HostId).Select(sharing => sharing.IsOn));
+        Assert.All(_link.Sent, sent => Assert.True(sent.IsReliable));
+    }
+
+    [Fact]
+    public void Showing_screens_is_not_told_before_playing()
+    {
+        var friend = Ask();
+        _link.Take();
+
+        friend.ShowScreens(true);
+
+        Assert.Empty(_link.Sent);
+    }
+
+    [Fact]
     public void Screen_events_and_answers_reach_the_screens_in_the_order_the_host_sent_them()
     {
         var friend = Playing(Ask());

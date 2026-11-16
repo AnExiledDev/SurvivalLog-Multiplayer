@@ -191,6 +191,7 @@ internal sealed class HostGame : IHostGame
             return;
         }
 
+        session.SharesScreens = _bus != null;
         _bus?.Frame(session);
         SendNotices(session);
         SendDailyLog(session);
@@ -783,14 +784,14 @@ internal sealed class HostGame : IHostGame
     /// </summary>
     private static bool KeepFriendScreensOff(EffectBtArgs __0, MethodBase __originalMethod, ref bool __result)
     {
-        // While screens are shared, the screen opens on the friend's copy and the friend's character waits for it there.
-        if (_hosting == null || __0 == null || HostBus.IsSharing) return true;
+        if (_hosting == null || __0 == null) return true;
 
         try
         {
             var owner = __0._OwnerId_k__BackingField;
 
-            if (!IsHostingFor(owner)) return true;
+            // A friend whose copy shows the host's screens gets the screen there, and their character waits for it there.
+            if (!IsHostingFor(owner) || HostBus.SharesWith(owner)) return true;
 
             var step = StepOf(__originalMethod);
 

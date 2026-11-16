@@ -143,6 +143,12 @@ public sealed record BusCalls(IReadOnlyList<BusCall> Calls) : Message;
 /// <summary>The host's game answering a callback a friend's screen passed in a <see cref="BusCall"/>.</summary>
 public sealed record BusReply(int Token, IReadOnlyList<BusValue> Args) : Message;
 
+/// <summary>
+/// From the host: whether it shares its screens. From a friend: whether its copy shows the host's screens. Each side
+/// takes the other's as off until it hears otherwise, so this goes only when it changes.
+/// </summary>
+public sealed record ScreenSharing(bool IsOn) : Message;
+
 public enum NoticeKind : byte
 {
     /// <summary>The friend used something that opens a screen, like the oven. Screens don't work for friends yet.</summary>

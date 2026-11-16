@@ -37,6 +37,7 @@ public static class Protocol
         BusEvents = 23,
         BusCalls = 24,
         BusReply = 25,
+        ScreenSharing = 26,
         Ping = 30,
         Pong = 31,
         Bye = 32,
@@ -215,6 +216,11 @@ public static class Protocol
                 BusWire.WriteArgs(wire, reply.Args);
                 break;
 
+            case ScreenSharing sharing:
+                wire.Byte((byte)Kind.ScreenSharing);
+                wire.Bool(sharing.IsOn);
+                break;
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(message), message.GetType().Name, "no layout for this message");
         }
@@ -267,6 +273,7 @@ public static class Protocol
             Kind.BusEvents => new BusEvents(ReadBusEvents(wire)),
             Kind.BusCalls => new BusCalls(ReadBusCalls(wire)),
             Kind.BusReply => new BusReply(wire.Int(), BusWire.ReadArgs(wire)),
+            Kind.ScreenSharing => new ScreenSharing(wire.Bool()),
             _ => throw new WireException($"message kind {(byte)kind} is not one this version knows"),
         };
     }

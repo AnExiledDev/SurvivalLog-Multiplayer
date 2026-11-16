@@ -101,18 +101,97 @@ public class HostSessionTests
         Assert.True(host.Friends.Single().HasSave);
     }
 
+    /// <summary>The friend's copy saying it shows the host's screens.</summary>
+    private static void ShowsScreens(HostSession host, ulong player, bool isOn = true) =>
+        host.Heard(player, Bytes(new ScreenSharing(isOn)), now: 1001);
+
     [Fact]
-    public void Only_friends_with_the_whole_save_are_listed_for_shared_screens()
+    public void Only_friends_whose_copies_show_the_hosts_screens_are_listed_for_them()
     {
         var host = Host();
         Join(host, Ann, "Ann");
-        host.Heard(Bob, HelloFrom("Bob"), now: 1000);
+        Join(host, Bob, "Bob");
+        host.Heard(76561198000000003, HelloFrom("Cy"), now: 1000);
+        ShowsScreens(host, Ann);
         var bodies = new HashSet<long> { 99 };
 
-        host.FriendsWithSave(bodies);
+        host.FriendsShowingScreens(bodies);
 
-        var ann = host.Friends.Single(friend => friend.Player == Ann).Body;
-        Assert.Equal(new[] { ann }, bodies);
+        Assert.Equal(new[] { _game.Bodies[Ann] }, bodies);
+    }
+
+    [Fact]
+    public void A_friend_whose_copy_stopped_showing_screens_is_no_longer_listed()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        ShowsScreens(host, Ann);
+        ShowsScreens(host, Ann, isOn: false);
+        var bodies = new HashSet<long>();
+
+        host.FriendsShowingScreens(bodies);
+
+        Assert.Empty(bodies);
+        Assert.Contains(_log, line => line.Contains("Ann's copy stopped showing"));
+    }
+
+    [Fact]
+    public void A_friend_saying_it_shows_screens_before_the_whole_save_went_is_not_listed()
+    {
+        var host = Host();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        ShowsScreens(host, Ann);
+        var bodies = new HashSet<long>();
+
+        host.FriendsShowingScreens(bodies);
+
+        Assert.Empty(bodies);
+    }
+
+    [Fact]
+    public void Friends_hear_once_that_the_host_shares_its_screens_and_again_when_it_stops()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Tick(1000);
+        _link.Take();
+
+        host.SharesScreens = true;
+        host.Tick(1000.1);
+        host.Tick(1000.2);
+        host.SharesScreens = false;
+        host.Tick(1000.3);
+
+        Assert.Equal(new[] { true, false }, _link.To<ScreenSharing>(Ann).Select(sharing => sharing.IsOn));
+        Assert.All(_link.Sent.Where(sent => sent.Message is ScreenSharing), sent => Assert.True(sent.IsReliable));
+    }
+
+    [Fact]
+    public void A_friend_still_getting_the_save_hears_about_shared_screens_only_once_it_has_it()
+    {
+        var host = Host();
+        host.SharesScreens = true;
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        host.Tick(1000);
+
+        Assert.Empty(_link.To<ScreenSharing>(Ann));
+
+        while (!host.Friends.Single().HasSave) host.Tick(1000);
+        host.Tick(1000);
+
+        Assert.True(Assert.Single(_link.To<ScreenSharing>(Ann)).IsOn);
+    }
+
+    [Fact]
+    public void A_host_that_never_shares_its_screens_never_says_so()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Tick(1000);
+
+        Assert.Empty(_link.To<ScreenSharing>(Ann));
     }
 
     [Fact]
@@ -135,6 +214,7 @@ public class HostSessionTests
     {
         var host = Host();
         Join(host, Ann, "Ann");
+        ShowsScreens(host, Ann);
         var open = new BusCall(19003, 0, "Open", Array.Empty<BusValue>());
         var take = new BusCall(3009, 0, "Take", new BusValue[] { new IntValue(7) });
 
@@ -142,6 +222,18 @@ public class HostSessionTests
 
         var body = _game.Bodies[Ann];
         Assert.Equal(new[] { (body, BusTests.Describe(open)), (body, BusTests.Describe(take)) }, _game.Ran.Select(ran => (ran.Body, BusTests.Describe(ran.Call))));
+    }
+
+    [Fact]
+    public void A_call_from_a_friend_whose_copy_does_not_show_the_hosts_screens_is_skipped()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Heard(Ann, Bytes(SomeCalls), now: 1001);
+
+        Assert.Empty(_game.Ran);
+        Assert.Contains(_log, line => line.Contains("Skipped screen calls from Ann (1)"));
     }
 
     [Fact]

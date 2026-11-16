@@ -61,6 +61,12 @@ public sealed class Friend
     /// <summary>Every piece of the save went out, so the friend gets the host's updates from now on.</summary>
     public bool HasSave => Unsent.Count == 0;
 
+    /// <summary>True when the friend's copy said it shows the host's screens, so their character's screens open there.</summary>
+    public bool ShowsScreens { get; internal set; }
+
+    /// <summary>What the friend was last told about the host sharing its screens.</summary>
+    internal bool ToldSharing { get; set; }
+
     internal Queue<SaveChunk> Unsent { get; }
 
     /// <summary>The friends' characters this friend was sent, since they aren't in the save.</summary>
@@ -117,6 +123,9 @@ public sealed class HostSession
     /// <summary>True when friends may press the speed buttons and the pause key. Friends hear about a change within a frame.</summary>
     public bool FriendsChangeSpeed { get; set; } = true;
 
+    /// <summary>True while the host's game shares its screens. Friends with the whole save hear about a change within a frame.</summary>
+    public bool SharesScreens { get; set; }
+
     /// <summary>True when at least one friend has the whole save, so there is someone to send updates to.</summary>
     public bool AnyoneHasSave
     {
@@ -131,14 +140,14 @@ public sealed class HostSession
         }
     }
 
-    /// <summary>Fills <paramref name="bodies"/> with the characters of the friends who have the whole save.</summary>
-    public void FriendsWithSave(HashSet<long> bodies)
+    /// <summary>Fills <paramref name="bodies"/> with the characters of the friends whose copies show the host's screens.</summary>
+    public void FriendsShowingScreens(HashSet<long> bodies)
     {
         bodies.Clear();
 
         foreach (var friend in _friends.Values)
         {
-            if (friend.HasSave) bodies.Add(friend.Body);
+            if (friend.HasSave && friend.ShowsScreens) bodies.Add(friend.Body);
         }
     }
 
@@ -173,8 +182,15 @@ public sealed class HostSession
             case Ping ping:
                 _link.Send(player, Protocol.Encode(new Pong(ping.Stamp)), isReliable: false);
                 break;
-            case BusCalls calls when friend.HasSave:
+            case BusCalls calls when friend.HasSave && friend.ShowsScreens:
                 _game.RunCalls(friend.Body, calls.Calls);
+                break;
+            case BusCalls calls when friend.HasSave:
+                _log($"Skipped screen calls from {friend.Name} ({calls.Calls.Count}), whose copy doesn't show the host's screens");
+                break;
+            case ScreenSharing sharing when friend.HasSave && sharing.IsOn != friend.ShowsScreens:
+                friend.ShowsScreens = sharing.IsOn;
+                _log(sharing.IsOn ? $"{friend.Name}'s copy shows the host's screens" : $"{friend.Name}'s copy stopped showing the host's screens");
                 break;
             case SpeedRequest request when friend.HasSave:
                 ChangeSpeed(friend, request.Level);
@@ -238,6 +254,7 @@ public sealed class HostSession
             }
 
             ShareBodies(friend);
+            TellSharing(friend);
 
             if (speed.Bytes is not null) _link.Send(friend.Player, speed.Bytes, speed.IsReliable);
 
@@ -327,6 +344,14 @@ public sealed class HostSession
 
             _link.Send(friend.Player, Protocol.Encode(new AgentBytes(other.Body, bytes)), isReliable: true);
         }
+    }
+
+    private void TellSharing(Friend friend)
+    {
+        if (friend.ToldSharing == SharesScreens) return;
+
+        friend.ToldSharing = SharesScreens;
+        _link.Send(friend.Player, Protocol.Encode(new ScreenSharing(SharesScreens)), isReliable: true);
     }
 
     /// <summary>
