@@ -569,6 +569,18 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void Screen_events_a_copy_doesnt_show_are_dropped()
+    {
+        var friend = Playing(Ask());
+
+        friend.Heard(HostId, Bytes(new BusEvents(new[] { new BusEvent(BusSide.Screen, 5004, 0, Array.Empty<BusValue>()) })), now: 1001);
+        friend.Heard(HostId, Bytes(new BusReply(3, Array.Empty<BusValue>())), now: 1001);
+        friend.World.DropBus();
+
+        Assert.Null(friend.World.TakeBus());
+    }
+
+    [Fact]
     public void Screen_events_sent_while_the_save_loads_are_skipped()
     {
         var friend = Ask();

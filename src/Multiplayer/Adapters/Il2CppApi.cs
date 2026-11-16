@@ -90,6 +90,7 @@ internal static unsafe class Il2CppApi
 
     [DllImport(Dll)] public static extern uint il2cpp_gchandle_new(nint obj, [MarshalAs(UnmanagedType.U1)] bool pinned);
     [DllImport(Dll)] public static extern void il2cpp_gchandle_free(uint handle);
+    [DllImport(Dll)] public static extern nint il2cpp_gchandle_get_target(uint handle);
 
     [DllImport(Dll)] public static extern nint il2cpp_object_new(nint klass);
     [DllImport(Dll)] public static extern nint il2cpp_object_get_class(nint obj);

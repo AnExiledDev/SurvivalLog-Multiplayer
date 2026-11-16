@@ -81,6 +81,11 @@ internal sealed class Session
         {
             if (_hosted != null) _hosted.Direct.Session.FriendsChangeSpeed = isAllowed;
         });
+        LiveSettings.Watch(_settings.ShareScreens, isOn =>
+        {
+            if (_hosted != null) _hosted.Game.SharesScreens = isOn;
+            if (_joined != null) _joined.Game.SharesScreens = isOn;
+        });
     }
 
     public void Frame(double now)
@@ -123,6 +128,8 @@ internal sealed class Session
             Tell(ToastKind.Error, Text.T("Can't host", "无法开主机"), Text.T("Load a run first.", "请先载入一局游戏。"));
             return;
         }
+
+        game.SharesScreens = _settings.ShareScreens.Value;
 
         var link = LanHost.Open(_settings.Port.Value, out var problem);
 
@@ -248,7 +255,7 @@ internal sealed class Session
 
         var port = _settings.Port.Value;
         var link = new LanFriend(address, port);
-        var game = new FriendGame(_log, _tellInfo);
+        var game = new FriendGame(_log, _tellInfo) { SharesScreens = _settings.ShareScreens.Value };
         var hello = new Hello(_version, Application.version, PlayerName());
         var session = new FriendSession(link, game, LanFriend.Host, hello, Clock.Now, _log);
 

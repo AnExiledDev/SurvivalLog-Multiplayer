@@ -5,13 +5,15 @@ namespace Multiplayer.Adapters;
 /// <summary>The mod's settings. Each one is read when it is used, so a change applies the next time it matters.</summary>
 internal sealed class Settings
 {
-    private Settings(ConfigEntry<string> address, ConfigEntry<int> port, ConfigEntry<string> name, ConfigEntry<int> mostFriends, ConfigEntry<bool> friendsChangeSpeed)
+    private Settings(ConfigEntry<string> address, ConfigEntry<int> port, ConfigEntry<string> name, ConfigEntry<int> mostFriends, ConfigEntry<bool> friendsChangeSpeed,
+        ConfigEntry<bool> shareScreens)
     {
         Address = address;
         Port = port;
         Name = name;
         MostFriends = mostFriends;
         FriendsChangeSpeed = friendsChangeSpeed;
+        ShareScreens = shareScreens;
     }
 
     public ConfigEntry<string> Address { get; }
@@ -23,6 +25,8 @@ internal sealed class Settings
     public ConfigEntry<int> MostFriends { get; }
 
     public ConfigEntry<bool> FriendsChangeSpeed { get; }
+
+    public ConfigEntry<bool> ShareScreens { get; }
 
     public static Settings Bind(ConfigFile config) => new(
         config.Bind("Local network", "Address", "127.0.0.1",
@@ -36,5 +40,7 @@ internal sealed class Settings
             "How many friends can be in your game at once.\n最多可以同时进入你的游戏的朋友数量。",
             new AcceptableValueRange<int>(1, 7))),
         config.Bind("Hosting", "FriendsChangeSpeed", true,
-            "Lets friends use the speed buttons and the pause key in your game. When this is off, only you can change the speed.\n允许朋友在你的游戏里使用速度按钮和暂停键。关闭后只有你可以调整速度。"));
+            "Lets friends use the speed buttons and the pause key in your game. When this is off, only you can change the speed.\n允许朋友在你的游戏里使用速度按钮和暂停键。关闭后只有你可以调整速度。"),
+        config.Bind("Player", "ShareScreens", true,
+            "Lets friends open screens, boxes and furniture in the host's game the way the host does, each on their PC. When this is off for the host or the friend, the friend's screens stay closed and they get a message instead. Applies right away.\n让朋友像主机一样在主机的游戏里打开界面、箱子和家具，各自显示在自己的电脑上。主机或朋友任何一方关闭后，朋友的界面不会打开，改为显示一条提示。立即生效。"));
 }

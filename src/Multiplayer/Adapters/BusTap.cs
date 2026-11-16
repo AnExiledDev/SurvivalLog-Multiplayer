@@ -104,6 +104,7 @@ internal static unsafe class BusTap
     private const string TappingFailure = "listening in on the game's events";
     private const int MostLoggedFailures = 20;
     private const int FirstPrune = 256;
+    private const int MostHeldOnStack = 64;
 
     /// <summary>How many callbacks made by <see cref="MakeCallback"/> answer at once. A screen calls one back soon, so this is plenty.</summary>
     private const int MostCallbacks = 256;
@@ -132,6 +133,12 @@ internal static unsafe class BusTap
 
     /// <summary>How many tapped listeners are running right now, one inside another.</summary>
     public static int Running { get; private set; }
+
+    /// <summary>
+    /// How many tapped listeners of the game's logic are running here right now. A call made inside one comes from the
+    /// game's rules, not from a player's screen.
+    /// </summary>
+    public static int LogicRunning { get; private set; }
 
     public static bool IsActive => _listener != null;
 
@@ -380,6 +387,27 @@ internal static unsafe class BusTap
         return Run(callable, arguments);
     }
 
+    /// <summary>
+    /// Calls each listener in <paramref name="found"/>, the way the game calls a key's listeners: every one found, even
+    /// one an earlier listener took off. Each is held until all have run, so the game can't free one before its turn.
+    /// </summary>
+    public static void CallEach(List<nint> found, IReadOnlyList<BusValue> args, GameValues.CallbackMaker? callbacks)
+    {
+        Span<uint> held = found.Count <= MostHeldOnStack ? stackalloc uint[found.Count] : new uint[found.Count];
+
+        for (var i = 0; i < found.Count; i++) held[i] = il2cpp_gchandle_new(found[i], false);
+
+        // The calls go through the handles, so a listener that changes the list can't change which ones run.
+        try
+        {
+            foreach (var handle in held) Call(il2cpp_gchandle_get_target(handle), args, callbacks);
+        }
+        finally
+        {
+            foreach (var handle in held) il2cpp_gchandle_free(handle);
+        }
+    }
+
     private static bool ShouldRun(TappedListener listener, long* args)
     {
         if (_listener is not { } handler) return true;
@@ -414,9 +442,20 @@ internal static unsafe class BusTap
         var heard = new BusArgs(listener.Method, args);
         var arguments = stackalloc void*[Math.Max(count, 1)];
 
+        var isLogic = listener.Side == ListenerSide.Logic;
+
         for (var i = 0; i < count; i++) arguments[i] = heard.ArgumentOf(i);
 
-        Run(listener.Callable, arguments);
+        if (isLogic) LogicRunning++;
+
+        try
+        {
+            Run(listener.Callable, arguments);
+        }
+        finally
+        {
+            if (isLogic) LogicRunning--;
+        }
     }
 
     private static bool Run(Callable callable, void** arguments)

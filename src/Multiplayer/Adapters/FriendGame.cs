@@ -59,6 +59,7 @@ internal sealed class FriendGame : IFriendGame
     private readonly List<long> _strays = new();
     private readonly Dictionary<string, double> _told = new();
     private readonly Func<long, long?> _localId;
+    private readonly Func<bool> _isMine;
     private FriendSession? _session;
     private byte[]? _save;
     private bool _isLoading;
@@ -74,6 +75,9 @@ internal sealed class FriendGame : IFriendGame
     private int _zombiesMade;
     private int _speedFailures;
     private bool _isMirroring;
+    private bool _isPlaying;
+    private FriendBus? _bus;
+    private bool _isBusBroken;
     private DailyLog? _shownLog;
     private SpeedFollower _speed = new();
     private Daylight? _daylight;
@@ -86,7 +90,11 @@ internal sealed class FriendGame : IFriendGame
         _log = log;
         _tell = tell;
         _localId = _ids.Local;
+        _isMine = IsMine;
     }
+
+    /// <summary>True when this copy shows the host's screens, so the friend uses screens and furniture the way the host does.</summary>
+    public bool SharesScreens { get; set; } = true;
 
     public static void Apply(PatchKit hooks)
     {
@@ -132,6 +140,7 @@ internal sealed class FriendGame : IFriendGame
     {
         if (_joined == this) _joined = null;
 
+        StopShowingScreens();
         _puppets.Clear();
         _isLoading = false;
         OtherPlayers.Clear();
@@ -157,9 +166,68 @@ internal sealed class FriendGame : IFriendGame
                 break;
 
             case FriendState.Playing:
-                Play(_session, now);
+                PlayAsMod(_session, now);
+                ShowScreens(_session);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Runs <see cref="Play"/>. Whatever a screen asks the game for meanwhile is the mod's doing: the player's clicks are
+    /// handled at another point in the frame.
+    /// </summary>
+    private void PlayAsMod(FriendSession session, double now)
+    {
+        _isPlaying = true;
+
+        try
+        {
+            Play(session, now);
+        }
+        finally
+        {
+            _isPlaying = false;
+        }
+    }
+
+    private bool IsMine() => _isPlaying || _isMirroring;
+
+    /// <summary>
+    /// Shows the host's screens here while both sides want that and the friend plays their character, and stops
+    /// otherwise. The host hears which it is before any call the screens make.
+    /// </summary>
+    private void ShowScreens(FriendSession session)
+    {
+        var shouldShow = SharesScreens && session.HostSharesScreens && _mine != 0 && session.State == FriendState.Playing;
+
+        if (!shouldShow) StopShowingScreens();
+        if (shouldShow && _bus == null && !_isBusBroken) StartShowingScreens(session);
+
+        session.ShowScreens(_bus != null);
+
+        if (_bus is { } bus)
+        {
+            bus.Frame();
+
+            return;
+        }
+
+        // What the host sent before it heard this copy stopped showing its screens has nowhere to go.
+        session.World.DropBus();
+    }
+
+    private void StartShowingScreens(FriendSession session)
+    {
+        _bus = FriendBus.Start(session, _ids, _isMine, _log);
+        _isBusBroken = _bus == null;
+
+        if (_isBusBroken) _log("Can't show the host's screens here, so screens stay closed for this player and they get a message instead");
+    }
+
+    private void StopShowingScreens()
+    {
+        _bus?.Stop();
+        _bus = null;
     }
 
     private void Open(byte[] save, double now)

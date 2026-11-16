@@ -146,6 +146,9 @@ public sealed class FriendWorld
     /// <summary>The next <see cref="BusEvents"/> or <see cref="BusReply"/> to hand the screens, or null when none is waiting.</summary>
     public Message? TakeBus() => _bus.Count > 0 ? _bus.Dequeue() : null;
 
+    /// <summary>Forgets what the host sent for the screens, for a copy that doesn't show them.</summary>
+    public void DropBus() => _bus.Clear();
+
     /// <summary>Forgets a character the host no longer has, so it no longer counts as one the host sends.</summary>
     public void Forget(long agent) => _tracks.Remove(agent);
 
