@@ -121,6 +121,32 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void A_friends_screens_are_filled_each_time_their_copy_starts_showing_them()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        // Off then on in one go still empties the friend's screens, so they need filling again.
+        ShowsScreens(host, Ann);
+        ShowsScreens(host, Ann);
+        ShowsScreens(host, Ann, isOn: false);
+        ShowsScreens(host, Ann);
+
+        Assert.Equal(new[] { _game.Bodies[Ann], _game.Bodies[Ann] }, _game.ScreensStarted);
+    }
+
+    [Fact]
+    public void A_friend_without_the_whole_save_gets_no_screens_filled()
+    {
+        var host = Host();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        ShowsScreens(host, Ann);
+
+        Assert.Empty(_game.ScreensStarted);
+    }
+
+    [Fact]
     public void A_friend_whose_copy_stopped_showing_screens_is_no_longer_listed()
     {
         var host = Host();

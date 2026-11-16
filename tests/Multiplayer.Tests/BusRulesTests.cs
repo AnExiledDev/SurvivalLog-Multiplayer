@@ -43,6 +43,17 @@ public class BusRulesTests
         Assert.Equal(Route.ToEveryone, RouteOf(key, Window.Host));
     }
 
+    [Theory]
+    [InlineData(BusKeys.AddOrNotifyItem, true)]
+    [InlineData(BusKeys.DelItem, true)]
+    [InlineData(BusKeys.SetItemBag, true)]
+    [InlineData(BusKeys.PlaySoundAt, false)]
+    [InlineData(ScreenKey, false)]
+    public void A_friends_screens_list_only_the_hosts_items_and_still_hear_the_rest_from_their_copy(int key, bool isItemList)
+    {
+        Assert.Equal(isItemList, BusKeys.IsItemList(key));
+    }
+
     [Fact]
     public void The_world_naming_a_friends_character_tells_only_that_friend()
     {

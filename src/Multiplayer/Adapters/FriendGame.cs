@@ -58,6 +58,8 @@ internal sealed class FriendGame : IFriendGame
     private readonly List<long> _fading = new();
     private readonly List<long> _leaving = new();
     private readonly List<long> _strays = new();
+    private readonly List<BusEvent> _items = new();
+    private readonly List<nint> _itemListeners = new();
     private readonly Dictionary<string, double> _told = new();
     private readonly Func<long, long?> _localId;
     private readonly Func<bool> _isMine;
@@ -225,13 +227,45 @@ internal sealed class FriendGame : IFriendGame
         _bus = FriendBus.Start(session, _ids, _isMine, _log);
         _isBusBroken = _bus == null;
 
-        if (_isBusBroken) _log("Can't show the host's screens here, so screens stay closed for this player and they get a message instead");
+        if (_isBusBroken)
+        {
+            _log("Can't show the host's screens here, so screens stay closed for this player and they get a message instead");
+
+            return;
+        }
+
+        // The host sends every item it has once it hears that this copy shows its screens.
+        if (!ScreenItems.Clear()) _log("Can't empty the screens' list of items, so bags may show this copy's items next to the host's");
     }
 
     private void StopShowingScreens()
     {
-        _bus?.Stop();
+        if (_bus is not { } bus) return;
+
+        bus.Stop();
         _bus = null;
+        ShowItemsHere();
+    }
+
+    /// <summary>Puts this copy's items back on its screens, which listed the host's while they were shared.</summary>
+    private void ShowItemsHere()
+    {
+        try
+        {
+            if (!ScreenItems.Clear() || !ScreenItems.Read(_items)) return;
+
+            BusTap.FindListeners(BusKeys.AddOrNotifyItem, 0, ListenerSide.Screen, _itemListeners);
+
+            foreach (var added in _items) BusTap.CallEach(_itemListeners, added.Args, null);
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't put this copy's items back on its screens: {ex.Message}");
+        }
+        finally
+        {
+            _items.Clear();
+        }
     }
 
     private void Open(byte[] save, double now)

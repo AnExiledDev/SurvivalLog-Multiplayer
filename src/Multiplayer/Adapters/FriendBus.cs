@@ -88,7 +88,14 @@ internal sealed class FriendBus : IBusListener
         while (_world.TakeBus() is { } message) Deliver(message);
     }
 
+    /// <summary>
+    /// What happens to an event this copy raised. The screens here list the host's items, so an item changing on this
+    /// copy, under the id it has here, never reaches them: the host's game sends the same change.
+    /// </summary>
     public bool Heard(TappedListener listener, BusArgs args) =>
+        listener.Side != ListenerSide.Screen && PlanFor(listener, args);
+
+    private bool PlanFor(TappedListener listener, BusArgs args) =>
         BusRules.PlanOf(listener.Key, BusTap.LogicRunning > 0, _isMine(), listener.Method.HasCallback) switch
         {
             CallPlan.RunHere => true,
@@ -225,6 +232,14 @@ internal sealed class FriendBus : IBusListener
         _ => throw new ArgumentOutOfRangeException(nameof(side), side, "a bus side with no listeners"),
     };
 
-    /// <summary>The game's rules listening to what a screen tells them. Calls that stay on this copy aren't tapped at all.</summary>
-    private static bool Wants(int key, ListenerSide side) => side == ListenerSide.Logic && BusKeys.IsSentByScreens(key) && !BusKeys.IsKeptHere(key);
+    /// <summary>
+    /// The game's rules listening to what a screen tells them, and the screens listening to items changing on this copy.
+    /// Calls that stay on this copy aren't tapped at all.
+    /// </summary>
+    private static bool Wants(int key, ListenerSide side) => side switch
+    {
+        ListenerSide.Logic => BusKeys.IsSentByScreens(key) && !BusKeys.IsKeptHere(key),
+        ListenerSide.Screen => BusKeys.IsItemList(key),
+        _ => false,
+    };
 }

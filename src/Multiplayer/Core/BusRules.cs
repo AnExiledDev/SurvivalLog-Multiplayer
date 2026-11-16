@@ -193,13 +193,12 @@ public static class BusKeys
     public const int PlaySoundAt = 14004;
 
     /// <summary>
-    /// What a box, the cart or a bag holds. Every player's screens keep the same list of items, so these go to everyone
-    /// and each screen picks the bags it shows. A sound at a place in the world is heard by everyone near it.
+    /// What a box, the cart or a bag holds. Every player's screens keep the same list of items, the host's, so these go
+    /// to everyone and each screen picks the bags it shows.
     /// </summary>
-    private static readonly HashSet<int> Shared = new()
+    private static readonly HashSet<int> ItemList = new()
     {
         AddOrNotifyItem, DelItem, RefreshAllBagViews, SetItemBag, SyncBagItems, ItemPickupCountChanged,
-        PlaySoundAt,
     };
 
     /// <summary>
@@ -253,7 +252,10 @@ public static class BusKeys
         43000, 43012, 43013, 43019, 43023, 43024, 44001, 45101, 45103, 45107, 45300, 45400,
     };
 
-    public static KeyRule RuleOf(int key) => Shared.Contains(key) ? KeyRule.Everyone : KeyRule.ByWindow;
+    /// <summary>The item list goes to everyone, and so does a sound at a place in the world, heard by everyone near it.</summary>
+    public static KeyRule RuleOf(int key) => ItemList.Contains(key) || key == PlaySoundAt ? KeyRule.Everyone : KeyRule.ByWindow;
+
+    public static bool IsItemList(int key) => ItemList.Contains(key);
 
     public static bool IsSentByScreens(int key) => SentByScreens.Contains(key);
 

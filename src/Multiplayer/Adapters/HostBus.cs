@@ -47,6 +47,7 @@ internal sealed unsafe class HostBus : IBusListener
     private readonly Dictionary<long, int> _sentSides = new();
     private readonly List<long> _gone = new();
     private readonly List<nint> _found = new();
+    private readonly List<BusEvent> _items = new();
     private readonly List<uint> _held = new();
     private readonly List<Callable> _matched = new();
     private readonly HashSet<(nint Method, nint Target)> _ran = new();
@@ -116,6 +117,27 @@ internal sealed unsafe class HostBus : IBusListener
         foreach (var body in _gone) _outboxes.Remove(body);
 
         _sentSides.Clear();
+    }
+
+    /// <summary>
+    /// Sends every item the host's game has to a friend whose copy just started showing the host's screens: their
+    /// screens emptied their list of items, and changes from here on come one at a time.
+    /// </summary>
+    public void FillScreens(long body)
+    {
+        if (!_outboxes.TryGetValue(body, out var outbox)) _outboxes[body] = outbox = new BusOutbox();
+
+        if (!ScreenItems.Read(_items))
+        {
+            _log("Can't read the host's items, so a friend's bags look empty until something in them changes");
+
+            return;
+        }
+
+        foreach (var added in _items) outbox.Add(added);
+
+        _log($"Sent {_items.Count} items to a friend's screens");
+        _items.Clear();
     }
 
     public bool Heard(TappedListener listener, BusArgs args)

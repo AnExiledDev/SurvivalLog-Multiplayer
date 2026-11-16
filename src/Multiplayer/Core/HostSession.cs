@@ -21,6 +21,12 @@ public interface IHostGame
     /// <summary>Runs what a friend's screens told the game, in order, for their character.</summary>
     void RunCalls(long body, IReadOnlyList<BusCall> calls);
 
+    /// <summary>
+    /// A friend's copy started showing the host's screens. Their screens start out empty, so the game sends them what
+    /// every screen lists, like the items in each bag.
+    /// </summary>
+    void StartedShowingScreens(long body);
+
     /// <summary>Gives a friend's character an order the friend gave it.</summary>
     void RunOrder(long body, Order order);
 
@@ -191,6 +197,9 @@ public sealed class HostSession
             case ScreenSharing sharing when friend.HasSave && sharing.IsOn != friend.ShowsScreens:
                 friend.ShowsScreens = sharing.IsOn;
                 _log(sharing.IsOn ? $"{friend.Name}'s copy shows the host's screens" : $"{friend.Name}'s copy stopped showing the host's screens");
+
+                if (sharing.IsOn) _game.StartedShowingScreens(friend.Body);
+
                 break;
             case SpeedRequest request when friend.HasSave:
                 ChangeSpeed(friend, request.Level);

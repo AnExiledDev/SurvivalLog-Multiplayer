@@ -46,6 +46,9 @@ public sealed class FakeHostGame : IHostGame
 
     public List<(long Body, BusCall Call)> Ran { get; } = new();
 
+    /// <summary>Each time a friend's copy started showing the host's screens, in order.</summary>
+    public List<long> ScreensStarted { get; } = new();
+
     public List<(long Body, Order Order)> Ordered { get; } = new();
 
     public List<long> LeftBodies { get; } = new();
@@ -78,6 +81,8 @@ public sealed class FakeHostGame : IHostGame
     {
         foreach (var call in calls) Ran.Add((body, call));
     }
+
+    public void StartedShowingScreens(long body) => ScreensStarted.Add(body);
 
     public void RunOrder(long body, Order order) => Ordered.Add((body, order));
 
