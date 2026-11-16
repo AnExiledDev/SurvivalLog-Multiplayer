@@ -78,9 +78,6 @@ public sealed record Zombies(IReadOnlyList<ZombieSeen> Alive) : Message;
 /// </summary>
 public readonly record struct ZombieSeen(long Agent, int Type, int Map, Pose Pose, int Hp, int MaxHp);
 
-/// <summary>Something a friend did on a screen, as the name of the game's UI action and its JSON, for the host to run for them.</summary>
-public sealed record Command(string Action, string Json) : Message;
-
 /// <summary>What a friend told their character to do, in order, for the host to tell the same character.</summary>
 public sealed record Orders(IReadOnlyList<Order> Steps) : Message;
 
@@ -136,6 +133,15 @@ public sealed record DailyLogClosed : Message;
 
 /// <summary>Something the host's game did for a friend that the friend should hear about.</summary>
 public sealed record Notice(NoticeKind Kind) : Message;
+
+/// <summary>Game events the host's game raised for one friend's screens, in the order it raised them.</summary>
+public sealed record BusEvents(IReadOnlyList<BusEvent> Events) : Message;
+
+/// <summary>What a friend's screens told the game, in order, for the host's game to run for the friend's character.</summary>
+public sealed record BusCalls(IReadOnlyList<BusCall> Calls) : Message;
+
+/// <summary>The host's game answering a callback a friend's screen passed in a <see cref="BusCall"/>.</summary>
+public sealed record BusReply(int Token, IReadOnlyList<BusValue> Args) : Message;
 
 public enum NoticeKind : byte
 {

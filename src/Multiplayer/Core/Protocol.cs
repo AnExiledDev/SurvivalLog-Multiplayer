@@ -32,9 +32,11 @@ public static class Protocol
         DailyLog = 17,
         DailyLogClosed = 18,
         Notice = 19,
-        Command = 20,
         Orders = 21,
         SpeedRequest = 22,
+        BusEvents = 23,
+        BusCalls = 24,
+        BusReply = 25,
         Ping = 30,
         Pong = 31,
         Bye = 32,
@@ -76,6 +78,12 @@ public static class Protocol
     private const int LeastZombieBytes = 5 + Pose.Bytes;
 
     private const int LeastIntBytes = 1;
+
+    /// <summary>The fewest bytes one bus event takes: its side, key, entity and argument count.</summary>
+    private const int LeastBusEventBytes = 4;
+
+    /// <summary>The fewest bytes one bus call takes: its key, entity, listener name and argument count.</summary>
+    private const int LeastBusCallBytes = 4;
 
     public static byte[] Encode(Message message)
     {
@@ -145,12 +153,6 @@ public static class Protocol
                 WriteZombies(wire, zombies.Alive);
                 break;
 
-            case Command command:
-                wire.Byte((byte)Kind.Command);
-                wire.String(command.Action);
-                wire.String(command.Json);
-                break;
-
             case Orders orders:
                 wire.Byte((byte)Kind.Orders);
                 WriteOrders(wire, orders.Steps);
@@ -197,6 +199,22 @@ public static class Protocol
                 wire.Byte((byte)notice.Kind);
                 break;
 
+            case BusEvents events:
+                wire.Byte((byte)Kind.BusEvents);
+                WriteBusEvents(wire, events.Events);
+                break;
+
+            case BusCalls calls:
+                wire.Byte((byte)Kind.BusCalls);
+                WriteBusCalls(wire, calls.Calls);
+                break;
+
+            case BusReply reply:
+                wire.Byte((byte)Kind.BusReply);
+                wire.VarInt(reply.Token);
+                BusWire.WriteArgs(wire, reply.Args);
+                break;
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(message), message.GetType().Name, "no layout for this message");
         }
@@ -237,7 +255,6 @@ public static class Protocol
             Kind.Needs => new Needs(wire.VarInt(), ReadNeeds(wire)),
             Kind.TimeOfDay => new TimeOfDay(wire.Int(), wire.Int(), wire.Int()),
             Kind.Zombies => new Zombies(ReadZombies(wire)),
-            Kind.Command => new Command(wire.String(), wire.String()),
             Kind.Orders => new Orders(ReadOrders(wire)),
             Kind.Ping => new Ping(wire.UInt()),
             Kind.Pong => new Pong(wire.UInt()),
@@ -247,6 +264,9 @@ public static class Protocol
             Kind.DailyLog => ReadDailyLog(wire),
             Kind.DailyLogClosed => new DailyLogClosed(),
             Kind.Notice => new Notice(ReadNoticeKind(wire)),
+            Kind.BusEvents => new BusEvents(ReadBusEvents(wire)),
+            Kind.BusCalls => new BusCalls(ReadBusCalls(wire)),
+            Kind.BusReply => new BusReply(wire.Int(), BusWire.ReadArgs(wire)),
             _ => throw new WireException($"message kind {(byte)kind} is not one this version knows"),
         };
     }
@@ -468,6 +488,61 @@ public static class Protocol
             ShowKind.BreakAction => new BreakAction(wire.VarInt(), wire.String()),
             _ => throw new WireException($"show event kind {(byte)kind} is not one this version knows"),
         };
+    }
+
+    private static void WriteBusEvents(WireWriter wire, IReadOnlyList<BusEvent> events)
+    {
+        wire.VarUInt((ulong)events.Count);
+
+        foreach (var shown in events)
+        {
+            wire.Byte((byte)shown.Side);
+            wire.VarInt(shown.Key);
+            wire.VarInt(shown.Entity);
+            BusWire.WriteArgs(wire, shown.Args);
+        }
+    }
+
+    private static IReadOnlyList<BusEvent> ReadBusEvents(WireReader wire)
+    {
+        var count = wire.Items(LeastBusEventBytes);
+        var events = new BusEvent[count];
+
+        for (var i = 0; i < count; i++) events[i] = new BusEvent(ReadBusSide(wire), wire.Int(), wire.VarInt(), BusWire.ReadArgs(wire));
+
+        return events;
+    }
+
+    private static BusSide ReadBusSide(WireReader wire)
+    {
+        var side = (BusSide)wire.Byte();
+
+        if (!Enum.IsDefined(side)) throw new WireException($"bus side {(byte)side} is not one this version knows");
+
+        return side;
+    }
+
+    private static void WriteBusCalls(WireWriter wire, IReadOnlyList<BusCall> calls)
+    {
+        wire.VarUInt((ulong)calls.Count);
+
+        foreach (var call in calls)
+        {
+            wire.VarInt(call.Key);
+            wire.VarInt(call.Entity);
+            wire.String(call.Listener);
+            BusWire.WriteArgs(wire, call.Args);
+        }
+    }
+
+    private static IReadOnlyList<BusCall> ReadBusCalls(WireReader wire)
+    {
+        var count = wire.Items(LeastBusCallBytes);
+        var calls = new BusCall[count];
+
+        for (var i = 0; i < count; i++) calls[i] = new BusCall(wire.Int(), wire.VarInt(), wire.String(), BusWire.ReadArgs(wire));
+
+        return calls;
     }
 
     private static void WriteOrders(WireWriter wire, IReadOnlyList<Order> steps)

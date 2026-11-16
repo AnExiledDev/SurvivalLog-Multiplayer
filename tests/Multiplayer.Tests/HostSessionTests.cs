@@ -20,6 +20,8 @@ public class HostSessionTests
 
     private static byte[] HelloFrom(string name, string modVersion = ModVersion) => Bytes(new Hello(modVersion, GameBuild, name));
 
+    private static readonly BusCalls SomeCalls = new(new[] { new BusCall(3009, 0, "Take", new BusValue[] { new IntValue(7) }) });
+
     /// <summary>Lets a friend in and sends them the whole save.</summary>
     private static void Join(HostSession host, ulong player, string name, double now = 1000)
     {
@@ -115,33 +117,36 @@ public class HostSessionTests
     }
 
     [Fact]
-    public void A_friends_command_runs_as_their_character()
+    public void A_friends_screen_calls_run_as_their_character_in_order()
     {
         var host = Host();
         Join(host, Ann, "Ann");
+        var open = new BusCall(19003, 0, "Open", Array.Empty<BusValue>());
+        var take = new BusCall(3009, 0, "Take", new BusValue[] { new IntValue(7) });
 
-        host.Heard(Ann, Bytes(new Command("ui.eat", "{\"item\":7}")), now: 1001);
+        host.Heard(Ann, Bytes(new BusCalls(new[] { open, take })), now: 1001);
 
-        Assert.Equal((_game.Bodies[Ann], new Command("ui.eat", "{\"item\":7}")), Assert.Single(_game.Ran));
+        var body = _game.Bodies[Ann];
+        Assert.Equal(new[] { (body, BusTests.Describe(open)), (body, BusTests.Describe(take)) }, _game.Ran.Select(ran => (ran.Body, BusTests.Describe(ran.Call))));
     }
 
     [Fact]
-    public void A_command_from_a_friend_still_getting_the_save_is_ignored()
+    public void A_call_from_a_friend_still_getting_the_save_is_ignored()
     {
         var host = Host();
         host.Heard(Ann, HelloFrom("Ann"), now: 1000);
 
-        host.Heard(Ann, Bytes(new Command("ui.eat", "{}")), now: 1000);
+        host.Heard(Ann, Bytes(SomeCalls), now: 1000);
 
         Assert.Empty(_game.Ran);
     }
 
     [Fact]
-    public void A_command_from_someone_who_never_joined_is_ignored()
+    public void A_call_from_someone_who_never_joined_is_ignored()
     {
         var host = Host();
 
-        host.Heard(Bob, Bytes(new Command("ui.eat", "{}")), now: 1000);
+        host.Heard(Bob, Bytes(SomeCalls), now: 1000);
 
         Assert.Empty(_game.Ran);
         Assert.Empty(_link.Sent);

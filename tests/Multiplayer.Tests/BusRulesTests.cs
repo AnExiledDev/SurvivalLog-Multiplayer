@@ -1,0 +1,163 @@
+using Multiplayer.Core;
+using Xunit;
+
+namespace Multiplayer.Tests;
+
+public class BusRulesTests
+{
+    private const long HostBody = 4_294_967_297;
+    private const long Ann = 4_294_967_310;
+    private const long Bob = 4_294_967_311;
+    private const long Zombie = 8_589_934_600;
+
+    /// <summary>OpenBox, a screen event the rules route by who it was for.</summary>
+    private const int ScreenKey = 5004;
+
+    /// <summary>A key a screen raises that the game's logic runs, with no special rule.</summary>
+    private const int ScreenCall = 3007;
+
+    private static readonly HashSet<long> Friends = new() { Ann, Bob };
+
+    private static Route RouteOf(int key, Window window, params long[] bodies) =>
+        BusRules.RouteOf(key, window, bodies, HostBody, Friends);
+
+    [Fact]
+    public void A_screen_opened_for_a_friend_shows_only_on_that_friends_screen()
+    {
+        Assert.Equal(Route.ToFriend(Ann), RouteOf(ScreenKey, Window.Friend(Ann)));
+    }
+
+    [Fact]
+    public void A_screen_the_host_opened_shows_only_on_the_host()
+    {
+        Assert.Equal(Route.ToHost, RouteOf(ScreenKey, Window.Host));
+    }
+
+    [Theory]
+    [InlineData(BusKeys.AddOrNotifyItem)]
+    [InlineData(BusKeys.DelItem)]
+    [InlineData(BusKeys.SyncBagItems)]
+    public void What_the_boxes_and_the_cart_hold_goes_to_everyone_whoever_changed_it(int key)
+    {
+        Assert.Equal(Route.ToEveryone, RouteOf(key, Window.Friend(Ann)));
+        Assert.Equal(Route.ToEveryone, RouteOf(key, Window.Host));
+    }
+
+    [Fact]
+    public void The_world_naming_a_friends_character_tells_only_that_friend()
+    {
+        Assert.Equal(Route.ToFriend(Bob), RouteOf(ScreenKey, Window.World, Zombie, Bob));
+    }
+
+    [Fact]
+    public void The_world_naming_the_hosts_character_tells_only_the_host()
+    {
+        Assert.Equal(Route.ToHost, RouteOf(ScreenKey, Window.World, HostBody, Ann));
+    }
+
+    [Fact]
+    public void The_world_naming_no_player_tells_everyone()
+    {
+        Assert.Equal(Route.ToEveryone, RouteOf(ScreenKey, Window.World, Zombie, 7));
+    }
+
+    [Fact]
+    public void Only_a_friends_route_skips_the_hosts_screen()
+    {
+        Assert.True(Route.ToHost.IsForHost);
+        Assert.True(Route.ToEveryone.IsForHost);
+        Assert.False(Route.ToFriend(Ann).IsForHost);
+    }
+
+    [Fact]
+    public void With_nothing_open_the_game_runs_for_the_host()
+    {
+        Assert.Equal(Window.Host, new Windows().Current);
+    }
+
+    [Fact]
+    public void A_friend_acting_inside_the_worlds_update_has_their_own_window_until_they_finish()
+    {
+        var windows = new Windows();
+        windows.Open(Window.World);
+        windows.Open(Window.Friend(Ann));
+
+        Assert.Equal(Window.Friend(Ann), windows.Current);
+
+        windows.Close();
+
+        Assert.Equal(Window.World, windows.Current);
+    }
+
+    [Fact]
+    public void A_hook_that_failed_part_way_closes_back_to_where_it_started()
+    {
+        var windows = new Windows();
+        windows.Open(Window.World);
+        var start = windows.Depth;
+        windows.Open(Window.Friend(Ann));
+        windows.Open(Window.Friend(Bob));
+
+        windows.CloseTo(start);
+
+        Assert.Equal(Window.World, windows.Current);
+    }
+
+    [Fact]
+    public void Closing_with_nothing_open_is_harmless()
+    {
+        var windows = new Windows();
+
+        windows.Close();
+
+        Assert.Equal(Window.Host, windows.Current);
+    }
+
+    [Fact]
+    public void A_friends_screen_asking_the_game_for_something_goes_to_the_host()
+    {
+        Assert.Equal(CallPlan.SendToHost, BusRules.PlanOf(ScreenCall, isNested: false, isMine: false, hasCallback: false));
+    }
+
+    [Fact]
+    public void A_call_made_while_another_one_runs_here_also_runs_here()
+    {
+        Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(ScreenCall, isNested: true, isMine: false, hasCallback: false));
+    }
+
+    [Fact]
+    public void The_mods_own_calls_run_here()
+    {
+        Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(ScreenCall, isNested: false, isMine: true, hasCallback: false));
+    }
+
+    [Fact]
+    public void A_key_no_screen_raises_runs_here()
+    {
+        Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(20003, isNested: false, isMine: false, hasCallback: false));
+    }
+
+    [Theory]
+    [InlineData(BusKeys.PauseBattleLogic)]
+    [InlineData(BusKeys.EnterPlanMode)]
+    [InlineData(BusKeys.AddLeadingRoleAction)]
+    [InlineData(BusKeys.ChangeGameSpeed)]
+    public void Pausing_plan_mode_and_what_already_goes_as_orders_run_here(int key)
+    {
+        Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback: false));
+    }
+
+    [Fact]
+    public void A_call_waiting_on_an_answer_the_host_cant_send_runs_here()
+    {
+        Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(ScreenCall, isNested: false, isMine: false, hasCallback: true));
+    }
+
+    [Theory]
+    [InlineData(BusKeys.HandMadeBatchCollect)]
+    [InlineData(BusKeys.DyeTargetSelected)]
+    public void A_call_the_host_answers_over_the_connection_goes_to_the_host(int key)
+    {
+        Assert.Equal(CallPlan.SendToHost, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback: true));
+    }
+}

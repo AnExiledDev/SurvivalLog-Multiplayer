@@ -497,4 +497,61 @@ public class FriendSessionTests
 
         Assert.Empty(_link.Sent);
     }
+
+    [Fact]
+    public void Screen_events_and_answers_reach_the_screens_in_the_order_the_host_sent_them()
+    {
+        var friend = Playing(Ask());
+        var first = new BusEvents(new[] { new BusEvent(BusSide.Screen, 5004, 0, Array.Empty<BusValue>()) });
+        var answer = new BusReply(3, new BusValue[] { new IntValue(1) });
+        var second = new BusEvents(new[] { new BusEvent(BusSide.Show, 20003, Body, Array.Empty<BusValue>()) });
+
+        friend.Heard(HostId, Bytes(first), now: 1001);
+        friend.Heard(HostId, Bytes(answer), now: 1001);
+        friend.Heard(HostId, Bytes(second), now: 1001);
+
+        Assert.Equal(5004, Assert.IsType<BusEvents>(friend.World.TakeBus()).Events[0].Key);
+        Assert.Equal(3, Assert.IsType<BusReply>(friend.World.TakeBus()).Token);
+        Assert.Equal(20003, Assert.IsType<BusEvents>(friend.World.TakeBus()).Events[0].Key);
+        Assert.Null(friend.World.TakeBus());
+    }
+
+    [Fact]
+    public void Screen_events_sent_while_the_save_loads_are_skipped()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+
+        friend.Heard(HostId, Bytes(new BusEvents(new[] { new BusEvent(BusSide.Screen, 5004, 0, Array.Empty<BusValue>()) })), now: 1001);
+        friend.Loaded();
+
+        Assert.Null(friend.World.TakeBus());
+    }
+
+    [Fact]
+    public void Screen_calls_go_to_the_host_on_the_reliable_channel()
+    {
+        var friend = Playing(Ask());
+        _link.Take();
+        var call = new BusCall(3007, 0, "Take", new BusValue[] { new IntValue(7) });
+
+        friend.SendCalls(new[] { call });
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(HostId, sent.To);
+        Assert.True(sent.IsReliable);
+        Assert.Equal(BusTests.Describe(call), BusTests.Describe(Assert.Single(Assert.IsType<BusCalls>(sent.Message).Calls)));
+    }
+
+    [Fact]
+    public void Screen_calls_before_the_world_is_ready_are_not_sent()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+        _link.Take();
+
+        friend.SendCalls(new[] { new BusCall(3007, 0, "Take", Array.Empty<BusValue>()) });
+
+        Assert.Empty(_link.Sent);
+    }
 }

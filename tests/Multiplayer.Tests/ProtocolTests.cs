@@ -39,7 +39,14 @@ public class ProtocolTests
         new TimeOfDay(0, 0, 0),
         new Zombies(new[] { new ZombieSeen(3_000_000_000_001L, 9002, 1, Turned, 140, 200), new ZombieSeen(8, 9001, 102, Pose.Origin, 0, 1) }),
         new Zombies(Array.Empty<ZombieSeen>()),
-        new Command("BagUseItem", "{\"id\":5,\"name\":\"水\"}"),
+        new BusEvents(new[]
+        {
+            new BusEvent(BusSide.Screen, 3002, 0, BusTests.EveryValue),
+            new BusEvent(BusSide.Show, 20003, 3_000_000_000_001L, Array.Empty<BusValue>()),
+        }),
+        new BusEvents(Array.Empty<BusEvent>()),
+        new BusCalls(new[] { new BusCall(24013, 0, "GameCore.HotUpdate.Battle.Logic.HandMadeManager::OnBatchCollect", new BusValue[] { new IntValue(-7), new CallbackValue(3) }) }),
+        new BusReply(3, new BusValue[] { new IntValue(1), new TextValue("好") }),
         new Orders(new Order[] { new ClearQueued(), new QueueAction(1, -1, Turned), new QueueAction(40, 3000000000001, Pose.Origin), new QueueAction(7, 12884947300, Turned, 3, 105), new StartQueued(), new GoToMap(102, 101) }),
         new Orders(Array.Empty<Order>()),
         new Refuse(RefuseReason.NoCharacter, ""),
@@ -205,6 +212,19 @@ public class ProtocolTests
 
             case (Orders orders, Orders back):
                 Assert.Equal(orders.Steps, back.Steps);
+                break;
+
+            case (BusEvents events, BusEvents back):
+                Assert.Equal(events.Events.Select(BusTests.Describe), back.Events.Select(BusTests.Describe));
+                break;
+
+            case (BusCalls calls, BusCalls back):
+                Assert.Equal(calls.Calls.Select(BusTests.Describe), back.Calls.Select(BusTests.Describe));
+                break;
+
+            case (BusReply reply, BusReply back):
+                Assert.Equal(reply.Token, back.Token);
+                Assert.Equal(BusTests.Describe(reply.Args), BusTests.Describe(back.Args));
                 break;
 
             case (Zombies zombies, Zombies back):

@@ -1,0 +1,243 @@
+using System;
+using System.Collections.Generic;
+
+namespace Multiplayer.Core;
+
+public enum WindowKind : byte
+{
+    /// <summary>The host's own character, the host's clicks, or anything else that runs outside the world's update.</summary>
+    Host,
+
+    /// <summary>Something running for one friend's character.</summary>
+    Friend,
+
+    /// <summary>The world's own update, running for nobody in particular.</summary>
+    World,
+}
+
+/// <summary>Who the host's game is running for right now, so what it shows on a screen goes to that player.</summary>
+public readonly record struct Window(WindowKind Kind, long Body)
+{
+    public static readonly Window Host = new(WindowKind.Host, 0);
+    public static readonly Window World = new(WindowKind.World, 0);
+
+    public static Window Friend(long body) => new(WindowKind.Friend, body);
+}
+
+/// <summary>
+/// The windows the host's game is inside, innermost last. A friend's character acting inside the world's update opens
+/// its own window there, and closes it when done.
+/// </summary>
+public sealed class Windows
+{
+    private readonly Stack<Window> _open = new();
+
+    /// <summary>The innermost window, or the host's when none is open.</summary>
+    public Window Current => _open.Count > 0 ? _open.Peek() : Window.Host;
+
+    public int Depth => _open.Count;
+
+    public void Open(Window window) => _open.Push(window);
+
+    /// <summary>Closes the innermost window. Does nothing when none is open, so a hook that failed to open one can't break the rest.</summary>
+    public void Close()
+    {
+        if (_open.Count > 0) _open.Pop();
+    }
+
+    /// <summary>Closes every window down to <paramref name="depth"/>, for a hook that ends with an error before its own close ran.</summary>
+    public void CloseTo(int depth)
+    {
+        while (_open.Count > depth) _open.Pop();
+    }
+}
+
+public enum RouteKind : byte
+{
+    Host,
+    Friend,
+    Everyone,
+}
+
+/// <summary>Which player's screen an event the host's game raised goes to.</summary>
+public readonly record struct Route(RouteKind Kind, long Body)
+{
+    public static readonly Route ToHost = new(RouteKind.Host, 0);
+    public static readonly Route ToEveryone = new(RouteKind.Everyone, 0);
+
+    public static Route ToFriend(long body) => new(RouteKind.Friend, body);
+
+    public bool IsForHost => Kind != RouteKind.Friend;
+}
+
+public enum KeyRule : byte
+{
+    /// <summary>Goes to whoever the game was running for when it raised the event.</summary>
+    ByWindow,
+
+    /// <summary>Goes to every player, whoever caused it: shared things like what the boxes and the cart hold.</summary>
+    Everyone,
+
+    /// <summary>Only ever goes to the host's screen.</summary>
+    HostOnly,
+}
+
+public enum CallPlan : byte
+{
+    /// <summary>Runs on the friend's copy, like the host's game would.</summary>
+    RunHere,
+
+    /// <summary>Goes to the host's game instead, which runs it for the friend's character.</summary>
+    SendToHost,
+}
+
+/// <summary>The rules for which player sees an event, and which of a friend's calls go to the host.</summary>
+public static class BusRules
+{
+    /// <summary>
+    /// Where an event the host's game raised for a screen goes. <paramref name="bodies"/> are the event's top-level
+    /// whole-number arguments: an event raised by the world's own update that names a player's character goes to that
+    /// player, and any other goes to everyone.
+    /// </summary>
+    public static Route RouteOf(int key, Window window, ReadOnlySpan<long> bodies, long hostBody, IReadOnlySet<long> friendBodies)
+    {
+        switch (BusKeys.RuleOf(key))
+        {
+            case KeyRule.Everyone:
+                return Route.ToEveryone;
+
+            case KeyRule.HostOnly:
+                return Route.ToHost;
+        }
+
+        return window.Kind switch
+        {
+            WindowKind.Host => Route.ToHost,
+            WindowKind.Friend => Route.ToFriend(window.Body),
+            WindowKind.World => RouteByBody(bodies, hostBody, friendBodies),
+            _ => throw new ArgumentOutOfRangeException(nameof(window), window, "a window with no route"),
+        };
+    }
+
+    /// <summary>
+    /// What a friend's copy does with a call its screens made to the game. <paramref name="isNested"/> is true inside a
+    /// call that already ran here, whose own calls run here too; <paramref name="isMine"/> is true for calls the mod made.
+    /// </summary>
+    public static CallPlan PlanOf(int key, bool isNested, bool isMine, bool hasCallback)
+    {
+        if (isNested || isMine || !BusKeys.IsSentByScreens(key) || BusKeys.IsKeptHere(key)) return CallPlan.RunHere;
+        if (hasCallback && !BusKeys.IsAnsweredByHost(key)) return CallPlan.RunHere;
+
+        return CallPlan.SendToHost;
+    }
+
+    private static Route RouteByBody(ReadOnlySpan<long> bodies, long hostBody, IReadOnlySet<long> friendBodies)
+    {
+        foreach (var body in bodies)
+        {
+            if (body == hostBody) return Route.ToHost;
+            if (friendBodies.Contains(body)) return Route.ToFriend(body);
+        }
+
+        return Route.ToEveryone;
+    }
+}
+
+/// <summary>Game event keys the rules treat differently, by number. Names are the game's, from EnumNotify_*.</summary>
+public static class BusKeys
+{
+    public const int AddLeadingRoleAction = 6000;
+    public const int ClearLeadingRoleAction = 6006;
+    public const int DoLeadingRoleActionCache = 6007;
+    public const int EnterPlanMode = 6008;
+    public const int ExitPlanMode = 6009;
+    public const int FloorMoveRequest = 13004;
+    public const int MapJumpRequest = 13008;
+    public const int SwitchFloor = 13011;
+    public const int ChangeGameSpeed = 10001;
+    public const int PauseBattleLogic = 19003;
+    public const int RequestInitialState = 19004;
+    public const int ResumeBattleLogic = 19005;
+    public const int UserUIPauseHoldBegin = 19011;
+    public const int UserUIPauseHoldEnd = 19012;
+
+    public const int HandMadeBatchCollect = 24013;
+    public const int HandMadeBatchDropRemaining = 24014;
+    public const int HandMadeUnpackPackages = 24015;
+    public const int DyeTargetSelected = 43019;
+
+    public const int AddOrNotifyItem = 3002;
+    public const int DelItem = 3005;
+    public const int RefreshAllBagViews = 3027;
+    public const int SetItemBag = 3030;
+    public const int SyncBagItems = 3031;
+    public const int ItemPickupCountChanged = 3046;
+
+    /// <summary>
+    /// What a box, the cart or a bag holds. Every player's screens keep the same list of items, so these go to everyone
+    /// and each screen picks the bags it shows.
+    /// </summary>
+    private static readonly HashSet<int> Shared = new()
+    {
+        AddOrNotifyItem, DelItem, RefreshAllBagViews, SetItemBag, SyncBagItems, ItemPickupCountChanged,
+    };
+
+    /// <summary>
+    /// Calls that stay on the friend's copy. The action queue, map changes and the speed already reach the host as
+    /// orders; pausing only pauses this copy's screens; plan mode and the floor view are this player's own view.
+    /// </summary>
+    private static readonly HashSet<int> KeptHere = new()
+    {
+        AddLeadingRoleAction, ClearLeadingRoleAction, DoLeadingRoleActionCache, EnterPlanMode, ExitPlanMode,
+        FloorMoveRequest, MapJumpRequest, SwitchFloor, ChangeGameSpeed,
+        PauseBattleLogic, RequestInitialState, ResumeBattleLogic, UserUIPauseHoldBegin, UserUIPauseHoldEnd,
+    };
+
+    /// <summary>Calls that pass a callback the host's game can answer over the connection, since nothing waits on the answer.</summary>
+    private static readonly HashSet<int> AnsweredByHost = new()
+    {
+        HandMadeBatchCollect, HandMadeBatchDropRemaining, HandMadeUnpackPackages, DyeTargetSelected,
+    };
+
+    /// <summary>
+    /// Every key a screen raises that the game's logic listens to, from the game's code (build 21271), plus the dye
+    /// target the world view raises when the player picks one.
+    /// </summary>
+    private static readonly HashSet<int> SentByScreens = new()
+    {
+        1002, 1030, 1038, 1039, 1040, 1047, 1048, 1050, 1051, 1057, 1063, 1066,
+        1070, 1071, 1072, 1073, 1082, 1083, 1090, 1091, 1092, 1094, 1096, 1097,
+        1098, 1099, 1104, 1105, 1113, 1116, 1191, 1210, 1211, 2024, 2052, 3002,
+        3007, 3012, 3013, 3015, 3016, 3017, 3025, 3026, 3028, 3029, 3032, 3035,
+        3036, 3038, 3039, 3041, 3043, 3045, 3047, 3049, 3051, 3052, 3054, 3056,
+        3057, 3058, 3059, 3060, 3062, 3070, 4002, 4009, 4011, 4014, 4015, 4016,
+        4019, 4031, 4034, 4036, 4037, 4039, 4040, 4041, 4042, 4043, 5001, 5002,
+        5004, 5017, 5018, 5026, 5027, 5028, 5031, 5032, 5035, 5036, 5037, 5041,
+        6000, 6002, 6006, 6007, 6008, 6009, 6010, 6011, 6019, 6023, 6025, 6026,
+        6027, 7004, 7013, 7015, 7017, 7020, 7025, 8000, 8011, 8012, 8017, 8020,
+        9014, 10001, 10008, 10016, 10018, 11013, 11014, 11015, 11020, 12000, 12002, 12003,
+        12005, 12006, 12007, 12009, 12010, 12011, 12015, 12016, 12017, 12018, 12020, 12021,
+        12027, 12028, 12029, 12030, 12031, 12032, 12035, 12037, 12039, 12041, 12042, 12043,
+        12045, 12060, 13000, 13001, 13002, 13004, 13007, 13008, 13010, 13011, 13013, 13014,
+        15001, 15002, 15003, 15005, 15012, 15013, 15014, 15017, 16004, 16008, 16009, 16010,
+        16012, 17001, 17002, 17006, 17008, 17013, 18004, 18005, 18006, 18007, 18012, 18015,
+        18016, 18017, 18018, 18020, 18021, 19003, 19004, 19005, 19007, 19011, 19012, 21000,
+        21005, 21011, 21013, 21014, 21016, 21017, 22002, 22004, 22005, 22007, 22008, 22010,
+        24003, 24004, 24005, 24008, 24012, 24013, 24014, 24015, 24016, 25005, 26001, 26002,
+        26006, 26009, 26010, 26011, 26013, 26016, 26017, 27000, 27001, 27002, 27003, 27004,
+        27007, 27008, 28004, 28009, 29003, 29004, 29007, 30000, 30001, 30007, 30009, 30013,
+        31004, 32001, 32003, 32004, 32010, 32012, 32015, 32016, 33000, 35006, 35007, 35012,
+        35021, 35025, 35029, 35030, 35037, 35038, 35045, 37000, 37002, 37005, 38000, 38001,
+        38002, 38003, 38006, 39002, 39003, 39004, 39005, 40000, 40004, 40005, 40006, 40007,
+        40008, 40009, 41005, 41006, 41008, 41010, 41011, 42004, 42005, 42006, 42007, 42008,
+        43000, 43012, 43013, 43019, 43023, 43024, 44001, 45101, 45103, 45107, 45300, 45400,
+    };
+
+    public static KeyRule RuleOf(int key) => Shared.Contains(key) ? KeyRule.Everyone : KeyRule.ByWindow;
+
+    public static bool IsSentByScreens(int key) => SentByScreens.Contains(key);
+
+    public static bool IsKeptHere(int key) => KeptHere.Contains(key);
+
+    public static bool IsAnsweredByHost(int key) => AnsweredByHost.Contains(key);
+}

@@ -18,8 +18,8 @@ public interface IHostGame
     /// <summary>One friend's character saved to bytes, the way the game saves any character, or null when that failed.</summary>
     byte[]? BodySave(long body);
 
-    /// <summary>Runs something a friend did on a screen, as their character.</summary>
-    void Run(long body, Command command);
+    /// <summary>Runs what a friend's screens told the game, in order, for their character.</summary>
+    void RunCalls(long body, IReadOnlyList<BusCall> calls);
 
     /// <summary>Gives a friend's character an order the friend gave it.</summary>
     void RunOrder(long body, Order order);
@@ -162,8 +162,8 @@ public sealed class HostSession
             case Ping ping:
                 _link.Send(player, Protocol.Encode(new Pong(ping.Stamp)), isReliable: false);
                 break;
-            case Command command when friend.HasSave:
-                _game.Run(friend.Body, command);
+            case BusCalls calls when friend.HasSave:
+                _game.RunCalls(friend.Body, calls.Calls);
                 break;
             case SpeedRequest request when friend.HasSave:
                 ChangeSpeed(friend, request.Level);

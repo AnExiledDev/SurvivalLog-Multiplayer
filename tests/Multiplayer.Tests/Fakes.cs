@@ -44,7 +44,7 @@ public sealed class FakeHostGame : IHostGame
     /// <summary>Bodies whose save fails.</summary>
     public HashSet<long> BrokenBodies { get; } = new();
 
-    public List<(long Body, Command Command)> Ran { get; } = new();
+    public List<(long Body, BusCall Call)> Ran { get; } = new();
 
     public List<(long Body, Order Order)> Ordered { get; } = new();
 
@@ -74,7 +74,10 @@ public sealed class FakeHostGame : IHostGame
 
     public byte[]? BodySave(long body) => BrokenBodies.Contains(body) ? null : BodyBytes(body);
 
-    public void Run(long body, Command command) => Ran.Add((body, command));
+    public void RunCalls(long body, IReadOnlyList<BusCall> calls)
+    {
+        foreach (var call in calls) Ran.Add((body, call));
+    }
 
     public void RunOrder(long body, Order order) => Ordered.Add((body, order));
 

@@ -306,7 +306,7 @@ internal sealed class HostGame : IHostGame
         }
     }
 
-    public void Run(long body, Command command) => _log($"Screens aren't shared yet, so {command.Action} from character {body} was skipped");
+    public void RunCalls(long body, IReadOnlyList<BusCall> calls) => _log($"Screens aren't shared yet, so {calls.Count} calls from character {body} were skipped");
 
     public void RunOrder(long body, Order order)
     {

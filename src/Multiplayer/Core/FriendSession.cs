@@ -144,6 +144,12 @@ public sealed class FriendSession
             case Notice notice when State == FriendState.Playing:
                 World.Heard(notice);
                 break;
+            case BusEvents events when State == FriendState.Playing:
+                World.Heard(events);
+                break;
+            case BusReply reply when State == FriendState.Playing:
+                World.Heard(reply);
+                break;
             // A friend's bars show only their character's needs.
             case Needs needs when State == FriendState.Playing && needs.Agent == Body:
                 World.Heard(needs);
@@ -195,6 +201,14 @@ public sealed class FriendSession
         if (State != FriendState.Playing || steps.Count == 0) return;
 
         _link.Send(_host, Protocol.Encode(new Orders(steps)), isReliable: true);
+    }
+
+    /// <summary>Sends the host what the friend's screens told the game. Calls made before the world is ready are dropped.</summary>
+    public void SendCalls(IReadOnlyList<BusCall> calls)
+    {
+        if (State != FriendState.Playing || calls.Count == 0) return;
+
+        _link.Send(_host, Protocol.Encode(new BusCalls(calls)), isReliable: true);
     }
 
     /// <summary>Asks the host to press a speed button for the friend. Asking before the world is ready does nothing.</summary>

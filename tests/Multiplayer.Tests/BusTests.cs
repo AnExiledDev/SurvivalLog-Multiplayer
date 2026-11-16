@@ -1,0 +1,191 @@
+using System.Globalization;
+using Multiplayer.Core;
+using Xunit;
+
+namespace Multiplayer.Tests;
+
+public class BusTests
+{
+    private const long Agent = BusWire.FirstAgentId + 42;
+
+    /// <summary>One of every kind of value, with the edge cases each one has.</summary>
+    public static readonly BusValue[] EveryValue =
+    {
+        new IntValue(0),
+        new IntValue(-1),
+        new IntValue(long.MaxValue),
+        new IntValue(long.MinValue),
+        new FloatValue(-2.5f),
+        new TextValue(""),
+        new TextValue("水 and \U0001F642"),
+        BusValue.Nothing,
+        new FieldsValue(new BusValue[] { new IntValue(3), new TextValue("x") }),
+        new ItemsValue(Array.Empty<BusValue>()),
+        new ItemsValue(new BusValue[] { new ItemsValue(new BusValue[] { new IntValue(1) }) }),
+        new PairsValue(new[] { new BusPair(new IntValue(4), new TextValue("four")), new BusPair(new TextValue("k"), BusValue.Nothing) }),
+        new PairsValue(Array.Empty<BusPair>()),
+        new CallbackValue(int.MaxValue),
+    };
+
+    public static string Describe(BusValue value) => value switch
+    {
+        IntValue number => $"i{number.Value}",
+        FloatValue number => $"f{number.Value.ToString("R", CultureInfo.InvariantCulture)}",
+        TextValue text => $"'{text.Value}'",
+        NullValue => "null",
+        FieldsValue fields => $"{{{Describe(fields.Fields)}}}",
+        ItemsValue items => $"[{Describe(items.Items)}]",
+        PairsValue pairs => $"<{string.Join(",", pairs.Pairs.Select(pair => Describe(pair.Key) + ":" + Describe(pair.Value)))}>",
+        CallbackValue callback => $"callback{callback.Token}",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, "a bus value the tests can't describe"),
+    };
+
+    public static string Describe(IReadOnlyList<BusValue> values) => string.Join(",", values.Select(Describe));
+
+    public static string Describe(BusEvent shown) => $"{shown.Side} {shown.Key} {shown.Entity} ({Describe(shown.Args)})";
+
+    public static string Describe(BusCall call) => $"{call.Key} {call.Entity} {call.Listener} ({Describe(call.Args)})";
+
+    private static byte[] Encode(IReadOnlyList<BusValue> args)
+    {
+        var wire = new WireWriter();
+        BusWire.WriteArgs(wire, args);
+
+        return wire.ToArray();
+    }
+
+    private static IReadOnlyList<BusValue> Decode(byte[] bytes) => BusWire.ReadArgs(new WireReader(bytes));
+
+    private static BusValue Nest(int levels, BusValue inner)
+    {
+        var value = inner;
+
+        for (var i = 0; i < levels; i++) value = new ItemsValue(new[] { value });
+
+        return value;
+    }
+
+    private static long? OtherCopy(long id) => id == Agent ? Agent + 1000 : null;
+
+    [Fact]
+    public void Every_kind_of_value_arrives_as_it_was_sent()
+    {
+        var back = Decode(Encode(EveryValue));
+
+        Assert.Equal(Describe(EveryValue), Describe(back));
+    }
+
+    [Fact]
+    public void Values_nested_too_deep_arrive_as_null_and_the_rest_still_arrives()
+    {
+        var args = new[] { Nest(BusWire.MostDepth + 2, new IntValue(1)), new IntValue(9) };
+
+        var back = Decode(Encode(args));
+
+        Assert.Equal(Describe(new[] { Nest(BusWire.MostDepth, BusValue.Nothing), new IntValue(9) }), Describe(back));
+    }
+
+    [Fact]
+    public void Values_nested_just_under_the_limit_arrive_whole()
+    {
+        var args = new[] { Nest(BusWire.MostDepth, new IntValue(1)) };
+
+        Assert.Equal(Describe(args), Describe(Decode(Encode(args))));
+    }
+
+    [Fact]
+    public void Broken_data_nested_deeper_than_any_sender_writes_is_refused()
+    {
+        var wire = new WireWriter();
+        wire.VarUInt(1);
+
+        for (var i = 0; i <= BusWire.MostDepth; i++)
+        {
+            wire.Byte(5);
+            wire.VarUInt(1);
+        }
+
+        wire.Byte(0);
+
+        Assert.Throws<WireException>(() => Decode(wire.ToArray()));
+    }
+
+    [Fact]
+    public void An_unknown_kind_of_value_is_refused()
+    {
+        Assert.Throws<WireException>(() => Decode(new byte[] { 1, 99 }));
+    }
+
+    [Fact]
+    public void Values_cut_short_are_refused()
+    {
+        var bytes = Encode(EveryValue);
+
+        for (var length = 1; length < bytes.Length; length++)
+        {
+            var cut = bytes.AsSpan(0, length).ToArray();
+
+            Assert.Throws<WireException>(() => Decode(cut));
+        }
+    }
+
+    [Fact]
+    public void A_values_size_is_never_less_than_what_it_takes_to_send()
+    {
+        var values = EveryValue.Append(new TextValue(new string('水', 300))).Append(Nest(12, new TextValue("deep")));
+
+        foreach (var value in values)
+        {
+            var wire = new WireWriter();
+            BusWire.Write(wire, value, 0);
+
+            Assert.True(BusWire.SizeOf(value) >= wire.ToArray().Length, Describe(value));
+        }
+    }
+
+    [Fact]
+    public void Agent_ids_become_the_other_copys_ids_wherever_they_sit()
+    {
+        var args = new BusValue[]
+        {
+            new IntValue(Agent),
+            new FieldsValue(new BusValue[] { new TextValue("who"), new IntValue(Agent) }),
+            new ItemsValue(new BusValue[] { new ItemsValue(new BusValue[] { new IntValue(Agent) }) }),
+            new PairsValue(new[] { new BusPair(new IntValue(Agent), new IntValue(Agent)) }),
+        };
+
+        var moved = BusWire.Translate(args, OtherCopy);
+
+        var other = Agent + 1000;
+        Assert.Equal($"i{other},{{'who',i{other}}},[[i{other}]],<i{other}:i{other}>", Describe(moved));
+    }
+
+    [Fact]
+    public void Small_numbers_are_never_taken_for_agent_ids()
+    {
+        var args = new BusValue[] { new IntValue(5), new IntValue(-5), new IntValue(BusWire.FirstAgentId - 1) };
+
+        var moved = BusWire.Translate(args, id => id + 1);
+
+        Assert.Equal(Describe(args), Describe(moved));
+    }
+
+    [Fact]
+    public void An_id_the_other_copy_does_not_know_stays_as_it_is()
+    {
+        var args = new BusValue[] { new IntValue(Agent + 1), new IntValue(Agent) };
+
+        var moved = BusWire.Translate(args, OtherCopy);
+
+        Assert.Equal($"i{Agent + 1},i{Agent + 1000}", Describe(moved));
+    }
+
+    [Fact]
+    public void Events_with_no_agent_ids_are_not_copied()
+    {
+        // Most events name no agent, and copying each one every frame would only give the garbage collector work.
+        var moved = BusWire.Translate(EveryValue, OtherCopy);
+
+        Assert.Same(EveryValue, moved);
+    }
+}

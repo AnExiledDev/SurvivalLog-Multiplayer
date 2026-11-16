@@ -11,6 +11,7 @@ public sealed class FriendWorld
     private readonly Dictionary<long, PoseTrack> _tracks = new();
     private readonly Queue<AgentBytes> _newBodies = new();
     private readonly Queue<NoticeKind> _notices = new();
+    private readonly Queue<Message> _bus = new();
     private TimeOfDay? _time;
     private Needs? _needs;
     private Zombies? _zombies;
@@ -136,6 +137,14 @@ public sealed class FriendWorld
 
     /// <summary>The oldest notice not yet shown, or null when there is none.</summary>
     public NoticeKind? TakeNotice() => _notices.Count > 0 ? _notices.Dequeue() : null;
+
+    /// <summary>Game events for the friend's screens and answers to the friend's calls, kept in the order they came.</summary>
+    public void Heard(BusEvents events) => _bus.Enqueue(events);
+
+    public void Heard(BusReply reply) => _bus.Enqueue(reply);
+
+    /// <summary>The next <see cref="BusEvents"/> or <see cref="BusReply"/> to hand the screens, or null when none is waiting.</summary>
+    public Message? TakeBus() => _bus.Count > 0 ? _bus.Dequeue() : null;
 
     /// <summary>Forgets a character the host no longer has, so it no longer counts as one the host sends.</summary>
     public void Forget(long agent) => _tracks.Remove(agent);
