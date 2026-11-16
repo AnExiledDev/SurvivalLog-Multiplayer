@@ -197,6 +197,12 @@ public enum NoticeKind : byte
 
     /// <summary>The friend's character is waiting for furniture another player is using.</summary>
     WaitingForTurn = 3,
+
+    /// <summary>The friend's character died. The game goes on, and the friend starts with a new character next time they join.</summary>
+    CharacterDied = 4,
+
+    /// <summary>The host's game ended the run, like when the host's character died, so the world stays still from now on.</summary>
+    RunOver = 5,
 }
 
 /// <summary>

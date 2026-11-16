@@ -74,6 +74,8 @@ public class ProtocolTests
         new Notice(NoticeKind.ScreenNotShared),
         new Notice(NoticeKind.PopupNotShared),
         new Notice(NoticeKind.WaitingForTurn),
+        new Notice(NoticeKind.CharacterDied),
+        new Notice(NoticeKind.RunOver),
     };
 
     public static TheoryData<Message> Messages()

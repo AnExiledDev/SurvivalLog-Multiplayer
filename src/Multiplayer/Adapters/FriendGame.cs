@@ -649,6 +649,19 @@ internal sealed class FriendGame : IFriendGame
                 case NoticeKind.WaitingForTurn:
                     TellSometimes(Text.T("Waiting for a turn", "等待轮到你"), Text.T("Someone else is using that, so your character will start once they're done.", "有人正在用它，等对方用完你的角色就会开始。"));
                     break;
+
+                case NoticeKind.CharacterDied:
+                    _tell(Text.T("Your character died", "你的角色死了"),
+                        Text.T("The game goes on for everyone else. Leave and join again to start with a new character.", "其他人的游戏会继续。退出后重新加入，就能用新角色开始。"));
+                    break;
+
+                case NoticeKind.RunOver:
+                    _tell(Text.T("The run is over", "本局已结束"),
+                        Text.T("The host's game ended the run, so the world stays still until the host leaves.", "主机的这一局结束了，主机离开前世界会一直停着。"));
+                    break;
+
+                default:
+                    throw new InvalidOperationException($"notice {kind} has no text");
             }
         }
     }

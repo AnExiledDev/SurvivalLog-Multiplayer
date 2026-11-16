@@ -43,6 +43,9 @@ internal static class Bodies
     /// </summary>
     public static long SavedPlayer { get; private set; }
 
+    /// <summary>A character this mod made for a friend died. The game skipped the game over it would have had.</summary>
+    public static event Action<long>? FriendDied;
+
     public static void Apply(PatchKit hooks, Action<string> log)
     {
         _hooks = hooks;
@@ -175,6 +178,7 @@ internal static class Bodies
             if (!IsMade(__instance.InstanceId)) return true;
 
             _log($"Character {__instance.InstanceId} died; its game over was skipped");
+            FriendDied?.Invoke(__instance.InstanceId);
 
             return false;
         }

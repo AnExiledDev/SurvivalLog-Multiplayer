@@ -78,6 +78,7 @@ internal sealed class HostGame : IHostGame
     private double _nextMovers;
     private double _nextBusy;
     private bool _isAnyBusy;
+    private bool _isRunOverTold;
     private HostBus? _bus;
     private bool _isBusBroken;
     private int _statusFailures;
@@ -100,6 +101,7 @@ internal sealed class HostGame : IHostGame
     {
         _hooks = hooks;
 
+        Bodies.FriendDied += TellDied;
         WorldWatch.Apply(hooks);
         hooks.Patch(typeof(HostGame), typeof(UserComponent), nameof(UserComponent.SetMapConfigId), new[] { typeof(int), typeof(bool) },
             prefix: nameof(QuietFriendMapChange), done: "hooked UserComponent.SetMapConfigId", consequence: "a friend changing map may move the host's view");
@@ -785,6 +787,24 @@ internal sealed class HostGame : IHostGame
     private static bool IsWalk(int actionId) =>
         GameSingleton.Existing<ConfigManager>()?.Get_Config_Action(actionId)?._ActionType_k__BackingField == WalkActionType;
 
+    /// <summary>The friend's copy runs none of the world's rules, so nothing there would tell the friend.</summary>
+    private static void TellDied(long agent)
+    {
+        if (!IsHostingFor(agent)) return;
+
+        _hosting!._notices.Add((agent, NoticeKind.CharacterDied));
+    }
+
+    /// <summary>Tells every friend once why the world stopped: the game ends a run by holding the world still.</summary>
+    private void TellRunOver()
+    {
+        if (_isRunOverTold) return;
+
+        _isRunOverTold = true;
+
+        foreach (var body in _inUse) _notices.Add((body, NoticeKind.RunOver));
+    }
+
     private void TellWaiting(long agent)
     {
         if (Bodies.IsMade(agent))
@@ -888,6 +908,8 @@ internal sealed class HostGame : IHostGame
             if (_hosting is not { IsCurrent: true } hosting) return true;
 
             var isRunOver = GameSingleton.Existing<BattleMain>()?.IsGameOver == true;
+
+            if (isRunOver) hosting.TellRunOver();
 
             return WorldPause.Allows(hasFriends: hosting._inUse.Count > 0, isDayEnding: _isDayEnding, isRunOver: isRunOver);
         }
