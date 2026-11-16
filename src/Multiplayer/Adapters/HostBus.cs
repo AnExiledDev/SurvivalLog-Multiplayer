@@ -1,0 +1,473 @@
+using System;
+using System.Collections.Generic;
+using BepInEx.Unity.IL2CPP.Hook;
+using ExiledToolkit.Game;
+using GameCore.HotUpdate;
+using GameCore.HotUpdate.Battle.Logic;
+using Il2CppInterop.Runtime;
+using Multiplayer.Core;
+using UnityEngine;
+using static Multiplayer.Adapters.Il2CppApi;
+
+namespace Multiplayer.Adapters;
+
+/// <summary>
+/// The host's side of shared screens. The host's game runs everything for real, so each event it raises for a screen,
+/// the camera or a sound goes to the player it is for: the host's listeners hear it only when it is for the host,
+/// and a friend's copy gets it over the connection. Which player that is comes from the window the game is inside
+/// when it raises the event: a player's character acting, a call a friend's screen made, or the world's update.
+/// </summary>
+internal sealed unsafe class HostBus : IBusListener
+{
+    /// <summary>The most whole-number arguments read to find which player an event names.</summary>
+    private const int MostNumbers = 16;
+
+    private const string RunNodeInfo = "NativeMethodInfoPtr_RunBtNode_Public_Virtual_Void_BtNode_EffectBtArgs_0";
+    private const string UpdateNodeInfo = "NativeMethodInfoPtr_UpdateNode_Public_Virtual_Void_BtConfig_EffectBtArgs_Single_Single_0";
+    private const string NoWindow = "screens can't be shared";
+
+    private static readonly Windows Inside = new();
+
+    // The game calls these, so they are kept here where nothing collects them.
+    private static readonly RunNode RunNodeHook = OnRunNode;
+    private static readonly UpdateNode UpdateNodeHook = OnUpdateNode;
+
+    private static PatchKit? _hooks;
+    private static bool? _isHooked;
+    private static HostBus? _sharing;
+    private static int _ownerOffset;
+    private static INativeDetour? _runNodeDetour;
+    private static INativeDetour? _updateNodeDetour;
+    private static RunNode? _runNode;
+    private static UpdateNode? _updateNode;
+
+    private readonly Action<string> _log;
+    private readonly Dictionary<long, BusOutbox> _outboxes = new();
+    private readonly HashSet<long> _friends = new();
+    private readonly Dictionary<long, int> _sentSides = new();
+    private readonly List<long> _gone = new();
+    private readonly List<nint> _found = new();
+    private readonly List<Callable> _matched = new();
+    private readonly HashSet<(nint Method, nint Target)> _ran = new();
+    private readonly HashSet<string> _missed = new();
+
+    private HostBus(Action<string> log) => _log = log;
+
+    private delegate void RunNode(nint manager, nint node, nint args, nint method);
+
+    private delegate void UpdateNode(nint manager, nint config, nint args, float delta, float unscaledDelta, nint method);
+
+    /// <summary>True while the host's screen events are shared with friends.</summary>
+    public static bool IsSharing => _sharing != null;
+
+    /// <summary>Keeps the hook kit for <see cref="Start"/>. The hooks go in on the first share, and then stay in.</summary>
+    public static void Apply(PatchKit hooks) => _hooks = hooks;
+
+    /// <summary>Starts sharing the host's screen events, or returns null when the hooks it needs aren't in.</summary>
+    public static HostBus? Start(Action<string> log)
+    {
+        if (_sharing is { } running) return running;
+        if (!HookWindows(log)) return null;
+
+        var bus = new HostBus(log);
+
+        if (!BusTap.Start(bus, Wants, log)) return null;
+
+        _sharing = bus;
+        log("Sharing the host's screens with friends");
+
+        return bus;
+    }
+
+    public void Stop()
+    {
+        if (_sharing == this) _sharing = null;
+
+        BusTap.Stop();
+        _outboxes.Clear();
+        _sentSides.Clear();
+    }
+
+    /// <summary>Sends each friend what their screens got since the last frame, and keeps up with who has the save.</summary>
+    public void Frame(HostSession session)
+    {
+        session.FriendsWithSave(_friends);
+
+        foreach (var body in _friends)
+        {
+            if (!_outboxes.ContainsKey(body)) _outboxes[body] = new BusOutbox();
+        }
+
+        _gone.Clear();
+
+        foreach (var (body, outbox) in _outboxes)
+        {
+            if (!_friends.Contains(body))
+            {
+                _gone.Add(body);
+
+                continue;
+            }
+
+            if (!outbox.IsEmpty) outbox.Send(message => session.ToFriend(body, message));
+        }
+
+        foreach (var body in _gone) _outboxes.Remove(body);
+
+        _sentSides.Clear();
+    }
+
+    public bool Heard(TappedListener listener, BusArgs args)
+    {
+        var side = SideOf(listener.Side);
+        Span<long> numbers = stackalloc long[MostNumbers];
+        numbers[0] = listener.Entity;
+        var count = 1 + args.WholeNumbers(numbers[1..]);
+        var route = BusRules.RouteOf(side, listener.Key, Inside.Current, numbers[..count], Bodies.SavedPlayer, _friends);
+
+        if (route.Kind != RouteKind.Host && IsFirstHearing(BusTap.RaiseOf(listener), side))
+        {
+            Send(route, new BusEvent(side, listener.Key, listener.Entity, args.ReadAll(null)));
+        }
+
+        return route.IsForHost;
+    }
+
+    /// <summary>
+    /// Runs what a friend's screens told the game, for the friend's character: inside the friend's window, with the
+    /// friend in the player's seat, so whatever the game shows for it goes back to that friend.
+    /// </summary>
+    public void RunCalls(long body, IReadOnlyList<BusCall> calls)
+    {
+        var opened = OpenWindow(Window.Friend(body), body);
+
+        try
+        {
+            var callbacks = CallbacksFor(body);
+
+            foreach (var call in calls) RunCall(body, call, callbacks);
+        }
+        catch (Exception ex)
+        {
+            _log($"A friend's screen call failed: {ex.Message}");
+        }
+        finally
+        {
+            Leave(opened);
+        }
+    }
+
+    private void RunCall(long body, BusCall call, GameValues.CallbackMaker callbacks)
+    {
+        _found.Clear();
+        _matched.Clear();
+        BusTap.FindListeners(call.Key, call.Entity, ListenerSide.Logic, _found);
+
+        var isFriendsOwn = false;
+
+        foreach (var evt in _found)
+        {
+            if (BusTap.CallableOf(evt) is not { } callable || callable.Method.FullName != call.Listener) continue;
+
+            _matched.Add(callable);
+            isFriendsOwn |= OwnerOf(callable.Target) == body;
+        }
+
+        if (_matched.Count == 0)
+        {
+            if (_missed.Add(call.Listener)) _log($"The host has no {call.Listener} listening to event {call.Key}, so a friend's screen call did nothing");
+
+            return;
+        }
+
+        _ran.Clear();
+
+        foreach (var callable in _matched)
+        {
+            if (TargetFor(callable.Target, body, isFriendsOwn) is not { } target || !_ran.Add((callable.Method.Method, target))) continue;
+
+            BusTap.Call(callable with { Target = target }, call.Args, callbacks);
+        }
+    }
+
+    /// <summary>
+    /// The object a listener runs on for the friend. A listener on another player's character runs on the friend's
+    /// instead, unless the friend's character has its own; one on another player's part (its bag, its actions) can't be
+    /// moved, so it doesn't run.
+    /// </summary>
+    private static nint? TargetFor(nint target, long body, bool isFriendsOwn)
+    {
+        var owner = OwnerOf(target);
+
+        if (owner == 0 || owner == body || !IsPlayer(owner)) return target;
+        if (isFriendsOwn || target != Bodies.CharacterPointer(owner)) return null;
+
+        nint friends = Bodies.CharacterPointer(body);
+
+        return friends == 0 ? null : friends;
+    }
+
+    private static bool IsPlayer(long id) => id == Bodies.SavedPlayer || Bodies.IsMade(id);
+
+    /// <summary>The character an object belongs to, or zero when it belongs to none.</summary>
+    private static long OwnerOf(nint target)
+    {
+        if (target == 0) return 0;
+
+        var klass = il2cpp_object_get_class(target);
+
+        if (il2cpp_class_is_subclass_of(klass, Il2CppClassPointerStore<LeadingRole>.NativeClassPtr, false)) return new LeadingRole(target).InstanceId;
+        if (il2cpp_class_is_subclass_of(klass, Il2CppClassPointerStore<BaseComponent>.NativeClassPtr, false)) return new BaseComponent(target).ownerInstanceId;
+
+        return 0;
+    }
+
+    /// <summary>Makes the game's callbacks for a friend's call, each one answering the friend's callback over the connection.</summary>
+    private GameValues.CallbackMaker CallbacksFor(long body) => (delegateClass, callback) =>
+        BusTap.MakeCallback(delegateClass, values => Reply(body, callback.Token, values));
+
+    private void Reply(long body, int token, BusValue[] values)
+    {
+        if (_outboxes.TryGetValue(body, out var outbox)) outbox.Add(new BusReply(token, values));
+    }
+
+    private void Send(Route route, BusEvent shown)
+    {
+        switch (route.Kind)
+        {
+            case RouteKind.Everyone:
+                foreach (var outbox in _outboxes.Values) outbox.Add(shown);
+
+                return;
+
+            case RouteKind.Friend:
+                if (_outboxes.TryGetValue(route.Body, out var friends)) friends.Add(shown);
+
+                return;
+
+            case RouteKind.Host:
+                return;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(route), route, "a route with nowhere to go");
+        }
+    }
+
+    /// <summary>True the first time an event is heard on a side. Every listener of one global event hears the same one.</summary>
+    private bool IsFirstHearing(long raise, BusSide side)
+    {
+        var sides = _sentSides.GetValueOrDefault(raise);
+
+        if ((sides & (int)side) != 0) return false;
+
+        _sentSides[raise] = sides | (int)side;
+
+        return true;
+    }
+
+    private static BusSide SideOf(ListenerSide side) => side switch
+    {
+        ListenerSide.Screen => BusSide.Screen,
+        ListenerSide.Show => BusSide.Show,
+        _ => throw new ArgumentOutOfRangeException(nameof(side), side, "the host doesn't share this side"),
+    };
+
+    /// <summary>
+    /// Which listeners the host taps: every screen listener, and the camera and sound ones that belong to one player.
+    /// The rest of what draws the world runs on each copy from its own world, and the game's rules run only here.
+    /// </summary>
+    private static bool Wants(int key, ListenerSide side) => side switch
+    {
+        ListenerSide.Screen => true,
+        ListenerSide.Show => BusKeys.IsShownForOnePlayer(key),
+        ListenerSide.Logic => false,
+        _ => throw new ArgumentOutOfRangeException(nameof(side), side, "a listener on no side"),
+    };
+
+    /// <summary>A window a hook opened: how many were open before it, and the seat to give back (zero when it kept the seat).</summary>
+    private readonly record struct Opened(bool IsOpen, int Depth, long Seat);
+
+    /// <summary>
+    /// Opens the window of the player whose character <paramref name="owner"/> is. Anything else, a zombie or a
+    /// trap, stays in the window it is in, so the world's update decides who sees it.
+    /// </summary>
+    private static Opened OpenFor(long owner, bool swapsSeat)
+    {
+        if (owner == 0) return default;
+        if (owner == Bodies.SavedPlayer) return OpenWindow(Window.Host, swapsSeat ? owner : 0);
+        if (!Bodies.IsMade(owner)) return default;
+
+        return OpenWindow(Window.Friend(owner), swapsSeat ? owner : 0);
+    }
+
+    private static Opened OpenWindow(Window window, long seat)
+    {
+        var opened = new Opened(true, Inside.Depth, seat != 0 ? Bodies.Seat : 0);
+        Inside.Open(window);
+        Bodies.Seat = seat;
+
+        return opened;
+    }
+
+    /// <summary>Closes what a hook opened, and the seat goes back even when sharing stopped in between.</summary>
+    private static void Leave(Opened opened)
+    {
+        if (!opened.IsOpen) return;
+
+        Inside.CloseTo(opened.Depth);
+        Bodies.Seat = opened.Seat;
+    }
+
+    /// <summary>Puts in the hooks that tell which player the game is acting for, once. Sharing needs every one of them.</summary>
+    private static bool HookWindows(Action<string> log)
+    {
+        if (_isHooked is { } isHooked) return isHooked;
+        if (_hooks is not { } hooks) return false;
+
+        var isWorldHooked = hooks.Patch(typeof(HostBus), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnUpdateAction), new[] { typeof(float), typeof(float) },
+            prefix: nameof(EnterWorld), finalizer: nameof(LeaveHook), done: "hooked BattleLogicWorld.OnUpdateAction", consequence: NoWindow);
+        var isCharacterHooked = hooks.Patch(typeof(HostBus), typeof(LeadingRole), nameof(LeadingRole.Update), new[] { typeof(float), typeof(float) },
+            prefix: nameof(EnterCharacter), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.Update for screens", consequence: NoWindow);
+        var isActionHooked = hooks.Patch(typeof(HostBus), typeof(ActionComponent), nameof(ActionComponent.PlayAction),
+            new[] { typeof(long), typeof(Vector3), typeof(Quaternion), typeof(Config_Action) },
+            prefix: nameof(EnterAction), finalizer: nameof(LeaveHook), done: "hooked ActionComponent.PlayAction", consequence: NoWindow);
+        var areEffectsHooked = HookEffects(log);
+
+        _isHooked = isWorldHooked && isCharacterHooked && isActionHooked && areEffectsHooked;
+
+        return _isHooked.Value;
+    }
+
+    /// <summary>
+    /// The effect steps run every frame for each effect on each agent, so they get native hooks: a Harmony hook there
+    /// would make objects for its arguments on every call.
+    /// </summary>
+    private static bool HookEffects(Action<string> log)
+    {
+        try
+        {
+            var field = il2cpp_class_get_field_from_name(Il2CppClassPointerStore<NodeArgs>.NativeClassPtr, "<OwnerId>k__BackingField");
+            var runNode = CodeOf(typeof(BTEffectManager), RunNodeInfo);
+            var updateNode = CodeOf(typeof(BTEffectManager), UpdateNodeInfo);
+
+            if (field == 0 || runNode == 0 || updateNode == 0)
+            {
+                log($"Couldn't find the game's effect steps, so {NoWindow}");
+
+                return false;
+            }
+
+            _ownerOffset = (int)il2cpp_field_get_offset(field);
+            _runNodeDetour = INativeDetour.CreateAndApply(runNode, RunNodeHook, out _runNode);
+            _updateNodeDetour = INativeDetour.CreateAndApply(updateNode, UpdateNodeHook, out _updateNode);
+            log("hooked BTEffectManager.RunBtNode and BTEffectManager.UpdateNode");
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("hooking the game's effect steps", ex);
+
+            return false;
+        }
+    }
+
+    private static void EnterWorld(out Opened __state)
+    {
+        __state = default;
+
+        if (_sharing == null) return;
+
+        __state = OpenWindow(Window.World, 0);
+    }
+
+    private static void EnterCharacter(LeadingRole __instance, out Opened __state)
+    {
+        __state = default;
+
+        if (_sharing == null) return;
+
+        try
+        {
+            // The seat is already swapped by Bodies for a friend's update.
+            __state = OpenFor(__instance.InstanceId, swapsSeat: false);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("opening a character's window", ex);
+        }
+    }
+
+    private static void EnterAction(ActionComponent __instance, out Opened __state)
+    {
+        __state = default;
+
+        if (_sharing == null) return;
+
+        try
+        {
+            __state = OpenFor(__instance.ownerInstanceId, swapsSeat: true);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("opening an action's window", ex);
+        }
+    }
+
+    private static void LeaveHook(Opened __state)
+    {
+        try
+        {
+            Leave(__state);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("closing a window", ex);
+        }
+    }
+
+    private static void OnRunNode(nint manager, nint node, nint args, nint method)
+    {
+        var opened = OpenForEffect(args);
+
+        try
+        {
+            _runNode?.Invoke(manager, node, args, method);
+        }
+        finally
+        {
+            LeaveHook(opened);
+        }
+    }
+
+    private static void OnUpdateNode(nint manager, nint config, nint args, float delta, float unscaledDelta, nint method)
+    {
+        var opened = OpenForEffect(args);
+
+        try
+        {
+            _updateNode?.Invoke(manager, config, args, delta, unscaledDelta, method);
+        }
+        finally
+        {
+            LeaveHook(opened);
+        }
+    }
+
+    /// <summary>Opens the window of the player whose effect this is. Called from the game's code, so no error may get out of it.</summary>
+    private static Opened OpenForEffect(nint args)
+    {
+        if (_sharing == null || args == 0) return default;
+
+        try
+        {
+            return OpenFor(*(long*)(args + _ownerOffset), swapsSeat: true);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("opening an effect's window", ex);
+
+            return default;
+        }
+    }
+}

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BepInEx.Unity.IL2CPP.Hook;
 using ExiledToolkit.Game;
 using ExiledToolkit.Kit;
 using GameCore.HotUpdate;
@@ -104,6 +105,9 @@ internal static unsafe class BusTap
     private const int MostLoggedFailures = 20;
     private const int FirstPrune = 256;
 
+    /// <summary>How many callbacks made by <see cref="MakeCallback"/> answer at once. A screen calls one back soon, so this is plenty.</summary>
+    private const int MostCallbacks = 256;
+
     private static readonly List<TappedListener?> Slots = new();
     private static readonly Stack<int> FreeSlots = new();
     private static readonly Dictionary<nint, int> SlotOfDelegate = new();
@@ -111,17 +115,20 @@ internal static unsafe class BusTap
     private static readonly Dictionary<nint, ListenerSide?> SideOfClass = new();
     private static readonly Dictionary<int, long> RaiseOfKey = new();
     private static readonly HashSet<nint> StillRegistered = new();
-    private static readonly List<CallbackProxy> Callbacks = new();
+    private static readonly CallbackProxy?[] Callbacks = new CallbackProxy?[MostCallbacks];
 
     private static PatchKit? _hooks;
     private static DelegateLayout? _layout;
     private static IBusListener? _listener;
     private static Func<int, ListenerSide, bool>? _wants;
     private static Action<string>? _log;
-    private static bool _isRegisterHooked;
+    private static bool? _isHooked;
+    private static INativeDetour? _snapshotDetour;
+    private static SnapshotOf? _snapshotOf;
     private static long _raises;
     private static int _pruneAt = FirstPrune;
     private static int _failures;
+    private static long _callbacksMade;
 
     /// <summary>How many tapped listeners are running right now, one inside another.</summary>
     public static int Running { get; private set; }
@@ -129,22 +136,55 @@ internal static unsafe class BusTap
     public static bool IsActive => _listener != null;
 
     /// <summary>False when the game's delegates aren't laid out as expected or a hook is missing; nothing is tapped then.</summary>
-    public static bool CanTap => _layout != null && _isRegisterHooked;
+    public static bool CanTap => _layout != null && _isHooked != false;
 
     /// <summary>False when raises can't be counted, so a global event may be sent once per listener instead of once.</summary>
     public static bool CountsRaises { get; private set; }
 
+    /// <summary>Keeps the hook kit for <see cref="Start"/>. The hooks go in on the first tap, and then stay in.</summary>
     public static void Apply(PatchKit hooks)
     {
         _hooks = hooks;
         _layout = DelegateLayout.Find();
+    }
 
-        _isRegisterHooked = hooks.Patch(typeof(BusTap), typeof(EventDispatcher), nameof(EventDispatcher.RegisterDelegate),
+    private delegate nint SnapshotOf(nint dispatcher, int key, nint method);
+
+    /// <summary>
+    /// Hooks where the game adds a listener, so new ones are tapped too, and where it copies a key's listeners to call
+    /// them, which happens once for each event raised. That one runs for every event in the game, so it is a native
+    /// hook: a Harmony hook there would make an object for the dispatcher on every event.
+    /// </summary>
+    private static bool HookDispatcher(Action<string> log)
+    {
+        if (_isHooked is { } isHooked) return isHooked;
+        if (_hooks is not { } hooks) return false;
+
+        _isHooked = hooks.Patch(typeof(BusTap), typeof(EventDispatcher), nameof(EventDispatcher.RegisterDelegate),
             new[] { typeof(long), typeof(int), typeof(GameDelegate), typeof(bool) }, postfix: nameof(TapNewListener),
             done: "hooked EventDispatcher.RegisterDelegate", consequence: "screens aren't shared");
 
-        CountsRaises = hooks.Patch(typeof(BusTap), typeof(EventDispatcher), nameof(EventDispatcher.GetSnapshotByKey), new[] { typeof(int) },
-            prefix: nameof(CountRaise), done: "hooked EventDispatcher.GetSnapshotByKey", consequence: "some screen updates reach friends twice");
+        try
+        {
+            var snapshot = CodeOf(typeof(EventDispatcher), "NativeMethodInfoPtr_GetSnapshotByKey_Public_Il2CppStructArray_1_Int64_Int32_0");
+
+            if (snapshot == 0)
+            {
+                log("Couldn't find EventDispatcher.GetSnapshotByKey, so some screen updates reach friends twice");
+            }
+            else
+            {
+                _snapshotDetour = INativeDetour.CreateAndApply(snapshot, SnapshotHook, out _snapshotOf);
+                CountsRaises = true;
+                log("hooked EventDispatcher.GetSnapshotByKey");
+            }
+        }
+        catch (Exception ex)
+        {
+            hooks.Fail("hooking EventDispatcher.GetSnapshotByKey", ex);
+        }
+
+        return _isHooked.Value;
     }
 
     /// <summary>
@@ -153,7 +193,7 @@ internal static unsafe class BusTap
     /// </summary>
     public static bool Start(IBusListener listener, Func<int, ListenerSide, bool> wants, Action<string> log)
     {
-        if (!CanTap || GameSingleton.Existing<EventDispatcher>() is not { } dispatcher) return false;
+        if (_layout == null || !HookDispatcher(log) || GameSingleton.Existing<EventDispatcher>() is not { } dispatcher) return false;
 
         Stop();
         _listener = listener;
@@ -179,7 +219,7 @@ internal static unsafe class BusTap
         FreeSlots.Clear();
         SlotOfDelegate.Clear();
         RaiseOfKey.Clear();
-        Callbacks.Clear();
+        Array.Clear(Callbacks);
         _listener = null;
         _wants = null;
         _pruneAt = FirstPrune;
@@ -203,7 +243,7 @@ internal static unsafe class BusTap
         {
             if (slot < 0)
             {
-                Answer((int)(-slot - 1), args);
+                Answer(-slot - 1, args);
 
                 return;
             }
@@ -226,7 +266,8 @@ internal static unsafe class BusTap
     /// <summary>
     /// Makes a game callback of <paramref name="delegateClass"/> whose calls go to <paramref name="answer"/> with the
     /// values the game passed, or returns zero when it can't be made. Its code field holds a negative number, so
-    /// <see cref="Heard"/> can tell it from a tapped listener. It lasts until <see cref="Stop"/>.
+    /// <see cref="Heard"/> can tell it from a tapped listener. It answers until <see cref="Stop"/>, or until
+    /// <see cref="MostCallbacks"/> newer ones were made.
     /// </summary>
     public static nint MakeCallback(nint delegateClass, Action<BusValue[]> answer)
     {
@@ -241,14 +282,15 @@ internal static unsafe class BusTap
         if (made == 0) return 0;
 
         var stub = BusStubs.For(method.Count, method.Floats);
+        var serial = _callbacksMade++;
 
-        Callbacks.Add(new CallbackProxy(method, answer));
+        Callbacks[serial % MostCallbacks] = new CallbackProxy(serial, method, answer);
 
         // The method pointer gets the stub too, so nothing that calls it directly lands on a null pointer.
         *(nint*)(made + layout.Pointer) = stub;
         *(nint*)(made + layout.Invoke) = stub;
         *(nint*)(made + layout.Method) = invoke;
-        *(nint*)(made + layout.Code) = -Callbacks.Count;
+        *(nint*)(made + layout.Code) = (nint)(-serial - 1);
 
         return made;
     }
@@ -304,10 +346,15 @@ internal static unsafe class BusTap
     /// Calls a listener with values from the other copy, without going through a tap. Returns false when the values
     /// don't fit its arguments or the game's code failed; the reason goes to the log.
     /// </summary>
-    public static bool Call(nint evt, IReadOnlyList<BusValue> args, GameValues.CallbackMaker? callbacks)
-    {
-        if (CallableOf(evt) is not { } callable) return false;
+    public static bool Call(nint evt, IReadOnlyList<BusValue> args, GameValues.CallbackMaker? callbacks) =>
+        CallableOf(evt) is { } callable && Call(callable, args, callbacks);
 
+    /// <summary>
+    /// <see cref="Call(nint, IReadOnlyList{BusValue}, GameValues.CallbackMaker?)"/> for a listener's method, which may be
+    /// pointed at another object of its class.
+    /// </summary>
+    public static bool Call(Callable callable, IReadOnlyList<BusValue> args, GameValues.CallbackMaker? callbacks)
+    {
         var method = callable.Method;
 
         if (method.Count != args.Count)
@@ -350,16 +397,14 @@ internal static unsafe class BusTap
         }
     }
 
-    private static void Answer(int index, long* args)
+    private static void Answer(long serial, long* args)
     {
-        if (index >= Callbacks.Count)
+        if (Callbacks[serial % MostCallbacks] is not { } callback || callback.Serial != serial)
         {
-            Failed("a callback that was dropped when screen sharing stopped", null);
+            Failed("a callback the game kept longer than screen sharing does", null);
 
             return;
         }
-
-        var callback = Callbacks[index];
 
         callback.Answer(new BusArgs(callback.Method, args).ReadAll(null));
     }
@@ -411,12 +456,29 @@ internal static unsafe class BusTap
         }
     }
 
-    private static void CountRaise(int __0)
+    private static readonly SnapshotOf SnapshotHook = OnSnapshot;
+
+    /// <summary>Called from the game's code, so no error may get out of it.</summary>
+    private static nint OnSnapshot(nint dispatcher, int key, nint method)
+    {
+        try
+        {
+            CountRaise(key);
+        }
+        catch (Exception ex)
+        {
+            Failed(TappingFailure, ex);
+        }
+
+        return _snapshotOf?.Invoke(dispatcher, key, method) ?? 0;
+    }
+
+    private static void CountRaise(int key)
     {
         if (_listener == null) return;
 
         _raises++;
-        RaiseOfKey[__0] = _raises;
+        RaiseOfKey[key] = _raises;
     }
 
     private static void TapRegistered(EventDispatcher dispatcher)
@@ -622,7 +684,7 @@ internal static unsafe class BusTap
     }
 
     /// <summary>Where the game keeps a delegate's parts, read from the runtime by name so a new Unity build can't move them unseen.</summary>
-    private sealed record CallbackProxy(ListenerMethod Method, Action<BusValue[]> Answer);
+    private sealed record CallbackProxy(long Serial, ListenerMethod Method, Action<BusValue[]> Answer);
 
     private sealed record DelegateLayout(int Pointer, int Invoke, int Target, int Method, int Code, int VirtualFlag, int Delegates)
     {

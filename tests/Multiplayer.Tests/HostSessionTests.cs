@@ -102,6 +102,20 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void Only_friends_with_the_whole_save_are_listed_for_shared_screens()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Heard(Bob, HelloFrom("Bob"), now: 1000);
+        var bodies = new HashSet<long> { 99 };
+
+        host.FriendsWithSave(bodies);
+
+        var ann = host.Friends.Single(friend => friend.Player == Ann).Body;
+        Assert.Equal(new[] { ann }, bodies);
+    }
+
+    [Fact]
     public void Updates_go_only_to_friends_who_have_the_whole_save()
     {
         var host = Host();

@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace Multiplayer.Adapters;
@@ -41,6 +42,12 @@ internal static unsafe class Il2CppApi
     public const int MethodVirtual = 0x40;
     public const int ClassInterface = 0x20;
     public const int ClassAbstract = 0x80;
+
+    /// <summary>Where a game method's code starts, from the method info field Il2CppInterop made for it, or zero when it isn't there.</summary>
+    public static nint CodeOf(Type type, string methodInfoField) =>
+        type.GetField(methodInfoField, BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) is IntPtr info && info != IntPtr.Zero
+            ? *(nint*)info
+            : 0;
 
     /// <summary>Every game object starts with its class and a lock word.</summary>
     public const int ObjectHeader = 16;

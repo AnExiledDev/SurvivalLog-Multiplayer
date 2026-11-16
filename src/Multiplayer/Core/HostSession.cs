@@ -131,6 +131,17 @@ public sealed class HostSession
         }
     }
 
+    /// <summary>Fills <paramref name="bodies"/> with the characters of the friends who have the whole save.</summary>
+    public void FriendsWithSave(HashSet<long> bodies)
+    {
+        bodies.Clear();
+
+        foreach (var friend in _friends.Values)
+        {
+            if (friend.HasSave) bodies.Add(friend.Body);
+        }
+    }
+
     /// <summary>The time to stamp on messages: milliseconds since hosting started.</summary>
     public int HostMs(double now) => (int)Math.Round((now - _started) * 1000);
 

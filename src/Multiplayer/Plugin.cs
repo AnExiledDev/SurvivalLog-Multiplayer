@@ -30,6 +30,8 @@ public sealed class Plugin : BasePlugin
 
         Bodies.Apply(hooks, log.Write);
         HostGame.Apply(hooks);
+        BusTap.Apply(hooks);
+        HostBus.Apply(hooks);
         ShowRelay.Apply(hooks);
         FriendGame.Apply(hooks);
         log.Write($"{ShowRelay.Hooked} of {ShowRelay.HookCount} animation hooks in; hosting {(HostGame.CanHost ? "can" : "can't")} start");

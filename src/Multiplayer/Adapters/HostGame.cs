@@ -73,6 +73,8 @@ internal sealed class HostGame : IHostGame
     private double _nextMovers;
     private double _nextBusy;
     private bool _isAnyBusy;
+    private HostBus? _bus;
+    private bool _isBusBroken;
     private int _statusFailures;
 
     private HostGame(Action<string> log, Action<string, string> tell, IntPtr world)
@@ -82,6 +84,9 @@ internal sealed class HostGame : IHostGame
         _world = world;
         _addShow = _shows.Add;
     }
+
+    /// <summary>True when the host's screens are shared, so friends use screens and furniture the way the host does.</summary>
+    public bool SharesScreens { get; set; } = true;
 
     /// <summary>True when the hooks that keep friends' characters harmless are in, so hosting can start.</summary>
     public static bool CanHost => Bodies.IsReady;
@@ -161,6 +166,7 @@ internal sealed class HostGame : IHostGame
 
     public void Stop()
     {
+        StopSharingScreens();
         ShowRelay.Sink = null;
         OtherPlayers.Clear();
 
@@ -173,6 +179,7 @@ internal sealed class HostGame : IHostGame
         var isSending = session.AnyoneHasSave;
 
         ShowRelay.Sink = isSending ? _addShow : null;
+        ShareScreensWhileSending(isSending);
         LetGoOfFriends();
         ReportOthers(session, now);
 
@@ -184,6 +191,7 @@ internal sealed class HostGame : IHostGame
             return;
         }
 
+        _bus?.Frame(session);
         SendNotices(session);
         SendDailyLog(session);
 
@@ -306,7 +314,43 @@ internal sealed class HostGame : IHostGame
         }
     }
 
-    public void RunCalls(long body, IReadOnlyList<BusCall> calls) => _log($"Screens aren't shared yet, so {calls.Count} calls from character {body} were skipped");
+    public void RunCalls(long body, IReadOnlyList<BusCall> calls)
+    {
+        if (_bus is { } bus)
+        {
+            bus.RunCalls(body, calls);
+
+            return;
+        }
+
+        _log($"Screens aren't shared, so {calls.Count} calls from character {body} were skipped");
+    }
+
+    /// <summary>Shares the host's screens while someone has the save and the setting is on, and stops otherwise.</summary>
+    private void ShareScreensWhileSending(bool isSending)
+    {
+        var shouldShare = isSending && SharesScreens && IsCurrent;
+
+        if (!shouldShare)
+        {
+            StopSharingScreens();
+
+            return;
+        }
+
+        if (_bus != null || _isBusBroken) return;
+
+        _bus = HostBus.Start(_log);
+        _isBusBroken = _bus == null;
+
+        if (_isBusBroken) _log("Screens can't be shared, so friends' screens stay off the host as before");
+    }
+
+    private void StopSharingScreens()
+    {
+        _bus?.Stop();
+        _bus = null;
+    }
 
     public void RunOrder(long body, Order order)
     {
@@ -739,7 +783,8 @@ internal sealed class HostGame : IHostGame
     /// </summary>
     private static bool KeepFriendScreensOff(EffectBtArgs __0, MethodBase __originalMethod, ref bool __result)
     {
-        if (_hosting == null || __0 == null) return true;
+        // While screens are shared, the screen opens on the friend's copy and the friend's character waits for it there.
+        if (_hosting == null || __0 == null || HostBus.IsSharing) return true;
 
         try
         {
@@ -843,9 +888,9 @@ internal sealed class HostGame : IHostGame
         try
         {
             if (__0 == null || !IsHostingFor(__0._OwnerId_k__BackingField)) return;
-            if (GameSingleton.Existing<EventDispatcher>()?.source_0 is not { } events) return;
+            if (GameSingleton.Existing<EventDispatcher>() is not { source_0: { } events } dispatcher) return;
 
-            __state = new HiddenEvents(events, Take(events, (int)EnumNotify_Camera.SetCameraMode), Take(events, (int)EnumNotify_MapJump.FloorChanged));
+            __state = new HiddenEvents(dispatcher, events, Take(events, (int)EnumNotify_Camera.SetCameraMode), Take(events, (int)EnumNotify_MapJump.FloorChanged));
         }
         catch (Exception ex)
         {
@@ -859,8 +904,8 @@ internal sealed class HostGame : IHostGame
 
         try
         {
-            PutBack(__state.Events, (int)EnumNotify_Camera.SetCameraMode, __state.Camera);
-            PutBack(__state.Events, (int)EnumNotify_MapJump.FloorChanged, __state.Floor);
+            PutBack(__state, (int)EnumNotify_Camera.SetCameraMode, __state.Camera);
+            PutBack(__state, (int)EnumNotify_MapJump.FloorChanged, __state.Floor);
         }
         catch (Exception ex)
         {
@@ -879,9 +924,11 @@ internal sealed class HostGame : IHostGame
         return listeners;
     }
 
-    private static void PutBack(Events events, int key, Listeners? listeners)
+    private static void PutBack(HiddenEvents hidden, int key, Listeners? listeners)
     {
         if (listeners == null) return;
+
+        var events = hidden.Events;
 
         // Anything that started listening while the step ran is kept too.
         if (events.ContainsKey(key))
@@ -892,6 +939,10 @@ internal sealed class HostGame : IHostGame
         }
 
         events[key] = listeners;
+
+        // The game keeps a copy of each key's listeners. One made while the step ran has only the new listeners in it,
+        // and the rest would stop hearing the key until something else made the game copy it again.
+        hidden.Dispatcher.InvalidateSnapshot(key);
     }
 
     private sealed record Mover(TransformComponent Move, UserComponent? User, Zombie? Zombie);
@@ -899,5 +950,5 @@ internal sealed class HostGame : IHostGame
     /// <summary>A friend's character waiting on a skipped screen, with the action and target it had then.</summary>
     private readonly record struct Held(long Body, IntPtr Action, long Target);
 
-    private sealed record HiddenEvents(Events Events, Listeners? Camera, Listeners? Floor);
+    private sealed record HiddenEvents(EventDispatcher Dispatcher, Events Events, Listeners? Camera, Listeners? Floor);
 }
