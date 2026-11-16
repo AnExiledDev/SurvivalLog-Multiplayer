@@ -349,6 +349,19 @@ internal static unsafe class BusTap
         if (dispatcher.source_1[entity] is { } keys && keys.ContainsKey(key)) AddIfOnSide(dispatcher, keys[key], key, side, found);
     }
 
+    /// <summary>The things, like a piece of furniture, that have a listener of their own for <paramref name="key"/>.</summary>
+    public static void FindEntitiesListening(int key, List<long> found)
+    {
+        found.Clear();
+
+        if (GameSingleton.Existing<EventDispatcher>() is not { } dispatcher) return;
+
+        foreach (var entity in dispatcher.source_1)
+        {
+            if (entity.Value is { } keys && keys.ContainsKey(key)) found.Add(entity.Key);
+        }
+    }
+
     /// <summary>
     /// Calls a listener with values from the other copy, without going through a tap. Returns false when the values
     /// don't fit its arguments or the game's code failed; the reason goes to the log.

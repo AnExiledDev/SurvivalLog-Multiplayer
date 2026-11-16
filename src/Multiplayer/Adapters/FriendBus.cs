@@ -32,6 +32,7 @@ internal sealed class FriendBus : IBusListener
     private readonly HashSet<(long Raise, string Listener)> _sent = new();
     private readonly Waiting[] _waiting = new Waiting[MostWaiting];
     private readonly List<nint> _found = new();
+    private readonly List<long> _entities = new();
     private int _lastToken;
     private int _failures;
     private bool _isAskedUpFront;
@@ -106,7 +107,8 @@ internal sealed class FriendBus : IBusListener
 
     /// <summary>
     /// Asks the host every question that takes nothing but the callback, so its answers are here before a screen first
-    /// asks. A question about one thing, like a robot or a box, goes the first time a screen asks it.
+    /// asks. That covers the questions to one piece of furniture, like a work table's, for the furniture already built.
+    /// A question with more in it, like which robot, goes the first time a screen asks it.
     /// </summary>
     private void AskUpFront()
     {
@@ -116,19 +118,27 @@ internal sealed class FriendBus : IBusListener
         {
             if (BusKeys.IsKeptHere(key) || BusKeys.IsAnsweredByHost(key)) continue;
 
-            BusTap.FindListeners(key, 0, ListenerSide.Logic, _found);
+            AskUpFront(key, 0);
+            BusTap.FindEntitiesListening(key, _entities);
 
-            foreach (var evt in _found) AskUpFront(key, evt);
+            foreach (var entity in _entities) AskUpFront(key, entity);
         }
     }
 
-    private void AskUpFront(int key, nint evt)
+    private void AskUpFront(int key, long entity)
     {
-        if (BusTap.CallableOf(evt) is not { } callable || callable.Method.Count != 1 || !callable.Method.HasCallback) return;
+        if (BusIds.Entity(entity, _toHost) is not { } hostEntity) return;
 
-        var question = new BusCall(key, 0, callable.Method.FullName, new BusValue[] { new CallbackValue(0) });
+        BusTap.FindListeners(key, entity, ListenerSide.Logic, _found);
 
-        if (_answers.Ask(question).IsNew) _questions.Add(question);
+        foreach (var evt in _found)
+        {
+            if (BusTap.CallableOf(evt) is not { } callable || callable.Method.Count != 1 || !callable.Method.HasCallback) continue;
+
+            var question = new BusCall(key, hostEntity, callable.Method.FullName, new BusValue[] { new CallbackValue(0) });
+
+            if (_answers.Ask(question).IsNew) _questions.Add(question);
+        }
     }
 
     /// <summary>
