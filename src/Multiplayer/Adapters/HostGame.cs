@@ -8,6 +8,7 @@ using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Multiplayer.Core;
 using UnityEngine;
+using BattleMain = GameCore.HotUpdate.Battle.BattleMain;
 using DailyLogClose = GameCore.HotUpdate.ReduxUI.Ac_DailySettlement_WebClose;
 using DailyLogOpen = GameCore.HotUpdate.ReduxUI.Ac_DailySettlement_WebOpen;
 using DailyLogScreen = GameCore.HotUpdate.ReduxUI.Reducer_Web_DailySettlement;
@@ -43,10 +44,14 @@ internal sealed class HostGame : IHostGame
     private const string SharingDailyLog = "sharing the end of day log with friends";
     private const string QuietingMapChange = "keeping a friend's map change from moving the host's view";
     private const string HidingFloorEvents = "keeping a friend's floor change from moving the host's camera";
+    private const string KeepingWorldGoing = "keeping the world running for friends while a screen is open";
 
     private static HostGame? _hosting;
     private static PatchKit? _hooks;
     private static bool _isWatchingSteps;
+
+    // True while the end of day log opens, the one screen besides the end of the run that stops the world for everyone.
+    private static bool _isDayEnding;
 
     /// <summary>Which hooked steps only work for the host, by the hooked method, worked out on first use.</summary>
     private static readonly Dictionary<MethodBase, HostOnlyStep> StepsByMethod = new();
@@ -110,6 +115,13 @@ internal sealed class HostGame : IHostGame
             postfix: nameof(ShareDailyLog), done: "hooked Reducer_Web_DailySettlement.RA_Open", consequence: "friends won't see the end of day log");
         hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Close), new[] { typeof(DailyLogClose), typeof(DailyLogState) },
             prefix: nameof(ShareDailyLogClosed), done: "hooked Reducer_Web_DailySettlement.RA_Close", consequence: "the end of day log may stay open on friends' screens");
+
+        hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState) },
+            prefix: nameof(StartDayEnd), finalizer: nameof(EndDayEnd), done: "marked the end of day log as a pause for everyone",
+            consequence: "with friends playing, the end of day log won't stop the world");
+        hooks.Patch(typeof(HostGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnPause), Type.EmptyTypes,
+            prefix: nameof(KeepWorldGoing), done: "hooked BattleLogicWorld.OnPause",
+            consequence: "a screen the host or a friend opens freezes every player until it closes");
 
         hooks.Patch(typeof(HostGame), typeof(ActionManager), StartCheck, new[] { typeof(AgentActionSource), typeof(AgentAction) },
             postfix: nameof(WaitForBusyFurniture), done: $"hooked ActionManager.{StartCheck}",
@@ -851,6 +863,32 @@ internal sealed class HostGame : IHostGame
     private static void ShareDailyLogClosed()
     {
         if (_hosting is { IsCurrent: true } hosting) hosting._logChanges.Add(new DailyLogClosed());
+    }
+
+    private static void StartDayEnd() => _isDayEnding = true;
+
+    private static void EndDayEnd() => _isDayEnding = false;
+
+    /// <summary>
+    /// Skips the world's pause while friends play, unless every player sees what paused it (see <see cref="WorldPause"/>).
+    /// The screen's close still tries to start the world again, which does nothing when it never stopped.
+    /// </summary>
+    private static bool KeepWorldGoing()
+    {
+        try
+        {
+            if (_hosting is not { IsCurrent: true } hosting) return true;
+
+            var isRunOver = GameSingleton.Existing<BattleMain>()?.IsGameOver == true;
+
+            return WorldPause.Allows(hasFriends: hosting._inUse.Count > 0, isDayEnding: _isDayEnding, isRunOver: isRunOver);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(KeepingWorldGoing, ex);
+
+            return true;
+        }
     }
 
     /// <summary>
