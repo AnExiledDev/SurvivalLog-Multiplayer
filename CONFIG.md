@@ -14,6 +14,7 @@ Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created t
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `Name` | blank | The name the host sees for you. Blank uses your Windows user name. The host keeps your character under this name, so joining again with the same name gets the same character back. Up to 32 letters. Read each time you press Join by IP. |
+| `ShareScreens` | `true` | Lets you use screens, storage and furniture in the host's game the way the host does, with each screen showing on your PC. The host has the setting too: when it's off on either side, a friend's screens stay closed and they get a message instead. A change applies right away. |
 
 ## Hosting
 
@@ -38,6 +39,7 @@ Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created t
 | 设置 | 默认值 | 作用 |
 | --- | --- | --- |
 | `Name` | 空 | 主机看到的你的名字。留空则使用 Windows 用户名。主机按这个名字保留你的角色，用同一个名字再次加入会拿回同一个角色。最多 32 个字。每次按「通过 IP 加入」时读取。 |
+| `ShareScreens` | `true` | 让你像主机一样使用主机游戏里的界面、储物和家具，界面显示在你自己的电脑上。主机也有这个设置：任何一方关闭后，朋友的界面不会打开，改为显示一条提示。修改会立刻生效。 |
 
 ## 开主机
 

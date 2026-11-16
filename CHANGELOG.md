@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.0
+
+- Friends can now use screens, storage and furniture in the host's game the way the host does. Each screen shows only on the PC of the player using it. A friend now sees their own bag and queue of actions, and only they see the "can't do that" messages for them. The new `ShareScreens` setting turns this off. The host and each friend have it.
+- The vehicle's trunk is shared, so anyone can put things in or take them out. Bags and gold stay with each player, and a change to someone's gold shows only on their screen.
+- Furniture, packages and robots the host's game makes after a friend joined now show for that friend, and so do items put down, picked up or rotting on the ground.
+- Friends now see the host's furniture at work: cooking bars, plant growth, the icons over a stove or a bed, and talk bubbles.
+- Everyone now hears the sounds of each other's actions, like chopping wood or cooking, louder the closer they are.
+- When the host's game unlocks something, like the map or power, it now unlocks for every friend too, with the message on their screen.
+- A screen or popup on one player's PC no longer stops the world for everyone. The end of day log and the end of the run still do.
+- A friend's end of day log now opens once, and the new day shows when the host closes it.
+- Friends' characters and their bags are now kept with the host's save, in a file next to it, so a friend gets them back after the host loads the run again.
+- Hosting now stays on through trips, the way home and loading another save. Friends' games go back to the title and join again by themselves once the new run has loaded. Anyone can start a trip or head home, and everyone goes.
+- The title screen has new Stop hosting and Leave multiplayer buttons, for a host waiting for the next run or a friend waiting to follow.
+- A friend whose character dies is now told, and joining again starts them with a new character. When the run ends, every friend is told why the world stopped.
+- A second friend with a name already in the game is now turned away and asked to pick a different `Name`.
+- A friend who leaves now stops what their character had queued.
+- The marks on queued items now clear for every player when the action is done. Before, a player's marks could stay.
+- Fixed the host's camera sometimes not following the host up or down the stairs after a friend's character took them.
+- Made for Survival Log 1.1.21271.
+
 ## 0.7.1
 
 - When a player uses furniture another player is already using, like the oven, their character now waits for its turn and starts once the other player is done. Before, one of the two players' queues stopped. Both queues now carry on, and the player who waits gets a message.
