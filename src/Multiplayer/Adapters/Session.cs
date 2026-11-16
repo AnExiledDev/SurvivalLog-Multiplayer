@@ -424,6 +424,7 @@ internal sealed class Session
                     RefuseReason.Full => Text.T("The host's game is full.", "主机的游戏已满。"),
                     RefuseReason.NoCharacter => Text.T("The host's game couldn't make a character for you.", "主机的游戏无法为你创建角色。"),
                     RefuseReason.NoSave => Text.T("The host's game couldn't save, so there was nothing to send.", "主机的游戏无法存档，所以没有可发送的存档。"),
+                    RefuseReason.NameTaken => Text.T($"Someone named {PlayerName()} is already in the host's game. Set a different Name in Multiplayer's settings, or try again in a moment if you just lost your connection.", $"主机的游戏里已经有名叫「{PlayerName()}」的玩家。请在多人联机的设置里换一个名字；如果你刚刚掉线，请稍后再试。"),
                     _ => Text.T("The host turned you away.", "主机拒绝了你。"),
                 };
 

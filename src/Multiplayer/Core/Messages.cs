@@ -32,6 +32,9 @@ public enum RefuseReason : byte
 
     /// <summary>The host's game couldn't save, so there was nothing to send.</summary>
     NoSave = 5,
+
+    /// <summary>A friend with the same name is already in. The name is how each friend gets their character back.</summary>
+    NameTaken = 6,
 }
 
 /// <summary>One piece of the host's save, starting <paramref name="Offset"/> bytes in. Pieces come in order.</summary>

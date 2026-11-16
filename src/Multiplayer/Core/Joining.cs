@@ -13,10 +13,14 @@ public static class Joining
     public const int ChunkBytes = 32 * 1024;
 
     /// <summary>Why the host turns <paramref name="hello"/> away, or null to let them in. Versions must match exactly.</summary>
-    public static Refuse? Answer(Hello hello, string modVersion, string gameBuild, bool isFull)
+    public static Refuse? Answer(Hello hello, string modVersion, string gameBuild, bool isNameTaken, bool isFull)
     {
         if (hello.ModVersion != modVersion) return new Refuse(RefuseReason.DifferentModVersion, modVersion);
         if (hello.GameBuild != gameBuild) return new Refuse(RefuseReason.DifferentGameBuild, gameBuild);
+
+        // Checked before Full: a friend coming back before their dropped connection timed out still fills a place,
+        // and should hear to wait a moment, not that the game is full.
+        if (isNameTaken) return new Refuse(RefuseReason.NameTaken, "");
         if (isFull) return new Refuse(RefuseReason.Full, "");
 
         return null;

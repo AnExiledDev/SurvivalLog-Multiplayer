@@ -57,6 +57,42 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void A_second_friend_with_a_name_already_in_is_turned_away_so_each_keeps_their_character()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Heard(Bob, HelloFrom("Ann"), now: 1001);
+
+        Assert.Equal(RefuseReason.NameTaken, Assert.Single(_link.To<Refuse>(Bob)).Reason);
+        Assert.Equal(Ann, Assert.Single(host.Friends).Player);
+    }
+
+    [Fact]
+    public void A_name_is_free_again_once_its_friend_left()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Heard(Ann, Bytes(new Bye()), now: 1001);
+
+        host.Heard(Bob, HelloFrom("Ann"), now: 1002);
+
+        Assert.Single(_link.To<Welcome>(Bob));
+    }
+
+    [Fact]
+    public void A_friend_joining_again_on_the_same_connection_keeps_their_name()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1001);
+
+        Assert.Empty(_link.To<Refuse>(Ann));
+        Assert.Equal(2, _link.To<Welcome>(Ann).Count);
+    }
+
+    [Fact]
     public void A_full_game_refuses_the_next_friend()
     {
         var host = Host(mostFriends: 1);

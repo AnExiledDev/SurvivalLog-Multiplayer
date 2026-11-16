@@ -444,7 +444,7 @@ public sealed class HostSession
         // Joining again after a crash: they start over with the character they had.
         if (_friends.TryGetValue(player, out var old)) Remove(old, "joined again");
 
-        var refuse = Joining.Answer(hello, _modVersion, _gameBuild, isFull: _friends.Count >= MostFriends);
+        var refuse = Joining.Answer(hello, _modVersion, _gameBuild, isNameTaken: IsNameTaken(hello.Name), isFull: _friends.Count >= MostFriends);
 
         if (refuse is not null)
         {
@@ -473,6 +473,17 @@ public sealed class HostSession
 
         _link.Send(player, Protocol.Encode(new Welcome(body.Value, save.Length, Joining.Hash(save))), isReliable: true);
         _log($"{hello.Name} joined as character {body.Value}; sending a save of {save.Length} bytes");
+    }
+
+    /// <summary>Two friends with one name would both be given the character kept under it.</summary>
+    private bool IsNameTaken(string name)
+    {
+        foreach (var friend in _friends.Values)
+        {
+            if (string.Equals(friend.Name, name, StringComparison.Ordinal)) return true;
+        }
+
+        return false;
     }
 
     /// <summary>Sends <paramref name="friend"/> each friend's character it doesn't have yet, including the friend's.</summary>
