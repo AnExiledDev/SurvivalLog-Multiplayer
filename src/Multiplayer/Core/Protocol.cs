@@ -40,9 +40,11 @@ public static class Protocol
         ScreenSharing = 26,
         BusQuestions = 27,
         BusAnswer = 28,
+        AgentMade = 29,
         Ping = 30,
         Pong = 31,
         Bye = 32,
+        AgentGone = 33,
     }
 
     private enum ShowKind : byte
@@ -136,6 +138,18 @@ public static class Protocol
                 wire.Byte((byte)Kind.AgentBytes);
                 wire.VarInt(agent.Agent);
                 wire.Bytes(agent.Save);
+                break;
+
+            case AgentMade made:
+                wire.Byte((byte)Kind.AgentMade);
+                wire.VarInt(made.Agent);
+                wire.Byte((byte)made.Kind);
+                wire.Bytes(made.Save);
+                break;
+
+            case AgentGone gone:
+                wire.Byte((byte)Kind.AgentGone);
+                wire.VarInt(gone.Agent);
                 break;
 
             case Needs needs:
@@ -271,6 +285,8 @@ public static class Protocol
             Kind.Poses => new Poses(wire.Int(), ReadPoses(wire)),
             Kind.Shows => new Shows(wire.Int(), ReadShows(wire)),
             Kind.AgentBytes => new AgentBytes(wire.VarInt(), wire.Bytes()),
+            Kind.AgentMade => new AgentMade(wire.VarInt(), ReadMadeKind(wire), wire.Bytes()),
+            Kind.AgentGone => new AgentGone(wire.VarInt()),
             Kind.Needs => new Needs(wire.VarInt(), ReadNeeds(wire)),
             Kind.TimeOfDay => new TimeOfDay(wire.Int(), wire.Int(), wire.Int()),
             Kind.Zombies => new Zombies(ReadZombies(wire)),
@@ -307,6 +323,15 @@ public static class Protocol
         var kind = (NoticeKind)wire.Byte();
 
         if (!Enum.IsDefined(kind)) throw new WireException($"notice kind {(byte)kind} is not one this version knows");
+
+        return kind;
+    }
+
+    private static MadeKind ReadMadeKind(WireReader wire)
+    {
+        var kind = (MadeKind)wire.Byte();
+
+        if (!Enum.IsDefined(kind)) throw new WireException($"made kind {(byte)kind} is not one this version knows");
 
         return kind;
     }

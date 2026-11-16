@@ -33,6 +33,10 @@ public class ProtocolTests
         new Poses(0, Array.Empty<AgentPose>()),
         new Shows(2_000_000_000, EveryShow),
         new AgentBytes(7, new byte[] { 1, 2, 3, 4 }),
+        new AgentMade(3_000_000_000_001L, MadeKind.Furniture, new byte[] { 9, 0, 255 }),
+        new AgentMade(-4, MadeKind.Package, Array.Empty<byte>()),
+        new AgentMade(12, MadeKind.Robot, new byte[] { 1 }),
+        new AgentGone(3_000_000_000_001L),
         new Needs(3_000_000_000_001L, new[] { new Need(1, 87_500, -1_200), new Need(104, 100_000, 25_000), new Need(5, 0, 0) }),
         new Needs(7, Array.Empty<Need>()),
         new TimeOfDay(51, 86_399, 17),
@@ -157,6 +161,12 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void A_made_kind_from_a_newer_version_is_unreadable()
+    {
+        Assert.IsType<Unreadable>(Protocol.Decode(new byte[] { 29, 2, 99, 0 }));
+    }
+
+    [Fact]
     public void A_show_event_kind_from_a_newer_version_is_unreadable()
     {
         Assert.IsType<Unreadable>(Protocol.Decode(new byte[] { 11, 0, 1, 99, 0 }));
@@ -198,6 +208,12 @@ public class ProtocolTests
             case (AgentBytes agent, AgentBytes back):
                 Assert.Equal(agent.Agent, back.Agent);
                 Assert.Equal(agent.Save, back.Save);
+                break;
+
+            case (AgentMade made, AgentMade back):
+                Assert.Equal(made.Agent, back.Agent);
+                Assert.Equal(made.Kind, back.Kind);
+                Assert.Equal(made.Save, back.Save);
                 break;
 
             case (Poses poses, Poses back):

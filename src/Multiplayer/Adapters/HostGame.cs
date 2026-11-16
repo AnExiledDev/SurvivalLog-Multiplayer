@@ -95,6 +95,7 @@ internal sealed class HostGame : IHostGame
     {
         _hooks = hooks;
 
+        WorldWatch.Apply(hooks);
         hooks.Patch(typeof(HostGame), typeof(UserComponent), nameof(UserComponent.SetMapConfigId), new[] { typeof(int), typeof(bool) },
             prefix: nameof(QuietFriendMapChange), done: "hooked UserComponent.SetMapConfigId", consequence: "a friend changing map may move the host's view");
 
@@ -156,6 +157,7 @@ internal sealed class HostGame : IHostGame
 
         Bodies.Use(agents);
         WatchSteps(log);
+        WorldWatch.Start(log);
         _hosting = new HostGame(log, tell, Game.WorldPointer);
 
         return _hosting;
@@ -170,7 +172,10 @@ internal sealed class HostGame : IHostGame
         ShowRelay.Sink = null;
         OtherPlayers.Clear();
 
-        if (_hosting == this) _hosting = null;
+        if (_hosting != this) return;
+
+        WorldWatch.Stop();
+        _hosting = null;
     }
 
     /// <summary>Sends what changed since last frame to every friend who has the save. Call it once a frame.</summary>
@@ -182,6 +187,7 @@ internal sealed class HostGame : IHostGame
         ShareScreensWhileSending(isSending);
         LetGoOfFriends();
         ReportOthers(session, now);
+        WorldWatch.Frame(session);
 
         if (!isSending)
         {

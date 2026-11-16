@@ -10,6 +10,7 @@ public sealed class FriendWorld
 {
     private readonly Dictionary<long, PoseTrack> _tracks = new();
     private readonly Queue<AgentBytes> _newBodies = new();
+    private readonly Queue<Message> _changes = new();
     private readonly Queue<NoticeKind> _notices = new();
     private readonly Queue<Message> _bus = new();
     private TimeOfDay? _time;
@@ -71,6 +72,15 @@ public sealed class FriendWorld
 
     /// <summary>A friend's character from the host, waiting for the friend's copy to make it.</summary>
     public void Heard(AgentBytes agent) => _newBodies.Enqueue(agent);
+
+    /// <summary>Something the host's world made, waiting for the friend's copy to make it too.</summary>
+    public void Heard(AgentMade made) => _changes.Enqueue(made);
+
+    /// <summary>Something the host's world took away, waiting for the friend's copy to take it away too.</summary>
+    public void Heard(AgentGone gone) => _changes.Enqueue(gone);
+
+    /// <summary>The oldest thing made or taken away that the friend's copy hasn't done yet, or null when none waits.</summary>
+    public Message? TakeChange() => _changes.Count > 0 ? _changes.Dequeue() : null;
 
     /// <summary>The friends' characters that arrived since the last call, in the order they came.</summary>
     public List<AgentBytes> TakeNewBodies()

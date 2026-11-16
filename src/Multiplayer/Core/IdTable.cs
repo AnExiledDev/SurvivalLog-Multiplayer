@@ -13,6 +13,9 @@ public sealed class IdTable
 
     public int Count => _toLocal.Count;
 
+    /// <summary>Every host id with the id the friend's copy has for it.</summary>
+    public IReadOnlyDictionary<long, long> HostToLocal => _toLocal;
+
     /// <summary>Pairs a host id with a local one. Either one's old pair is forgotten, so each id has at most one partner.</summary>
     public void Add(long host, long local)
     {

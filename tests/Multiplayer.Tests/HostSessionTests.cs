@@ -521,6 +521,72 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void Something_the_host_made_goes_straight_to_a_friend_who_has_the_save()
+    {
+        var host = Host();
+
+        Join(host, Ann, "Ann");
+        _link.Take();
+        host.WorldChanged(new AgentGone(40));
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(new AgentGone(40), sent.Message);
+        Assert.True(sent.IsReliable);
+    }
+
+    [Fact]
+    public void A_friend_still_getting_the_save_gets_what_changed_after_it_in_order()
+    {
+        var host = Host();
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        host.WorldChanged(new AgentMade(40, MadeKind.Package, new byte[] { 1 }));
+        host.WorldChanged(new AgentGone(40));
+
+        Assert.Empty(_link.To<AgentGone>(Ann));
+
+        while (!host.Friends.Single().HasSave) host.Tick(1000);
+        host.Tick(1000);
+
+        var order = _link.To<Message>(Ann).Where(m => m is SaveChunk or AgentMade or AgentGone).ToList();
+        Assert.All(order.SkipLast(2), m => Assert.IsType<SaveChunk>(m));
+        Assert.IsType<AgentMade>(order[^2]);
+        Assert.Equal(new AgentGone(40), order[^1]);
+    }
+
+    [Fact]
+    public void A_change_right_after_the_last_piece_of_the_save_still_comes_after_the_ones_held_for_it()
+    {
+        var host = Host();
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        host.WorldChanged(new AgentMade(40, MadeKind.Furniture, new byte[] { 1 }));
+
+        while (!host.Friends.Single().HasSave) host.Tick(1000);
+        host.WorldChanged(new AgentGone(40));
+
+        var changes = _link.To<Message>(Ann).Where(m => m is AgentMade or AgentGone).ToList();
+        Assert.Equal(2, changes.Count);
+        Assert.IsType<AgentMade>(changes[0]);
+        Assert.Equal(new AgentGone(40), changes[1]);
+    }
+
+    [Fact]
+    public void What_was_held_for_a_friend_goes_out_only_once()
+    {
+        var host = Host();
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        host.WorldChanged(new AgentGone(40));
+
+        while (!host.Friends.Single().HasSave) host.Tick(1000);
+        host.Tick(1000);
+        host.Tick(1000);
+
+        Assert.Single(_link.To<AgentGone>(Ann));
+    }
+
+    [Fact]
     public void A_host_that_cannot_make_a_character_refuses_the_friend()
     {
         var host = Host();

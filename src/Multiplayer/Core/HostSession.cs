@@ -84,6 +84,9 @@ public sealed class Friend
     /// <summary>The friends' characters this friend was sent, since they aren't in the save.</summary>
     internal HashSet<long> Shared { get; } = new();
 
+    /// <summary>What the host's world made or took away while the save was still going out, sent right after it.</summary>
+    internal List<byte[]> AfterSave { get; } = new();
+
     internal double LastHeard { get; set; }
 }
 
@@ -271,6 +274,7 @@ public sealed class HostSession
                 continue;
             }
 
+            SendAfterSave(friend);
             ShareBodies(friend);
             TellSharing(friend);
 
@@ -278,6 +282,35 @@ public sealed class HostSession
 
             if (isStatusDue) SendStatus(friend, time);
         }
+    }
+
+    /// <summary>
+    /// Sends a change to the host's world to every friend, and keeps it for each friend whose save is still going out:
+    /// that save was made before the change.
+    /// </summary>
+    public void WorldChanged(Message change)
+    {
+        var bytes = Protocol.Encode(change);
+
+        foreach (var friend in _friends.Values)
+        {
+            if (!friend.HasSave)
+            {
+                friend.AfterSave.Add(bytes);
+                continue;
+            }
+
+            // The last piece of the save may have gone out since the last tick, so what was held goes first.
+            SendAfterSave(friend);
+            _link.Send(friend.Player, bytes, isReliable: true);
+        }
+    }
+
+    private void SendAfterSave(Friend friend)
+    {
+        foreach (var bytes in friend.AfterSave) _link.Send(friend.Player, bytes, isReliable: true);
+
+        friend.AfterSave.Clear();
     }
 
     /// <summary>Sends a message to every friend who has the whole save.</summary>

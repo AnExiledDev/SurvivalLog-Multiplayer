@@ -169,6 +169,13 @@ public sealed class FriendSession
             case AgentBytes agent when State is FriendState.Loading or FriendState.Playing:
                 World.Heard(agent);
                 break;
+            // The same goes for what the host's world made or took away after the save was made.
+            case AgentMade made when State is FriendState.Loading or FriendState.Playing:
+                World.Heard(made);
+                break;
+            case AgentGone gone when State is FriendState.Loading or FriendState.Playing:
+                World.Heard(gone);
+                break;
             case Pong pong:
                 RoundTripSeconds = unchecked(Stamp(now) - pong.Stamp) / 1000.0;
                 break;

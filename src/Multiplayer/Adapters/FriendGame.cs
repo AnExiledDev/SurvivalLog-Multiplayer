@@ -333,6 +333,9 @@ internal sealed class FriendGame : IFriendGame
         world._IsUpdate_k__BackingField = false;
 
         if (session.World.HasNewBodies) MakeBodies(session, agents);
+
+        CopyChanges(session.World, agents);
+
         if (_mine == 0) TakeSeat(session, agents);
         if (_mine != 0) FollowHost(session.World, world, agents);
         if (session.World.TakeZombies() is { } zombies) FollowZombies(session.World, zombies, agents, now);
@@ -413,6 +416,82 @@ internal sealed class FriendGame : IFriendGame
         _ids.Add(body.Agent, made.InstanceId);
         _missing.Remove(body.Agent);
         _log($"Made the host's character {body.Agent} here as {made.InstanceId}");
+    }
+
+    /// <summary>
+    /// Makes or takes away what the host's world did after its save went out. The game's events that go with it run
+    /// here and are never sent to the host, which did all this already.
+    /// </summary>
+    private void CopyChanges(FriendWorld world, AgentManager agents)
+    {
+        while (world.TakeChange() is { } change)
+        {
+            _isMirroring = true;
+
+            try
+            {
+                Copy(world, agents, change);
+            }
+            catch (Exception ex)
+            {
+                _log($"Couldn't copy {change.GetType().Name} from the host: {ex}");
+            }
+            finally
+            {
+                _isMirroring = false;
+            }
+        }
+    }
+
+    private void Copy(FriendWorld world, AgentManager agents, Message change)
+    {
+        switch (change)
+        {
+            case AgentMade made:
+                Make(agents, made);
+                break;
+            case AgentGone gone:
+                TakeAway(world, agents, gone.Agent);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(change), change, "not something made or taken away");
+        }
+    }
+
+    /// <summary>Makes what the host made, or loads it over the one here when the save already had it.</summary>
+    private void Make(AgentManager agents, AgentMade made)
+    {
+        var save = MemoryPackToolsExpand.DeserializeObject<AgentSave>(new Il2CppStructArray<byte>(made.Save));
+
+        if (save == null)
+        {
+            _log($"{made.Kind} {made.Agent} from the host can't be read");
+            return;
+        }
+
+        var here = _ids.Local(made.Agent) is { } known && agents.GetAgent(known) is { } existing ? existing : AgentCopies.Make(agents, made.Kind, save);
+
+        if (here == null)
+        {
+            _log($"The game made no {made.Kind} for {made.Agent} from the host");
+            return;
+        }
+
+        Game.LoadOnto(here, save, _ids.HostToLocal);
+        _ids.Add(made.Agent, here.InstanceId);
+        _missing.Remove(made.Agent);
+    }
+
+    /// <summary>The host took something away. Its id stays known, so an animation for it that comes later still finds it.</summary>
+    private void TakeAway(FriendWorld world, AgentManager agents, long host)
+    {
+        _puppets.Remove(host);
+        _missing.Remove(host);
+        world.Forget(host);
+
+        if (_ids.Local(host) is not { } local || agents.GetAgent(local) is not { } here) return;
+
+        if (!AgentCopies.Remove(agents, here)) _log($"The host took away {host}, which is something else here, so it stays");
     }
 
     /// <summary>Once the friend's character is here, the friend plays it instead of the host's character.</summary>

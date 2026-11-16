@@ -347,6 +347,41 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void What_the_host_made_and_took_away_while_the_save_loads_waits_in_order()
+    {
+        var friend = Ask();
+
+        Receive(friend, SaveBytes);
+        friend.Heard(HostId, Bytes(new AgentMade(40, MadeKind.Robot, new byte[] { 5 })), now: 1000);
+        friend.Heard(HostId, Bytes(new AgentGone(12)), now: 1000);
+
+        Assert.Equal(40, Assert.IsType<AgentMade>(friend.World.TakeChange()).Agent);
+        Assert.Equal(new AgentGone(12), friend.World.TakeChange());
+        Assert.Null(friend.World.TakeChange());
+    }
+
+    [Fact]
+    public void What_the_host_made_reaches_a_friend_who_is_playing()
+    {
+        var friend = Playing(Ask());
+
+        friend.Heard(HostId, Bytes(new AgentGone(12)), now: 1000);
+
+        Assert.Equal(new AgentGone(12), friend.World.TakeChange());
+    }
+
+    [Fact]
+    public void A_change_heard_before_the_whole_save_arrived_is_ignored()
+    {
+        var friend = Ask();
+
+        friend.Heard(HostId, Bytes(WelcomeFor(SaveBytes)), now: 1000);
+        friend.Heard(HostId, Bytes(new AgentGone(12)), now: 1000);
+
+        Assert.Null(friend.World.TakeChange());
+    }
+
+    [Fact]
     public void Orders_go_to_the_host_on_the_reliable_channel_once_playing()
     {
         var friend = Playing(Ask());

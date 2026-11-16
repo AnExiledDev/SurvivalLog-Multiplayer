@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -142,5 +143,22 @@ internal static class Game
         save._NewInstanceId_k__BackingField = body.InstanceId;
         ids.Add(save._SaveInstanceId_k__BackingField, body.InstanceId);
         body.LoadGame(save, ids);
+    }
+
+    /// <summary>
+    /// Loads something saved on the host over <paramref name="agent"/>, keeping the id it has here. <paramref name="known"/>
+    /// pairs host ids with ids here, as the game's load does, so what the save points at, like a robot's dock, is found.
+    /// </summary>
+    public static void LoadOnto(BaseAgent agent, AgentSave save, IReadOnlyDictionary<long, long> known)
+    {
+        var ids = new Il2CppSystem.Collections.Generic.Dictionary<long, long>();
+        var saved = save._SaveInstanceId_k__BackingField;
+
+        foreach (var pair in known) ids.Add(pair.Key, pair.Value);
+
+        if (!ids.ContainsKey(saved)) ids.Add(saved, agent.InstanceId);
+
+        save._NewInstanceId_k__BackingField = agent.InstanceId;
+        agent.LoadGame(save, ids);
     }
 }

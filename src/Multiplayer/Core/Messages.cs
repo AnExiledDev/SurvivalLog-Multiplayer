@@ -48,6 +48,26 @@ public sealed record Shows(int HostMs, IReadOnlyList<ShowEvent> Events) : Messag
 /// <summary>One character as the game saves it, for a friend's copy to load over its own.</summary>
 public sealed record AgentBytes(long Agent, byte[] Save) : Message;
 
+/// <summary>The kinds of things the host's world makes while friends play, each made a different way.</summary>
+public enum MadeKind
+{
+    Furniture = 1,
+
+    /// <summary>A package in the yard, waiting to be put in.</summary>
+    Package = 2,
+
+    Robot = 3,
+}
+
+/// <summary>
+/// Something the host's world made after a friend's save went out, like a piece of furniture just put in, as the game
+/// saves it. A friend's copy makes the same thing, or loads this over the one it has.
+/// </summary>
+public sealed record AgentMade(long Agent, MadeKind Kind, byte[] Save) : Message;
+
+/// <summary>Something the host's world took away, like furniture packed up or a robot called back to its dock.</summary>
+public sealed record AgentGone(long Agent) : Message;
+
 /// <summary>
 /// A character's needs on the host: food, mood, stamina, health and vitality, and the most each can be. The host's
 /// game runs them, so a friend's bars show these.
