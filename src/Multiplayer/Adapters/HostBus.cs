@@ -47,6 +47,7 @@ internal sealed unsafe class HostBus : IBusListener
     private readonly Dictionary<long, int> _sentSides = new();
     private readonly List<long> _gone = new();
     private readonly List<nint> _found = new();
+    private readonly List<uint> _held = new();
     private readonly List<Callable> _matched = new();
     private readonly HashSet<(nint Method, nint Target)> _ran = new();
     private readonly HashSet<string> _missed = new();
@@ -119,6 +120,9 @@ internal sealed unsafe class HostBus : IBusListener
 
     public bool Heard(TappedListener listener, BusArgs args)
     {
+        // A listener that answers through a callback runs here, since the code that raised the event waits for the answer.
+        if (listener.Method.HasCallback) return true;
+
         var side = SideOf(listener.Side);
         Span<long> numbers = stackalloc long[MostNumbers];
         numbers[0] = listener.Entity;
@@ -159,9 +163,25 @@ internal sealed unsafe class HostBus : IBusListener
 
     private void RunCall(long body, BusCall call, GameValues.CallbackMaker callbacks)
     {
-        _found.Clear();
-        _matched.Clear();
         BusTap.FindListeners(call.Key, call.Entity, ListenerSide.Logic, _found);
+
+        // Held so a listener that takes another off can't let the game free it before its turn.
+        BusTap.Hold(_found, _held);
+
+        try
+        {
+            RunMatching(body, call, callbacks);
+        }
+        finally
+        {
+            BusTap.Release(_held);
+        }
+    }
+
+    /// <summary>Runs the listeners found for <paramref name="call"/> whose method is the one the friend's copy named.</summary>
+    private void RunMatching(long body, BusCall call, GameValues.CallbackMaker callbacks)
+    {
+        _matched.Clear();
 
         var isFriendsOwn = false;
 

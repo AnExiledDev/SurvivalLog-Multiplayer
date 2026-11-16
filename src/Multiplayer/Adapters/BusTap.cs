@@ -408,6 +408,19 @@ internal static unsafe class BusTap
         }
     }
 
+    /// <summary>Holds each of <paramref name="found"/> until <see cref="Release"/>, so the game can't free it meanwhile.</summary>
+    public static void Hold(List<nint> found, List<uint> held)
+    {
+        foreach (var evt in found) held.Add(il2cpp_gchandle_new(evt, false));
+    }
+
+    public static void Release(List<uint> held)
+    {
+        foreach (var handle in held) il2cpp_gchandle_free(handle);
+
+        held.Clear();
+    }
+
     private static bool ShouldRun(TappedListener listener, long* args)
     {
         if (_listener is not { } handler) return true;
