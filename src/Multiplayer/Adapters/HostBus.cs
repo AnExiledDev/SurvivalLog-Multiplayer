@@ -25,6 +25,7 @@ internal sealed unsafe class HostBus : IBusListener
     private const string RunNodeInfo = "NativeMethodInfoPtr_RunBtNode_Public_Virtual_Void_BtNode_EffectBtArgs_0";
     private const string UpdateNodeInfo = "NativeMethodInfoPtr_UpdateNode_Public_Virtual_Void_BtConfig_EffectBtArgs_Single_Single_0";
     private const string NoWindow = "screens can't be shared";
+    private const string GoldForEveryone = "a change to one player's gold can show on every player's screen";
 
     // Private in the game, so they are hooked by name.
     private const string QueueStep = "TryRecalibrateCrossFloorOnDequeue";
@@ -491,6 +492,13 @@ internal sealed unsafe class HostBus : IBusListener
             new[] { typeof(long), typeof(Vector3), typeof(Quaternion), typeof(Config_Action) },
             prefix: nameof(EnterAction), finalizer: nameof(LeaveHook), done: "hooked ActionComponent.PlayAction", consequence: NoWindow);
         var areEffectsHooked = HookEffects(log);
+
+        // Each character has its own gold. A day's reward or a bill changes it outside that character's turn, and the
+        // game sends only the new total, not whose gold it is, so without these every player's screen would show it.
+        hooks.Patch(typeof(HostBus), typeof(LeadingRole), nameof(LeadingRole.AddGold), new[] { typeof(int) },
+            prefix: nameof(EnterCharacter), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.AddGold for screens", consequence: GoldForEveryone);
+        hooks.Patch(typeof(HostBus), typeof(LeadingRole), nameof(LeadingRole.SyncGold), new[] { typeof(int) },
+            prefix: nameof(EnterCharacter), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.SyncGold for screens", consequence: GoldForEveryone);
 
         _isHooked = isWorldHooked && isStepHooked && isQueueHooked && isCharacterHooked && isActionHooked && areEffectsHooked;
 
