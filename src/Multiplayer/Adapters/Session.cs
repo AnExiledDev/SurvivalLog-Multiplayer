@@ -116,7 +116,7 @@ internal sealed class Session
             return;
         }
 
-        var game = HostGame.Start(_log);
+        var game = HostGame.Start(_log, _tellInfo);
 
         if (game == null)
         {

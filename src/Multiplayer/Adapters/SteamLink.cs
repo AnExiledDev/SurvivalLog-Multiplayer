@@ -56,7 +56,8 @@ internal sealed unsafe class SteamLink : IHostLink
     public void Send(ulong player, byte[] bytes, bool isReliable)
     {
         var to = Identity.For(player);
-        var flags = (isReliable ? SendReliable : SendNoNagle) | SendAutoRestartBrokenSession;
+        // Every message goes out at once instead of waiting a moment to share a packet, so moves and animations arrive on time.
+        var flags = (isReliable ? SendReliable : 0) | SendNoNagle | SendAutoRestartBrokenSession;
         int result;
 
         fixed (byte* data = bytes) result = SteamAPI_ISteamNetworkingMessages_SendMessageToUser(_messages, ref to, data, (uint)bytes.Length, flags, Channel);

@@ -55,6 +55,7 @@ public class ProtocolTests
         new DailyLogClosed(),
         new Notice(NoticeKind.ScreenNotShared),
         new Notice(NoticeKind.PopupNotShared),
+        new Notice(NoticeKind.WaitingForTurn),
     };
 
     public static TheoryData<Message> Messages()

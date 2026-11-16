@@ -2,7 +2,7 @@
 
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-**Multiplayer is early in development.** Version 0.7.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
+**Multiplayer is early in development.** Version 0.7.1 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 ## How to play
 
@@ -18,6 +18,7 @@ How it works:
 - The friend plays a copy of the host's save, kept apart from their own saves. It never shows in their save list or replaces their Continue, and it's deleted once they're back at the title.
 - Everyone needs the same version of Multiplayer and of the game. A friend on a different version is told which one the host has.
 - A friend who joins again with the same `Name` gets the same character back, as long as the host is still in that run.
+- Only one player can use a piece of furniture at a time. A player who goes to use furniture someone else is using gets a message, and their character waits until it's free.
 - Anyone can use the speed buttons and the pause key, and the speed changes for everyone. The host can turn this off with `FriendsChangeSpeed`.
 - The end of day log shows for everyone. Only the host can close it.
 
@@ -40,7 +41,9 @@ Windows may ask whether to let the game through the firewall. Either answer work
 - Apart from zombies, a friend doesn't see anything that appears in the host's world after they joined.
 - A zombie that runs off stays on a friend's screen for a few seconds, then fades out.
 - On a friend's screen, the list of queued actions stays empty and their bag doesn't change.
-- Screens that furniture opens, like the oven's, only open for the host. A friend who uses one gets a message and their character stops.
+- Furniture screens, like storage and the oven, only open for the host. A friend who uses one gets a message, and their character moves on to the next thing in their queue.
+- A few screens still open on the host's game when a friend uses them, and the friend's character gets stuck: the workbench drawer, a vehicle's trunk, the pawn shop, the live stream and a few others.
+- When a friend changes map, the host's screen can fade to black for a moment.
 - Story popups and the screens after the end of day log only show for the host.
 - A friend's character stays in the host's run after they leave, and isn't kept in the host's save.
 - Joining over Steam.
@@ -73,11 +76,13 @@ dotnet build src/Multiplayer -c Release -p:GameDir="C:\path\to\Survival Log" -p:
 
 `GameDir` is the game folder. The default in the project file is a local path you will almost certainly need to override. The output DLL is at `src\Multiplayer\bin\Release\Multiplayer.dll`.
 
-The unit tests cover the messages, the local network connection, joining, and how characters move between updates from the host, and need nothing from the game:
+The unit tests cover the messages, the local network connection, joining, how characters move between updates from the host, and taking turns at furniture:
 
 ```
 dotnet test tests/Multiplayer.Tests
 ```
+
+The tests marked `GameBuild` also check the mod's list of furniture screens against the game's `HotUpdate.dll`. They look for it in a `game-ref\BepInEx\interop` folder above the repo, a copy of the game's `BepInEx\interop` folder. Without one, leave them out with `--filter Category!=GameBuild`.
 
 ## License
 

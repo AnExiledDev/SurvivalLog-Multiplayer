@@ -144,6 +144,9 @@ public enum NoticeKind : byte
 
     /// <summary>The friend used something that shows a story popup, which only opens on the host's screen.</summary>
     PopupNotShared = 2,
+
+    /// <summary>The friend's character is waiting for furniture another player is using.</summary>
+    WaitingForTurn = 3,
 }
 
 /// <summary>

@@ -15,6 +15,15 @@ public sealed class FriendWorld
     private Needs? _needs;
     private Zombies? _zombies;
 
+    /// <summary>
+    /// The latest host time shown so far. A pose for a moment before it came too late: its character stood still
+    /// waiting for it, then jumped.
+    /// </summary>
+    private double _shownUpTo = double.NegativeInfinity;
+
+    private int _posesHeard;
+    private int _posesLate;
+
     public HostClock Clock { get; } = new();
 
     public ShowQueue Shows { get; } = new();
@@ -25,6 +34,19 @@ public sealed class FriendWorld
     /// <summary>True when friends' characters arrived that the friend's copy hasn't made yet.</summary>
     public bool HasNewBodies => _newBodies.Count > 0;
 
+    /// <summary>How many pose messages arrived, how many came too late, and how far behind the host the world is shown.</summary>
+    public PoseTiming Timing => new(_posesHeard, _posesLate, Clock.BehindSeconds);
+
+    /// <summary>The host time to show the world at now, or null before the host was heard.</summary>
+    public double? ShowTime(double now)
+    {
+        var shown = Clock.ShowTime(now);
+
+        if (shown is { } time) _shownUpTo = time;
+
+        return shown;
+    }
+
     /// <summary>The poses heard for <paramref name="agent"/>, or null when none were.</summary>
     public PoseTrack? Track(long agent) => _tracks.GetValueOrDefault(agent);
 
@@ -33,6 +55,10 @@ public sealed class FriendWorld
         Clock.Heard(poses.HostMs, now);
 
         var time = poses.HostMs / 1000.0;
+
+        _posesHeard++;
+
+        if (time < _shownUpTo) _posesLate++;
 
         foreach (var agent in poses.Agents)
         {

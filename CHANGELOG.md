@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1
+
+- When a player uses furniture another player is already using, like the oven, their character now waits for its turn and starts once the other player is done. Before, one of the two players' queues stopped. Both queues now carry on, and the player who waits gets a message.
+- Characters on a friend's screen now move smoothly. Before, they could stop and jump while walking, more often on a slow network. On a slow network the friend's screen now runs a little further behind the host's to stay smooth.
+- A friend who uses storage, the oven or most other furniture with a screen no longer gets stuck. 0.7.0 missed most of these screens, so they still opened on the host's game. Now the screen stays closed on the host's game, the friend gets a message, and their character moves on to the next thing in their queue. A few screens are still missed, like the workbench drawer and a vehicle's trunk.
+- The log line every half minute now also counts the character updates a friend's game heard, how many came too late, and how far behind the host the friend's screen runs.
+- Made for Survival Log 1.1.21271.
+
 ## 0.7.0
 
 - Friends can now use the speed buttons and the pause key, and the speed changes for everyone. The host can turn this off with the new `FriendsChangeSpeed` setting.

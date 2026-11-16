@@ -55,4 +55,51 @@ public class FriendScreensTests
     {
         Assert.Null(FriendScreens.NoticeFor(HostOnlyStep.None));
     }
+
+    [Theory]
+    [InlineData("AE_OpenBag")]
+    [InlineData("AE_OpenCookingPanel")]
+    [InlineData("AE_OpenTrashCanPanel")]
+    [InlineData("AE_TriggerUI")]
+    public void Screens_and_story_popups_are_caught_on_their_own_step(string step)
+    {
+        Assert.Contains(new StepHook(step, FriendScreens.RunMethod), FriendScreens.Hooks);
+    }
+
+    [Theory]
+    [InlineData("AE_OpenBag")]
+    [InlineData("AE_OpenDroneSupply")]
+    [InlineData("AE_OpenWorkbenchDrawer")]
+    [InlineData("AE_OpenCampGate")]
+    [InlineData("AE_OpenCampSupply")]
+    public void A_step_on_any_of_the_lists_is_known(string step)
+    {
+        Assert.True(FriendScreens.IsKnown(step));
+    }
+
+    [Theory]
+    [InlineData("AE_OpenSomethingNew")]
+    [InlineData("AE_FloorMove")]
+    public void A_step_on_none_of_the_lists_is_not_known(string step)
+    {
+        Assert.False(FriendScreens.IsKnown(step));
+    }
+
+    [Fact]
+    public void Every_hooked_step_is_one_a_friend_skips()
+    {
+        foreach (var hook in FriendScreens.Hooks) Assert.NotEqual(HostOnlyStep.None, FriendScreens.StepFor(hook.Class));
+    }
+
+    [Fact]
+    public void A_step_that_starts_with_a_jump_is_never_hooked()
+    {
+        foreach (var hook in FriendScreens.Hooks) Assert.DoesNotContain(hook.Class, FriendScreens.CantHook);
+    }
+
+    [Fact]
+    public void Each_step_is_hooked_once()
+    {
+        Assert.Equal(FriendScreens.Hooks.Count, new HashSet<StepHook>(FriendScreens.Hooks).Count);
+    }
 }

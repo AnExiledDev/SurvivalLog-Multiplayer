@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Multiplayer.Core;
 
@@ -22,15 +23,20 @@ public enum HostOnlyStep
     Screen,
 }
 
+/// <summary>A game method that runs one step of a furniture action, by its class and method name.</summary>
+public readonly record struct StepHook(string Class, string Method);
+
 /// <summary>
 /// Which of the steps a furniture action runs only work for the host. The game names each step by its class: the ones
 /// that start with AE_Open open a screen for the player, and the game only has one player.
 /// </summary>
 public static class FriendScreens
 {
+    public const string RunMethod = "Run";
+
     private const string OpenPrefix = "AE_Open";
 
-    /// <summary>The fade to black when changing maps. It always fades the host's screen.</summary>
+    /// <summary>The fade to black when changing maps. It only looks at the host's character, never the friend's.</summary>
     private const string FadeToBlack = "AE_OpenJumpBlack";
 
     private const string StoryPopup = "AE_TriggerUI";
@@ -46,6 +52,67 @@ public static class FriendScreens
         "AE_OpenItemPackageByConfig",
     };
 
+    /// <summary>The camp supply step hands over to the drone supply's RunEntry, which is hooked in its place.</summary>
+    private const string CampSupply = "AE_OpenCampSupply";
+
+    /// <summary>
+    /// The steps hooked one by one. An action's steps are run from inside other steps, so the only place to catch one
+    /// is the step itself.
+    /// </summary>
+    public static IReadOnlyList<StepHook> Hooks { get; } = new StepHook[]
+    {
+        Run("AE_OpenAddFertilizer"),
+        Run("AE_OpenAidDispatch"),
+        Run("AE_OpenBag"),
+        Run("AE_OpenBrewPanel"),
+        Run("AE_OpenBuildShop"),
+        Run("AE_OpenCompressorPanel"),
+        Run("AE_OpenCookingPanel"),
+        Run("AE_OpenDroneHubPanel"),
+        Run("AE_OpenDyePanel"),
+        Run("AE_OpenFuelGeneratorPanel"),
+        Run("AE_OpenGreenhouseBuild"),
+        Run("AE_OpenHandMade"),
+        Run("AE_OpenHeaterPanel"),
+        Run("AE_OpenMap"),
+        Run("AE_OpenMaterialRackPanel"),
+        Run("AE_OpenMusicPanel"),
+        Run("AE_OpenPhoneSMS"),
+        Run("AE_OpenPlantPanel"),
+        Run("AE_OpenRatCagePanel"),
+        Run("AE_OpenRobotPanel"),
+        Run("AE_OpenShop"),
+        Run("AE_OpenShredderPanel"),
+        Run("AE_OpenSignalStationPanel"),
+        Run("AE_OpenStrangerTrade"),
+        Run("AE_OpenSurvivalLogs"),
+        Run("AE_OpenTVGamePanel"),
+        Run("AE_OpenTillSoilFertSelect"),
+        Run("AE_OpenTradeMap"),
+        Run("AE_OpenTrashCanPanel"),
+        Run("AE_OpenTruthRecorderPanel"),
+        Run("AE_OpenVasePanel"),
+        Run("AE_OpenWarehouseRescueFeed"),
+        new("AE_OpenDroneSupply", "RunEntry"),
+        Run(StoryPopup),
+    };
+
+    /// <summary>
+    /// Steps that start with a jump, which a hook would break, so they aren't hooked. A friend using one of these
+    /// still opens its screen on the host's game.
+    /// </summary>
+    public static IReadOnlyList<string> CantHook { get; } = new[]
+    {
+        "AE_OpenAidDepot",
+        "AE_OpenFeedUI",
+        FadeToBlack,
+        "AE_OpenLiveStream",
+        "AE_OpenPawnShop",
+        "AE_OpenVehicleTrunk",
+        "AE_OpenVeteranRescueFeed",
+        "AE_OpenWorkbenchDrawer",
+    };
+
     public static HostOnlyStep StepFor(string? className)
     {
         if (string.IsNullOrEmpty(className)) return HostOnlyStep.None;
@@ -56,6 +123,13 @@ public static class FriendScreens
         return className.StartsWith(OpenPrefix, StringComparison.Ordinal) ? HostOnlyStep.Screen : HostOnlyStep.None;
     }
 
+    /// <summary>
+    /// True when the step is on one of the lists here: hooked, can't be hooked, works for anyone, or the camp supply. A
+    /// step that a game update adds is on none of them until someone sorts it into one.
+    /// </summary>
+    public static bool IsKnown(string className) =>
+        className == CampSupply || WorkForAnyone.Contains(className) || CantHook.Contains(className) || Hooks.Any(hook => hook.Class == className);
+
     /// <summary>The notice the friend gets for a skipped step, or null when the friend doesn't need to hear about it.</summary>
     public static NoticeKind? NoticeFor(HostOnlyStep step) => step switch
     {
@@ -63,4 +137,6 @@ public static class FriendScreens
         HostOnlyStep.Popup => NoticeKind.PopupNotShared,
         _ => null,
     };
+
+    private static StepHook Run(string className) => new(className, RunMethod);
 }

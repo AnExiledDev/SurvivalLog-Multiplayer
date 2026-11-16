@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
+using System.Reflection;
 using ExiledToolkit.Game;
 using GameCore.HotUpdate;
 using GameCore.HotUpdate.Battle.Logic;
-using Il2CppInterop.Runtime;
+using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Multiplayer.Core;
 using UnityEngine;
@@ -13,6 +13,7 @@ using DailyLogOpen = GameCore.HotUpdate.ReduxUI.Ac_DailySettlement_WebOpen;
 using DailyLogScreen = GameCore.HotUpdate.ReduxUI.Reducer_Web_DailySettlement;
 using DailyLogState = GameCore.HotUpdate.ReduxUI.State_Web_DailySettlement;
 using Events = Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppSystem.Collections.Generic.List<long>>;
+using ActionSources = Il2CppSystem.Collections.Generic.Dictionary<long, GameCore.HotUpdate.Battle.Logic.AgentActionSource>;
 using GameInts = Il2CppSystem.Collections.Generic.List<int>;
 using Listeners = Il2CppSystem.Collections.Generic.List<long>;
 
@@ -25,9 +26,19 @@ namespace Multiplayer.Adapters;
 internal sealed class HostGame : IHostGame
 {
     private const float FriendStartMeters = 1.5f;
-    private const double PosesEvery = 0.1;
     private const double MoversEvery = 1;
     private const double BusyEvery = 0.5;
+
+    /// <summary>The kind of action, in the game's action table, that only walks somewhere.</summary>
+    private const int WalkActionType = 7;
+
+    /// <summary>
+    /// The check the game runs on a character's next action right before starting it. It is private in the game, so
+    /// it is named here.
+    /// </summary>
+    private const string StartCheck = "TryRecalibrateCrossFloorOnDequeue";
+
+    private const string WaitingForFurniture = "making a player wait for furniture another player is using";
     private const string SkippingFriendScreens = "keeping screens a friend opens off the host's screen";
     private const string SharingDailyLog = "sharing the end of day log with friends";
     private const string QuietingMapChange = "keeping a friend's map change from moving the host's view";
@@ -37,10 +48,11 @@ internal sealed class HostGame : IHostGame
     private static PatchKit? _hooks;
     private static bool _isWatchingSteps;
 
-    /// <summary>Which steps only work for the host, by the step's class. A class's name never changes, so each is read once.</summary>
-    private static readonly Dictionary<IntPtr, HostOnlyStep> StepsByClass = new();
+    /// <summary>Which hooked steps only work for the host, by the hooked method, worked out on first use.</summary>
+    private static readonly Dictionary<MethodBase, HostOnlyStep> StepsByMethod = new();
 
     private readonly Action<string> _log;
+    private readonly Action<string, string> _tell;
     private readonly IntPtr _world;
     private readonly HashSet<long> _inUse = new();
     private readonly Dictionary<long, Mover> _movers = new();
@@ -55,15 +67,18 @@ internal sealed class HostGame : IHostGame
     private readonly List<Held> _held = new();
     private readonly List<(long Body, NoticeKind Kind)> _notices = new();
     private readonly List<Message> _logChanges = new();
+    private readonly FurnitureTurns _turns = new();
+    private readonly List<PlayerDoing> _othersDoing = new();
     private double _nextPoses;
     private double _nextMovers;
     private double _nextBusy;
     private bool _isAnyBusy;
     private int _statusFailures;
 
-    private HostGame(Action<string> log, IntPtr world)
+    private HostGame(Action<string> log, Action<string, string> tell, IntPtr world)
     {
         _log = log;
+        _tell = tell;
         _world = world;
         _addShow = _shows.Add;
     }
@@ -89,30 +104,54 @@ internal sealed class HostGame : IHostGame
             postfix: nameof(ShareDailyLog), done: "hooked Reducer_Web_DailySettlement.RA_Open", consequence: "friends won't see the end of day log");
         hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Close), new[] { typeof(DailyLogClose), typeof(DailyLogState) },
             prefix: nameof(ShareDailyLogClosed), done: "hooked Reducer_Web_DailySettlement.RA_Close", consequence: "the end of day log may stay open on friends' screens");
+
+        hooks.Patch(typeof(HostGame), typeof(ActionManager), StartCheck, new[] { typeof(AgentActionSource), typeof(AgentAction) },
+            postfix: nameof(WaitForBusyFurniture), done: $"hooked ActionManager.{StartCheck}",
+            consequence: "two players can use the same furniture at once, and one of their queues may stop");
     }
 
     /// <summary>
-    /// Every step any character's action runs goes through this, so it only goes in once someone hosts, and then
-    /// stays in.
+    /// Hooks every step that opens a screen or a story popup. These run for every character, so they only go in once
+    /// someone hosts, and then stay in.
     /// </summary>
-    private static void WatchSteps()
+    private static void WatchSteps(Action<string> log)
     {
         if (_isWatchingSteps || _hooks == null) return;
 
         _isWatchingSteps = true;
-        _hooks.Patch(typeof(HostGame), typeof(BTEffectManager), nameof(BTEffectManager.RunBtNode), new[] { typeof(BtNode), typeof(EffectBtArgs) },
-            prefix: nameof(KeepFriendScreensOff), done: "hooked BTEffectManager.RunBtNode",
-            consequence: "a friend using the oven or a workbench opens its screen on the host's game and gets stuck there");
+
+        var hooked = 0;
+
+        foreach (var step in FriendScreens.Hooks)
+        {
+            var name = $"{step.Class}.{step.Method}";
+
+            if (_hooks.Patch(StepMethod(step), name, typeof(HostGame), prefix: nameof(KeepFriendScreensOff),
+                    consequence: "a friend using it opens its screen on the host's game and gets stuck there")) hooked++;
+        }
+
+        log($"hooked {hooked} of {FriendScreens.Hooks.Count} steps that open a screen or a story popup");
     }
 
-    /// <summary>Starts hosting in the loaded run, or returns null when no run is loaded.</summary>
-    public static HostGame? Start(Action<string> log)
+    /// <summary>The game method for a step: the one with that name whose first parameter is the step's arguments.</summary>
+    private static MethodBase? StepMethod(StepHook step)
+    {
+        if (typeof(AE_OpenBag).Assembly.GetType($"{typeof(AE_OpenBag).Namespace}.{step.Class}") is not { } type) return null;
+
+        return AccessTools.FirstMethod(type, method => method.Name == step.Method && method.GetParameters() is [{ } first, ..] && first.ParameterType == typeof(EffectBtArgs));
+    }
+
+    /// <summary>
+    /// Starts hosting in the loaded run, or returns null when no run is loaded. <paramref name="tell"/> shows the host a
+    /// title and a line.
+    /// </summary>
+    public static HostGame? Start(Action<string> log, Action<string, string> tell)
     {
         if (Game.World?._AgentManager is not { } agents || agents.GetLeadingRole() == null) return null;
 
         Bodies.Use(agents);
-        WatchSteps();
-        _hosting = new HostGame(log, Game.WorldPointer);
+        WatchSteps(log);
+        _hosting = new HostGame(log, tell, Game.WorldPointer);
 
         return _hosting;
     }
@@ -156,7 +195,7 @@ internal sealed class HostGame : IHostGame
 
         if (now < _nextPoses) return;
 
-        _nextPoses = now + PosesEvery;
+        _nextPoses = Math.Max(_nextPoses + PoseFilter.SendEverySeconds, now);
 
         if (now >= _nextMovers)
         {
@@ -489,14 +528,12 @@ internal sealed class HostGame : IHostGame
         return copy;
     }
 
-    private static HostOnlyStep StepOf(BtNode node)
+    private static HostOnlyStep StepOf(MethodBase hooked)
     {
-        var type = IL2CPP.il2cpp_object_get_class(node.Pointer);
+        if (StepsByMethod.TryGetValue(hooked, out var step)) return step;
 
-        if (StepsByClass.TryGetValue(type, out var step)) return step;
-
-        step = FriendScreens.StepFor(Marshal.PtrToStringAnsi(IL2CPP.il2cpp_class_get_name(type)));
-        StepsByClass[type] = step;
+        step = FriendScreens.StepFor(hooked.DeclaringType?.Name);
+        StepsByMethod[hooked] = step;
 
         return step;
     }
@@ -627,27 +664,95 @@ internal sealed class HostGame : IHostGame
 
     private static bool IsHostingFor(long agent) => _hosting is { IsCurrent: true } && Bodies.IsMade(agent);
 
+    /// <summary>True when <paramref name="next"/>, a player's next action, uses furniture another player is using.</summary>
+    private bool MustWait(ActionManager actions, AgentActionSource source, AgentAction next)
+    {
+        var agent = source._AgentId_k__BackingField;
+
+        if (Bodies.FriendCharacters.Count == 0 || !IsPlayer(agent)) return false;
+
+        if (DoingOf(next) is not { IsWalk: false, Target: > 0 } doing || !IsFurniture(doing.Target))
+        {
+            _turns.NotWaiting(agent);
+            return false;
+        }
+
+        FindOthersDoing(actions, agent);
+
+        var turn = _turns.Next(agent, doing.Target, _othersDoing);
+
+        if (turn == Turn.StartWaiting) TellWaiting(agent);
+
+        return turn != Turn.Go;
+    }
+
+    private static bool IsPlayer(long agent) => agent == Bodies.SavedPlayer || Bodies.IsMade(agent);
+
+    private static bool IsFurniture(long id) =>
+        Game.World?._AgentManager?.GetAgent(id) is { } agent && (agent.TryCast<Furniture>() != null || agent.TryCast<BagFurniture>() != null);
+
+    /// <summary>What every player but <paramref name="agent"/> is doing now and has first in their queue.</summary>
+    private void FindOthersDoing(ActionManager actions, long agent)
+    {
+        _othersDoing.Clear();
+
+        if (actions._AgentActionSourceDict_k__BackingField is not { } sources) return;
+
+        AddDoing(sources, Bodies.SavedPlayer, agent);
+
+        foreach (var friend in Bodies.FriendCharacters) AddDoing(sources, friend, agent);
+    }
+
+    private void AddDoing(ActionSources sources, long player, long agent)
+    {
+        if (player == agent || !sources.ContainsKey(player) || sources[player] is not { } source) return;
+
+        var queue = source._ActionList_k__BackingField;
+        var next = queue is { Count: > 0 } ? DoingOf(queue[0]) : null;
+
+        _othersDoing.Add(new PlayerDoing(player, DoingOf(source._CurrentAction_k__BackingField), next));
+    }
+
+    private static CharacterAction? DoingOf(AgentAction? action) =>
+        action == null ? null : new CharacterAction(action._TargetId_k__BackingField, IsWalk(action._ActionId_k__BackingField));
+
+    private static bool IsWalk(int actionId) =>
+        GameSingleton.Existing<ConfigManager>()?.Get_Config_Action(actionId)?._ActionType_k__BackingField == WalkActionType;
+
+    private void TellWaiting(long agent)
+    {
+        if (Bodies.IsMade(agent))
+        {
+            _notices.Add((agent, NoticeKind.WaitingForTurn));
+            return;
+        }
+
+        _tell(Text.T("Waiting for a turn", "等待轮到你"),
+            Text.T("A friend is using that, so your character will start once they're done.", "朋友正在用它，等朋友用完你的角色就会开始。"));
+    }
+
     // ---- Hooks ----
 
     /// <summary>
     /// A step that opens a screen or a story popup only knows one player, so it would open on the host's screen when a
-    /// friend's character runs it. It is skipped, and the friend hears why.
+    /// friend's character runs it. It is skipped as if it had worked, and the friend hears why.
     /// </summary>
-    private static bool KeepFriendScreensOff(BtNode __0, EffectBtArgs __1)
+    private static bool KeepFriendScreensOff(EffectBtArgs __0, MethodBase __originalMethod, ref bool __result)
     {
-        if (_hosting == null || __0 == null || __1 == null) return true;
+        if (_hosting == null || __0 == null) return true;
 
         try
         {
-            var owner = __1._OwnerId_k__BackingField;
+            var owner = __0._OwnerId_k__BackingField;
 
             if (!IsHostingFor(owner)) return true;
 
-            var step = StepOf(__0);
+            var step = StepOf(__originalMethod);
 
             if (step == HostOnlyStep.None) return true;
 
             _hosting.Skip(owner, step);
+            __result = true;
 
             return false;
         }
@@ -656,6 +761,29 @@ internal sealed class HostGame : IHostGame
             _hooks?.Fail(SkippingFriendScreens, ex);
 
             return true;
+        }
+    }
+
+    /// <summary>
+    /// The game lets two characters use the same furniture at once, and one of their queues stops. When a player's next
+    /// action uses furniture another player is using, the character waits instead: the action stays first in its queue
+    /// and is checked again after the pause the game always takes between two actions.
+    /// </summary>
+    private static void WaitForBusyFurniture(ActionManager __instance, AgentActionSource __0, AgentAction __1, ref bool __result)
+    {
+        if (__result || _hosting is not { IsCurrent: true } hosting || __0 == null || __1 == null) return;
+
+        try
+        {
+            if (!hosting.MustWait(__instance, __0, __1)) return;
+
+            __0._IsWaitingInterval_k__BackingField = true;
+            __0._ActionIntervalTimer_k__BackingField = 0;
+            __result = true;
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(WaitingForFurniture, ex);
         }
     }
 

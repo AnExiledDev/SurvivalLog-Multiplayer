@@ -237,7 +237,7 @@ internal sealed class FriendGame : IFriendGame
 
         FadeBodies(now);
 
-        if (session.World.Clock.ShowTime(now) is { } showTime)
+        if (session.World.ShowTime(now) is { } showTime)
         {
             PlacePuppets(session.World, agents, showTime, now);
             PlayShows(session.World, showTime);
@@ -250,7 +250,7 @@ internal sealed class FriendGame : IFriendGame
         }
 
         if (!_outbox.IsEmpty) SendOrders(session);
-        if (_report.Line(now, session.World.Agents, _puppets.ContainsKey, session.RoundTripSeconds) is { } report) _log(report);
+        if (_report.Line(now, session.World.Agents, _puppets.ContainsKey, session.World.Timing, session.RoundTripSeconds) is { } report) _log(report);
     }
 
     private void SendOrders(FriendSession session)
@@ -421,11 +421,15 @@ internal sealed class FriendGame : IFriendGame
             {
                 case NoticeKind.ScreenNotShared:
                     TellSometimes(Text.T("This screen isn't shared yet", "这个界面还不能共享"),
-                        Text.T("Screens like the oven's only open for the host for now, so your character stopped.", "烤箱这类界面目前只会在主机上打开，所以你的角色停下了。"));
+                        Text.T("Screens like the oven's only open for the host for now, so your character moved on to the next thing.", "烤箱这类界面目前只会在主机上打开，所以你的角色接着做下一件事。"));
                     break;
 
                 case NoticeKind.PopupNotShared:
                     TellSometimes(Text.T("A story popup was skipped", "跳过了一个剧情弹窗"), Text.T("Story popups don't work for friends yet.", "剧情弹窗暂时不支持朋友。"));
+                    break;
+
+                case NoticeKind.WaitingForTurn:
+                    TellSometimes(Text.T("Waiting for a turn", "等待轮到你"), Text.T("Someone else is using that, so your character will start once they're done.", "有人正在用它，等对方用完你的角色就会开始。"));
                     break;
             }
         }

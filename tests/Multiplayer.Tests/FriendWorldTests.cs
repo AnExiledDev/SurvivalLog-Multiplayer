@@ -46,6 +46,41 @@ public class FriendWorldTests
     }
 
     [Fact]
+    public void A_pose_for_a_moment_already_shown_counts_as_late()
+    {
+        var world = new FriendWorld();
+
+        world.Heard(new Poses(1000, new[] { new AgentPose(1, 0, At(0)) }), now: 50);
+        world.ShowTime(50.5);
+        world.Heard(new Poses(1300, new[] { new AgentPose(1, 0, At(1)) }), now: 50.6);
+        world.Heard(new Poses(1500, new[] { new AgentPose(1, 0, At(2)) }), now: 50.6);
+
+        Assert.Equal(3, world.Timing.Heard);
+        Assert.Equal(1, world.Timing.Late);
+    }
+
+    [Fact]
+    public void Before_anything_is_shown_no_pose_is_late()
+    {
+        var world = new FriendWorld();
+
+        world.Heard(new Poses(1000, new[] { new AgentPose(1, 0, At(0)) }), now: 50);
+        world.Heard(new Poses(500, new[] { new AgentPose(1, 0, At(1)) }), now: 51);
+
+        Assert.Equal(0, world.Timing.Late);
+    }
+
+    [Fact]
+    public void The_world_is_shown_as_far_behind_the_host_as_its_clock_says()
+    {
+        var world = new FriendWorld();
+
+        world.Heard(new Poses(1000, new[] { new AgentPose(1, 0, At(0)) }), now: 50);
+
+        Assert.Equal(1.5 - world.Timing.BehindSeconds, world.ShowTime(50.5));
+    }
+
+    [Fact]
     public void Only_the_newest_time_and_needs_are_kept_and_each_is_taken_once()
     {
         var world = new FriendWorld();

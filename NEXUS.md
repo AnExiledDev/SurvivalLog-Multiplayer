@@ -1,10 +1,10 @@
 Name: Multiplayer
-Summary: Play Survival Log with a friend over the local network. One player hosts from the pause menu, a friend joins by IP from the title screen and plays their own character in the host's world. Early in development: trips end hosting and some new things in the host's world don't show for the friend yet. Steam joining comes later. Everyone needs the same mod and game version.
+Summary: Play Survival Log with a friend over the local network. One player hosts, a friend joins by IP from the title screen and plays their own character in the host's world. Early in development: trips end hosting and some new things in the host's world don't show for friends yet. Steam joining comes later. Everyone needs the same mod and game versions.
 
 Description (BBCode):
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-[b]Multiplayer is early in development.[/b] Version 0.7.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
+[b]Multiplayer is early in development.[/b] Version 0.7.1 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 [size=5]How to play[/size]
 [list=1]
@@ -20,6 +20,7 @@ Play Survival Log with friends. One player hosts, and friends join that world, e
 [*][b]Friends see the same world[/b]: a friend's game shows where everyone is and what they're doing, and sends the friend's clicks to the host's game, which does them.[/*]
 [*][b]Your saves stay yours[/b]: a friend plays a copy of the host's save, kept apart from their own saves. It never shows in their save list or replaces their Continue.[/*]
 [*][b]Same version for everyone[/b]: everyone needs the same version of Multiplayer and of the game. A friend on a different version is told which one the host has.[/*]
+[*][b]Taking turns[/b]: only one player can use a piece of furniture at a time. A player who goes to use furniture someone else is using gets a message, and their character waits until it's free.[/*]
 [*][b]Shared speed[/b]: anyone can use the speed buttons and the pause key, and the speed changes for everyone. The host can turn this off with [b]FriendsChangeSpeed[/b].[/*]
 [*][b]Shared end of day log[/b]: the end of day log shows for everyone. Only the host can close it.[/*]
 [/list]
@@ -41,7 +42,9 @@ Windows may ask whether to let the game through the firewall. Either answer work
 [*]Apart from zombies, a friend doesn't see anything that appears in the host's world after they joined.[/*]
 [*]A zombie that runs off stays on a friend's screen for a few seconds, then fades out.[/*]
 [*]On a friend's screen, the list of queued actions stays empty and their bag doesn't change.[/*]
-[*]Screens that furniture opens, like the oven's, only open for the host. A friend who uses one gets a message and their character stops.[/*]
+[*]Furniture screens, like storage and the oven, only open for the host. A friend who uses one gets a message, and their character moves on to the next thing in their queue.[/*]
+[*]A few screens still open on the host's game when a friend uses them, and the friend's character gets stuck: the workbench drawer, a vehicle's trunk, the pawn shop, the live stream and a few others.[/*]
+[*]When a friend changes map, the host's screen can fade to black for a moment.[/*]
 [*]Story popups and the screens after the end of day log only show for the host.[/*]
 [*]A friend's character stays in the host's run after they leave, and isn't kept in the host's save.[/*]
 [*]Joining over Steam.[/*]
@@ -88,7 +91,7 @@ Open source under MIT.
 
 和朋友一起玩《Survival Log》。由一名玩家开主机，朋友们加入这个世界，每人操控自己的角色。
 
-[b]多人联机目前处于开发早期。[/b]0.7.0 版通过局域网连接：同一个家庭网络里的两台电脑，或者同一台电脑上的两个游戏。通过 Steam 加入以后再做。很多功能还不能用（见下文），所以请备份你开主机用的存档。
+[b]多人联机目前处于开发早期。[/b]0.7.1 版通过局域网连接：同一个家庭网络里的两台电脑，或者同一台电脑上的两个游戏。通过 Steam 加入以后再做。很多功能还不能用（见下文），所以请备份你开主机用的存档。
 
 [size=5]怎么玩[/size]
 [list=1]
@@ -104,6 +107,7 @@ Open source under MIT.
 [*][b]大家看到同一个世界[/b]：朋友的游戏显示每个人在哪里、在做什么，并把朋友的点击发给主机的游戏，由主机的游戏去做。[/*]
 [*][b]你的存档不受影响[/b]：朋友玩的是主机存档的副本，和他自己的存档分开保存，不会出现在他的存档列表里，也不会替换他的「继续游戏」。[/*]
 [*][b]所有人用同一个版本[/b]：每个人的多人联机模组和游戏版本都必须相同。版本不同的朋友会被告知主机用的是哪个版本。[/*]
+[*][b]轮流使用[/b]：同一件家具一次只能由一名玩家使用。玩家去用别人正在用的家具时会收到提示，他的角色会等到家具空出来再用。[/*]
 [*][b]共享速度[/b]：每个人都可以使用速度按钮和暂停键，速度会对所有人一起改变。主机可以用 [b]FriendsChangeSpeed[/b] 关掉这个功能。[/*]
 [*][b]共享每日记录[/b]：一天结束时的每日记录会显示给所有人，只有主机可以关闭它。[/*]
 [/list]
@@ -125,7 +129,9 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [*]除了丧尸以外，主机世界里在朋友加入之后才出现的东西，朋友都看不到。[/*]
 [*]跑走的丧尸会在朋友的画面上多留几秒，然后才淡出。[/*]
 [*]在朋友的画面上，行动队列是空的，背包也不会变化。[/*]
-[*]家具打开的界面（比如烤箱）只会在主机上打开。朋友使用这类家具时会收到提示，他的角色会停下。[/*]
+[*]家具的界面（比如储物柜和烤箱）只会在主机上打开。朋友使用这类家具时会收到提示，他的角色会接着做队列里的下一件事。[/*]
+[*]还有少数几个界面在朋友使用时仍会在主机的游戏里打开，朋友的角色会卡住：工作台抽屉、后备箱、当铺、直播间等。[/*]
+[*]朋友切换地图时，主机的画面可能会短暂变黑。[/*]
 [*]剧情弹窗，以及每日记录之后的界面，只会显示给主机。[/*]
 [*]朋友离开后，他的角色会留在主机的这局游戏里，也不会保存在主机的存档中。[/*]
 [*]通过 Steam 加入。[/*]

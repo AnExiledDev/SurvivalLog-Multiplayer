@@ -5,6 +5,12 @@ using System.Globalization;
 namespace Multiplayer.Core;
 
 /// <summary>
+/// How many pose messages a friend's copy heard, how many of them came too late to show smoothly, both counted from
+/// the start, and how far behind the host the world is shown.
+/// </summary>
+public readonly record struct PoseTiming(int Heard, int Late, double BehindSeconds);
+
+/// <summary>
 /// A line for the friend's log every half minute while joined, counting what came from the host and what this copy
 /// did with it. Each kind of failure is only logged in full the first time, so this is where the count of the rest
 /// shows up.
@@ -25,6 +31,7 @@ public sealed class FriendReport
     private int _zombiesMade;
     private int _zombiesGone;
     private int _zombieFailures;
+    private PoseTiming _timingBefore;
 
     /// <summary>One of the host's animations played on a model here.</summary>
     public void Played() => _played++;
@@ -50,21 +57,22 @@ public sealed class FriendReport
     /// <summary>
     /// The line to log, or null until <see cref="EverySeconds"/> have passed since the last one. The first call starts
     /// the wait. <paramref name="heard"/> is every character the host sent a pose for, and
-    /// <paramref name="isMoving"/> says whether one of them is moving here.
+    /// <paramref name="isMoving"/> says whether one of them is moving here. The line counts the poses heard since the
+    /// last line from the totals in <paramref name="timing"/>.
     /// </summary>
-    public string? Line(double now, IEnumerable<long> heard, Func<long, bool> isMoving, double? roundTripSeconds)
+    public string? Line(double now, IEnumerable<long> heard, Func<long, bool> isMoving, PoseTiming timing, double? roundTripSeconds)
     {
         if (_since is not { } since)
         {
-            _since = now;
+            Restart(now, timing);
             return null;
         }
 
         if (now - since < EverySeconds) return null;
 
-        var line = $"Last {Math.Round(now - since)} s: {Characters(heard, isMoving)}; {Shows()}; moves failed: {_moveFailures}; orders sent: {_orders}; {Zombies()}; {RoundTrip(roundTripSeconds)}";
+        var line = $"Last {Math.Round(now - since)} s: {Characters(heard, isMoving)}; {Poses(timing)}; {Shows()}; moves failed: {_moveFailures}; orders sent: {_orders}; {Zombies()}; {RoundTrip(roundTripSeconds)}";
 
-        Restart(now);
+        Restart(now, timing);
 
         return line;
     }
@@ -98,16 +106,21 @@ public sealed class FriendReport
         return $", not here: {missing.Count} ({named}{more})";
     }
 
+    private string Poses(PoseTiming timing) =>
+        $"poses heard: {timing.Heard - _timingBefore.Heard}, too late: {timing.Late - _timingBefore.Late}, shown {Ms(timing.BehindSeconds)} ms behind the host";
+
     private string Shows() => $"animations played: {_played}, no model here: {_skipped}, failed: {_showFailures}";
 
     private string Zombies() => $"zombies made: {_zombiesMade}, gone: {_zombiesGone}, failed: {_zombieFailures}";
 
-    private static string RoundTrip(double? seconds) =>
-        seconds is { } known ? $"round trip: {Math.Round(known * 1000).ToString(CultureInfo.InvariantCulture)} ms" : "no round trip yet";
+    private static string RoundTrip(double? seconds) => seconds is { } known ? $"round trip: {Ms(known)} ms" : "no round trip yet";
 
-    private void Restart(double now)
+    private static string Ms(double seconds) => Math.Round(seconds * 1000).ToString(CultureInfo.InvariantCulture);
+
+    private void Restart(double now, PoseTiming timing)
     {
         _since = now;
+        _timingBefore = timing;
         _played = 0;
         _skipped = 0;
         _showFailures = 0;

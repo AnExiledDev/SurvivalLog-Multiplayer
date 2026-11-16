@@ -90,6 +90,9 @@ internal static class Bodies
 
     public static bool IsMade(long id) => IsCurrent && Made.Contains(id);
 
+    /// <summary>Every character made for a friend in this world.</summary>
+    public static IReadOnlyCollection<long> FriendCharacters => IsCurrent ? Made : Array.Empty<long>();
+
     /// <summary>The character last made for a friend by this name in this world.</summary>
     public static long? Named(string name) => IsCurrent && ByName.TryGetValue(name, out var id) ? id : null;
 

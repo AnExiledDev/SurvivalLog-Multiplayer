@@ -7,8 +7,9 @@ using Multiplayer.Core;
 namespace Multiplayer.Adapters;
 
 /// <summary>
-/// One TCP connection that never blocks: what can't go out this frame waits for the next one. TCP keeps everything
-/// reliable and in order, so the reliable flag on a send doesn't matter here.
+/// One TCP connection that never blocks: a message goes out as soon as it is sent, and what the connection can't take
+/// yet waits for the next frame. TCP keeps everything reliable and in order, so the reliable flag on a send doesn't
+/// matter here.
 /// </summary>
 internal sealed class Connection : IDisposable
 {
@@ -44,6 +45,7 @@ internal sealed class Connection : IDisposable
         _waitingBytes += framed.Length;
 
         if (_waitingBytes > MostWaitingBytes) Close($"more than {MostWaitingBytes / (1024 * 1024)} MB waited to be sent");
+        else Flush();
     }
 
     /// <summary>Sends what the connection will take now, then reads what arrived and hands each whole message on.</summary>
