@@ -1,0 +1,603 @@
+using System;
+using System.Collections.Generic;
+using ExiledToolkit.Game;
+using ExiledToolkit.Kit;
+using GameCore.HotUpdate;
+using Il2CppInterop.Runtime;
+using Multiplayer.Core;
+using static Multiplayer.Adapters.Il2CppApi;
+using GameDelegate = Il2CppSystem.Delegate;
+
+namespace Multiplayer.Adapters;
+
+/// <summary>Which part of the game a listener belongs to, by the namespace of its class.</summary>
+internal enum ListenerSide
+{
+    /// <summary>The menus and panels.</summary>
+    Screen,
+
+    /// <summary>Models, the camera and sounds.</summary>
+    Show,
+
+    /// <summary>The game's rules, which only the host's copy runs for real.</summary>
+    Logic,
+}
+
+/// <summary>A listener's method: its argument types, and how the game hands each one over.</summary>
+internal sealed record ListenerMethod(
+    nint Method, string FullName, ListenerSide? Side, bool IsStatic, int[] Kinds, nint[] Types, bool[] IsByPointer, int[] Storage, int Floats,
+    bool HasCallback)
+{
+    public int Count => Types.Length;
+}
+
+/// <summary>A delegate the mod can call itself: the method that runs for it and the object it runs on.</summary>
+internal readonly record struct Callable(ListenerMethod Method, nint Run, nint Target);
+
+/// <summary>A listener whose calls come to the mod first, with what it had before so it can be put back.</summary>
+internal sealed record TappedListener(
+    int Slot, int Key, long Entity, bool IsGlobal, ListenerSide Side, nint Delegate, Callable Callable, nint OriginalInvoke, nint OriginalCode, uint Handle)
+{
+    public ListenerMethod Method => Callable.Method;
+}
+
+/// <summary>What the mod does with a tapped listener's call.</summary>
+internal interface IBusListener
+{
+    /// <summary>Returns true to let the listener run as it would have.</summary>
+    bool Heard(TappedListener listener, BusArgs args);
+}
+
+/// <summary>The arguments the game passed a tapped listener, valid only during the call.</summary>
+internal readonly unsafe ref struct BusArgs
+{
+    private readonly long* _slots;
+    private readonly ListenerMethod _method;
+
+    public BusArgs(ListenerMethod method, long* slots)
+    {
+        _method = method;
+        _slots = slots;
+    }
+
+    public int Count => _method.Count;
+
+    /// <summary>Where an argument's value is: in its 8-byte slot, or where the slot points for a big struct.</summary>
+    public byte* DataOf(int i) => _method.IsByPointer[i] ? (byte*)_slots[i] : (byte*)(_slots + i);
+
+    /// <summary>The argument as the game's call function takes it.</summary>
+    public void* ArgumentOf(int i) => GameValues.Argument(_method.Types[i], DataOf(i));
+
+    /// <summary>Copies the arguments that are 8-byte whole numbers, the only kind an id can be, and returns how many.</summary>
+    public int WholeNumbers(Span<long> numbers)
+    {
+        var found = 0;
+
+        for (var i = 0; i < Count && found < numbers.Length; i++)
+        {
+            if (_method.Kinds[i] is TypeI8 or TypeU8) numbers[found++] = _slots[i];
+        }
+
+        return found;
+    }
+
+    public BusValue[] ReadAll(GameValues.CallbackReader? callbacks)
+    {
+        var budget = GameValues.MostValues;
+        var values = new BusValue[Count];
+
+        for (var i = 0; i < Count; i++) values[i] = GameValues.Read(_method.Types[i], DataOf(i), ref budget, callbacks);
+
+        return values;
+    }
+}
+
+/// <summary>
+/// Puts the mod in front of the game's event listeners. The game calls a listener through the function stored in
+/// its delegate, passing the delegate's code field first; a tapped delegate has one of <see cref="BusStubs"/> there
+/// and its slot number in the code field, so its calls arrive at <see cref="Heard"/>, which runs the listener only
+/// when the mod says so.
+/// </summary>
+internal static unsafe class BusTap
+{
+    private const string TappingFailure = "listening in on the game's events";
+    private const int MostLoggedFailures = 20;
+    private const int FirstPrune = 256;
+
+    private static readonly List<TappedListener?> Slots = new();
+    private static readonly Stack<int> FreeSlots = new();
+    private static readonly Dictionary<nint, int> SlotOfDelegate = new();
+    private static readonly Dictionary<nint, ListenerMethod?> Methods = new();
+    private static readonly Dictionary<nint, ListenerSide?> SideOfClass = new();
+    private static readonly Dictionary<int, long> RaiseOfKey = new();
+    private static readonly HashSet<nint> StillRegistered = new();
+
+    private static PatchKit? _hooks;
+    private static DelegateLayout? _layout;
+    private static IBusListener? _listener;
+    private static Func<int, ListenerSide, bool>? _wants;
+    private static Action<string>? _log;
+    private static bool _isRegisterHooked;
+    private static long _raises;
+    private static int _pruneAt = FirstPrune;
+    private static int _failures;
+
+    /// <summary>How many tapped listeners are running right now, one inside another.</summary>
+    public static int Running { get; private set; }
+
+    public static bool IsActive => _listener != null;
+
+    /// <summary>False when the game's delegates aren't laid out as expected or a hook is missing; nothing is tapped then.</summary>
+    public static bool CanTap => _layout != null && _isRegisterHooked;
+
+    /// <summary>False when raises can't be counted, so a global event may be sent once per listener instead of once.</summary>
+    public static bool CountsRaises { get; private set; }
+
+    public static void Apply(PatchKit hooks)
+    {
+        _hooks = hooks;
+        _layout = DelegateLayout.Find();
+
+        _isRegisterHooked = hooks.Patch(typeof(BusTap), typeof(EventDispatcher), nameof(EventDispatcher.RegisterDelegate),
+            new[] { typeof(long), typeof(int), typeof(GameDelegate), typeof(bool) }, postfix: nameof(TapNewListener),
+            done: "hooked EventDispatcher.RegisterDelegate", consequence: "screens aren't shared");
+
+        CountsRaises = hooks.Patch(typeof(BusTap), typeof(EventDispatcher), nameof(EventDispatcher.GetSnapshotByKey), new[] { typeof(int) },
+            prefix: nameof(CountRaise), done: "hooked EventDispatcher.GetSnapshotByKey", consequence: "some screen updates reach friends twice");
+    }
+
+    /// <summary>
+    /// Taps every listener <paramref name="wants"/> picks, now and as the game adds them, and hands their calls to
+    /// <paramref name="listener"/>. Returns false when tapping can't work here.
+    /// </summary>
+    public static bool Start(IBusListener listener, Func<int, ListenerSide, bool> wants, Action<string> log)
+    {
+        if (!CanTap || GameSingleton.Existing<EventDispatcher>() is not { } dispatcher) return false;
+
+        Stop();
+        _listener = listener;
+        _wants = wants;
+        _log = log;
+        _failures = 0;
+
+        TapRegistered(dispatcher);
+        log($"Listening in on {SlotOfDelegate.Count} of the game's event listeners");
+
+        return true;
+    }
+
+    /// <summary>Puts every tapped listener back the way it was.</summary>
+    public static void Stop()
+    {
+        foreach (var listener in Slots)
+        {
+            if (listener != null) PutBack(listener);
+        }
+
+        Slots.Clear();
+        FreeSlots.Clear();
+        SlotOfDelegate.Clear();
+        RaiseOfKey.Clear();
+        _listener = null;
+        _wants = null;
+        _pruneAt = FirstPrune;
+    }
+
+    /// <summary>
+    /// A number for the event the listener is hearing now. Every listener of one global event gets the same number,
+    /// so the event can be sent once; each call of an entity's listener is its own event.
+    /// </summary>
+    public static long RaiseOf(TappedListener listener)
+    {
+        if (listener.IsGlobal && RaiseOfKey.TryGetValue(listener.Key, out var raise)) return raise;
+
+        return ++_raises;
+    }
+
+    /// <summary>Where every tapped call lands, from <see cref="BusStubs"/>. Nothing may escape back into the game.</summary>
+    public static void Heard(nint slot, long* args, int count)
+    {
+        try
+        {
+            if (slot < 0 || slot >= Slots.Count || Slots[(int)slot] is not { } listener)
+            {
+                Failed("a call for a listener that isn't tapped any more", null);
+
+                return;
+            }
+
+            if (ShouldRun(listener, args)) RunOriginal(listener, args, count);
+        }
+        catch (Exception ex)
+        {
+            Failed(TappingFailure, ex);
+        }
+    }
+
+    /// <summary>The listener's method and object, or null when the mod can't call it itself.</summary>
+    public static Callable? CallableOf(nint evt)
+    {
+        if (_layout is not { } layout || evt == 0 || layout.IsMulticast(evt)) return null;
+
+        var method = *(nint*)(evt + layout.Method);
+        var target = *(nint*)(evt + layout.Target);
+
+        if (method == 0 || MethodOf(method) is not { } described) return null;
+
+        // An open delegate takes its object as an argument and a closed static one gets one added; neither is a listener.
+        if (described.IsStatic == (target != 0)) return null;
+
+        var run = layout.IsVirtual(evt) ? il2cpp_object_get_virtual_method(target, method) : method;
+
+        return run == 0 ? null : new Callable(described, run, target);
+    }
+
+    /// <summary>The side a listener belongs to, or null for one outside the parts the mod shares.</summary>
+    public static ListenerSide? SideOf(nint evt) => CallableOf(evt) is { } callable ? callable.Method.Side : null;
+
+    /// <summary>
+    /// Fills <paramref name="found"/> with the delegates on <paramref name="side"/> listening to <paramref name="key"/>:
+    /// the global ones when <paramref name="entity"/> is 0, otherwise the one on that entity.
+    /// </summary>
+    public static void FindListeners(int key, long entity, ListenerSide side, List<nint> found)
+    {
+        found.Clear();
+
+        if (GameSingleton.Existing<EventDispatcher>() is not { } dispatcher) return;
+
+        if (entity == 0)
+        {
+            if (!dispatcher.source_0.ContainsKey(key)) return;
+
+            if (dispatcher.source_0[key] is not { } ids) return;
+
+            for (var i = 0; i < ids.Count; i++) AddIfOnSide(dispatcher, ids[i], key, side, found);
+
+            return;
+        }
+
+        if (!dispatcher.source_1.ContainsKey(entity)) return;
+
+        if (dispatcher.source_1[entity] is { } keys && keys.ContainsKey(key)) AddIfOnSide(dispatcher, keys[key], key, side, found);
+    }
+
+    /// <summary>
+    /// Calls a listener with values from the other copy, without going through a tap. Returns false when the values
+    /// don't fit its arguments or the game's code failed; the reason goes to the log.
+    /// </summary>
+    public static bool Call(nint evt, IReadOnlyList<BusValue> args, GameValues.CallbackMaker? callbacks)
+    {
+        if (CallableOf(evt) is not { } callable) return false;
+
+        var method = callable.Method;
+
+        if (method.Count != args.Count)
+        {
+            Failed($"{method.FullName} takes {method.Count} arguments but {args.Count} came", null);
+
+            return false;
+        }
+
+        var storage = stackalloc byte[TotalStorage(method)];
+        var arguments = stackalloc void*[Math.Max(method.Count, 1)];
+        var offset = 0;
+
+        for (var i = 0; i < method.Count; i++)
+        {
+            var data = storage + offset;
+
+            GameValues.Write(method.Types[i], args[i], data, 0, callbacks);
+            arguments[i] = GameValues.Argument(method.Types[i], data);
+            offset += method.Storage[i];
+        }
+
+        return Run(callable, arguments);
+    }
+
+    private static bool ShouldRun(TappedListener listener, long* args)
+    {
+        if (_listener is not { } handler) return true;
+
+        try
+        {
+            return handler.Heard(listener, new BusArgs(listener.Method, args));
+        }
+        catch (Exception ex)
+        {
+            // If the mod fails here, the game still has to react to the event as usual.
+            Failed(TappingFailure, ex);
+
+            return true;
+        }
+    }
+
+    private static void RunOriginal(TappedListener listener, long* args, int count)
+    {
+        var heard = new BusArgs(listener.Method, args);
+        var arguments = stackalloc void*[Math.Max(count, 1)];
+
+        for (var i = 0; i < count; i++) arguments[i] = heard.ArgumentOf(i);
+
+        Run(listener.Callable, arguments);
+    }
+
+    private static bool Run(Callable callable, void** arguments)
+    {
+        nint exception;
+
+        Running++;
+
+        try
+        {
+            exception = Invoke(callable.Run, callable.Target, arguments);
+        }
+        finally
+        {
+            Running--;
+        }
+
+        if (exception == 0) return true;
+
+        // The listener itself failed. The game would have stopped the event there too, so logging it is enough.
+        Failed($"{callable.Method.FullName} failed: {new Il2CppSystem.Exception(exception).ToString()}", null);
+
+        return false;
+    }
+
+    private static void TapNewListener(long __0, int __1, GameDelegate __2, bool __3)
+    {
+        if (_listener == null || __2 == null) return;
+
+        try
+        {
+            Tap(__2.Pointer, __1, __3 ? 0 : __0, __3);
+        }
+        catch (Exception ex)
+        {
+            Failed(TappingFailure, ex);
+        }
+    }
+
+    private static void CountRaise(int __0)
+    {
+        if (_listener == null) return;
+
+        _raises++;
+        RaiseOfKey[__0] = _raises;
+    }
+
+    private static void TapRegistered(EventDispatcher dispatcher)
+    {
+        foreach (var pair in dispatcher.source_0)
+        {
+            if (pair.Value is not { } ids) continue;
+
+            for (var i = 0; i < ids.Count; i++) Tap(DelegateOf(dispatcher, ids[i]), pair.Key, 0, true);
+        }
+
+        foreach (var entity in dispatcher.source_1)
+        {
+            if (entity.Value is not { } keys) continue;
+
+            foreach (var pair in keys) Tap(DelegateOf(dispatcher, pair.Value), pair.Key, entity.Key, false);
+        }
+    }
+
+    private static void Tap(nint evt, int key, long entity, bool isGlobal)
+    {
+        if (_layout is not { } layout || evt == 0 || SlotOfDelegate.ContainsKey(evt)) return;
+        if (CallableOf(evt) is not { } callable || callable.Method.Side is not { } side) return;
+        if (_wants?.Invoke(key, side) != true) return;
+
+        var slot = TakeSlot();
+        var original = *(nint*)(evt + layout.Invoke);
+        var originalCode = *(nint*)(evt + layout.Code);
+
+        // The handle keeps the delegate, and so its slot, alive until it's put back.
+        Slots[slot] = new TappedListener(slot, key, entity, isGlobal, side, evt, callable, original, originalCode, il2cpp_gchandle_new(evt, false));
+        SlotOfDelegate[evt] = slot;
+        *(nint*)(evt + layout.Code) = slot;
+        *(nint*)(evt + layout.Invoke) = BusStubs.For(callable.Method.Count, callable.Method.Floats);
+    }
+
+    private static void PutBack(TappedListener listener)
+    {
+        if (_layout is not { } layout) return;
+
+        var evt = listener.Delegate;
+
+        *(nint*)(evt + layout.Invoke) = listener.OriginalInvoke;
+        SetReference(evt, (nint*)(evt + layout.Code), listener.OriginalCode);
+        il2cpp_gchandle_free(listener.Handle);
+    }
+
+    private static int TakeSlot()
+    {
+        if (FreeSlots.Count == 0 && Slots.Count >= _pruneAt) Prune();
+
+        if (FreeSlots.Count > 0) return FreeSlots.Pop();
+
+        Slots.Add(null);
+
+        return Slots.Count - 1;
+    }
+
+    /// <summary>Puts back the listeners the game has dropped, so their slots can be used again.</summary>
+    private static void Prune()
+    {
+        if (GameSingleton.Existing<EventDispatcher>() is not { } dispatcher) return;
+
+        StillRegistered.Clear();
+
+        foreach (var pair in dispatcher.events)
+        {
+            if (pair.Value?.evt is { } evt) StillRegistered.Add(evt.Pointer);
+        }
+
+        for (var slot = 0; slot < Slots.Count; slot++)
+        {
+            if (Slots[slot] is not { } listener || StillRegistered.Contains(listener.Delegate)) continue;
+
+            PutBack(listener);
+            Slots[slot] = null;
+            SlotOfDelegate.Remove(listener.Delegate);
+            FreeSlots.Push(slot);
+        }
+
+        _pruneAt = Math.Max(FirstPrune, SlotOfDelegate.Count * 2);
+    }
+
+    private static nint DelegateOf(EventDispatcher dispatcher, long id)
+    {
+        if (!dispatcher.events.ContainsKey(id)) return 0;
+
+        var listener = dispatcher.events[id]?.evt;
+
+        return listener == null ? 0 : listener.Pointer;
+    }
+
+    private static void AddIfOnSide(EventDispatcher dispatcher, long id, int key, ListenerSide side, List<nint> found)
+    {
+        if (!dispatcher.events.ContainsKey(id) || dispatcher.events[id] is not { } data) return;
+        if (data.evtName != key || data.evt is not { } evt) return;
+
+        if (SideOf(evt.Pointer) == side) found.Add(evt.Pointer);
+    }
+
+    private static ListenerMethod? MethodOf(nint method)
+    {
+        if (Methods.TryGetValue(method, out var known)) return known;
+
+        var described = Describe(method);
+
+        Methods[method] = described;
+
+        return described;
+    }
+
+    /// <summary>Null for a method the stubs can't stand in for.</summary>
+    private static ListenerMethod? Describe(nint method)
+    {
+        var count = (int)il2cpp_method_get_param_count(method);
+        var owner = il2cpp_method_get_class(method);
+
+        if (count > BusStubs.MostArgs || il2cpp_class_is_valuetype(owner)) return null;
+        if (il2cpp_type_get_type(il2cpp_method_get_return_type(method)) != TypeVoid) return null;
+
+        var kinds = new int[count];
+        var types = new nint[count];
+        var isByPointer = new bool[count];
+        var storage = new int[count];
+        var floats = 0;
+        var hasCallback = false;
+
+        for (var i = 0; i < count; i++)
+        {
+            var type = il2cpp_method_get_param(method, (uint)i);
+
+            if (type == 0 || il2cpp_type_is_byref(type)) return null;
+
+            var kind = il2cpp_type_get_type(type);
+
+            // A method shared between generic copies doesn't say what its arguments are.
+            if (kind is TypeVar or TypeMethodVar) return null;
+
+            var klass = il2cpp_class_from_type(type);
+
+            kinds[i] = kind;
+            types[i] = type;
+            isByPointer[i] = IsPassedByPointer(klass);
+            storage[i] = GameValues.StorageOf(type);
+            hasCallback |= il2cpp_class_is_subclass_of(klass, Il2CppClassPointerStore<GameDelegate>.NativeClassPtr, false);
+
+            if (kinds[i] is TypeR4 or TypeR8) floats |= 1 << i;
+        }
+
+        return new ListenerMethod(method, FullName(method), SideFor(owner), IsStatic(method), kinds, types, isByPointer, storage, floats, hasCallback);
+    }
+
+    /// <summary>The game passes a struct in a register only when it is 1, 2, 4 or 8 bytes; any other struct comes as a pointer.</summary>
+    private static bool IsPassedByPointer(nint klass)
+    {
+        if (!il2cpp_class_is_valuetype(klass)) return false;
+
+        uint align = 0;
+        var size = il2cpp_class_value_size(klass, ref align);
+
+        return size is not (1 or 2 or 4 or 8);
+    }
+
+    private static ListenerSide? SideFor(nint klass)
+    {
+        if (SideOfClass.TryGetValue(klass, out var known)) return known;
+
+        var outermost = Outermost(klass);
+        var space = Text(il2cpp_class_get_namespace(outermost));
+        var name = Text(il2cpp_class_get_name(outermost));
+        ListenerSide? side = IsIn(space, "GameCore.HotUpdate.ReduxUI") ? ListenerSide.Screen
+            : IsIn(space, "GameCore.HotUpdate.Battle.Show") ? ListenerSide.Show
+            : IsIn(space, "GameCore.HotUpdate.Battle.Logic") ? ListenerSide.Logic
+            : space == "GameCore.HotUpdate" && name == "FmodManager" ? ListenerSide.Show
+            : null;
+
+        SideOfClass[klass] = side;
+
+        return side;
+    }
+
+    private static bool IsIn(string space, string root) => space == root || space.StartsWith(root + ".", StringComparison.Ordinal);
+
+    private static int TotalStorage(ListenerMethod method)
+    {
+        var total = 0;
+
+        foreach (var bytes in method.Storage) total += bytes;
+
+        return total;
+    }
+
+    private static void Failed(string what, Exception? ex)
+    {
+        _failures++;
+
+        if (_failures > MostLoggedFailures) return;
+
+        if (ex != null && _hooks != null) _hooks.Fail(what, ex);
+        else _log?.Invoke(ex == null ? $"Screen sharing: {what}" : $"Screen sharing: {what}: {ex}");
+
+        if (_failures == MostLoggedFailures) _log?.Invoke($"Screen sharing: {MostLoggedFailures} problems logged, the rest aren't");
+    }
+
+    /// <summary>Where the game keeps a delegate's parts, read from the runtime by name so a new Unity build can't move them unseen.</summary>
+    private sealed record DelegateLayout(int Invoke, int Target, int Method, int Code, int VirtualFlag, int Delegates)
+    {
+        public bool IsMulticast(nint evt) => *(nint*)(evt + Delegates) != 0;
+
+        public bool IsVirtual(nint evt) => *(byte*)(evt + VirtualFlag) != 0;
+
+        public static DelegateLayout? Find()
+        {
+            nint single = Il2CppClassPointerStore<GameDelegate>.NativeClassPtr;
+            nint multicast = Il2CppClassPointerStore<Il2CppSystem.MulticastDelegate>.NativeClassPtr;
+
+            if (single == 0 || multicast == 0) return null;
+
+            var offsets = new[]
+            {
+                OffsetOf(single, "invoke_impl"), OffsetOf(single, "m_target"), OffsetOf(single, "method"),
+                OffsetOf(single, "method_code"), OffsetOf(single, "method_is_virtual"), OffsetOf(multicast, "delegates"),
+            };
+
+            if (Array.IndexOf(offsets, -1) >= 0) return null;
+
+            return new DelegateLayout(offsets[0], offsets[1], offsets[2], offsets[3], offsets[4], offsets[5]);
+        }
+
+        private static int OffsetOf(nint klass, string name)
+        {
+            var field = il2cpp_class_get_field_from_name(klass, name);
+
+            return field == 0 ? -1 : (int)il2cpp_field_get_offset(field);
+        }
+    }
+}

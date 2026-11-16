@@ -30,6 +30,18 @@
     <Reference Include="$(ToolkitDll)" Private="false" />
   </ItemGroup>
 
+  <!--
+    The game's UnityEngine.CoreModule also defines UnmanagedCallersOnlyAttribute, so the .NET one gets a second name,
+    dotnet, that BusStubs.cs uses to pick it.
+  -->
+  <Target Name="NameDotnetInterop" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <ReferencePath Condition="'%(Filename)' == 'System.Runtime.InteropServices'">
+        <Aliases>global,dotnet</Aliases>
+      </ReferencePath>
+    </ItemGroup>
+  </Target>
+
   <!-- What the Mod Manager's Mods screen shows about this mod. -->
   <ItemGroup>
     <AssemblyMetadata Include="ModManager.Name" Value="Multiplayer&#10;多人联机" />
