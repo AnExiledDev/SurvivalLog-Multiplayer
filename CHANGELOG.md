@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+- Toasts from other mods now show on the screen of the friend whose action made them, instead of the host's. Clicking one works for that friend too.
+- For mod makers: other mods can now send messages between their copies on each player's game, do things on the host as a friend's character, and hear when a friend joins or leaves. It works through Exiled's Toolkit's `OtherPlayers`. The README's "For mod makers" section says what Multiplayer connects.
+- Multiplayer now needs Exiled's Toolkit 0.23.0 or newer.
+- Made for Survival Log 1.1.21271.
+
 ## 0.8.0
 
 - Friends can now use screens, storage and furniture in the host's game the way the host does. Each screen shows only on the PC of the player using it. A friend now sees their own bag and queue of actions, and only they see the "can't do that" messages for them. The new `ShareScreens` setting turns this off. The host and each friend have it.

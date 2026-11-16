@@ -4,7 +4,7 @@ Summary: Play Survival Log with friends over the local network. One player hosts
 Description (BBCode):
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-[b]Multiplayer is early in development.[/b] Version 0.8.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
+[b]Multiplayer is early in development.[/b] Version 0.9.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 [size=5]How to play[/size]
 [list=1]
@@ -27,6 +27,7 @@ Play Survival Log with friends. One player hosts, and friends join that world, e
 [*][b]Your own bag and gold[/b]: each player has their own bag and gold. The vehicle's trunk is shared, so anyone can put things in or take them out.[/*]
 [*][b]One house[/b]: friends see the host's furniture at work, like cooking bars, plant growth and the icons over a stove or a bed, and everyone hears the sounds of each other's actions.[/*]
 [*][b]Shared unlocks[/b]: when the host's game unlocks something, like the map or power, it unlocks for everyone.[/*]
+[*][b]Your own toasts[/b]: toasts from other mods that use Exiled's Toolkit show on the screen of the player whose action made them.[/*]
 [*][b]Trips together[/b]: anyone can start a trip or head home, and everyone goes. When the host's run closes for a trip, the way home or another save, friends go back to the title and join again by themselves once the new run has loaded.[/*]
 [*][b]Characters kept[/b]: a friend who joins again with the same [b]Name[/b] gets their character and bag back, even after the host loads the save again. A friend whose character dies is told, and joining again starts them with a new character.[/*]
 [/list]
@@ -57,7 +58,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 [list]
 [*]Survival Log 1.1.21271. A game update can break it until the mod is updated.[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]. Install it first.[/*]
-[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.22.0 or newer. Multiplayer does not load without it.[/*]
+[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.23.0 or newer. Multiplayer does not load without it.[/*]
 [/list]
 
 [size=5]Installation[/size]
@@ -95,7 +96,7 @@ Open source under MIT.
 
 和朋友一起玩《Survival Log》。由一名玩家开主机，朋友们加入这个世界，每人操控自己的角色。
 
-[b]多人联机目前处于开发早期。[/b]0.8.0 版通过局域网连接：同一个家庭网络里的两台电脑，或者同一台电脑上的两个游戏。通过 Steam 加入以后再做。很多功能还不能用（见下文），所以请备份你开主机用的存档。
+[b]多人联机目前处于开发早期。[/b]0.9.0 版通过局域网连接：同一个家庭网络里的两台电脑，或者同一台电脑上的两个游戏。通过 Steam 加入以后再做。很多功能还不能用（见下文），所以请备份你开主机用的存档。
 
 [size=5]怎么玩[/size]
 [list=1]
@@ -118,6 +119,7 @@ Open source under MIT.
 [*][b]各自的背包和钱[/b]：每个玩家都有自己的背包和钱。车的后备箱是大家共用的，谁都可以往里放东西或拿东西。[/*]
 [*][b]同一个家[/b]：朋友能看到主机家里的家具在做什么，比如烹饪进度条、植物生长，以及炉子或床上方的图标。每个人也都能听到彼此做事的声音。[/*]
 [*][b]共享解锁[/b]：主机的游戏解锁了某样东西（比如地图或电力）时，所有人都会一起解锁。[/*]
+[*][b]各自的通知[/b]：其他使用 Exiled's Toolkit 的模组发出的通知，会显示在做出那个动作的玩家的屏幕上。[/*]
 [*][b]一起出行[/b]：任何人都可以开始探索或回家，所有人一起走。主机的这局游戏因为探索、回家或读取其他存档而关闭时，朋友会回到标题画面，等新的一局读取完后自动重新加入。[/*]
 [*][b]保留角色[/b]：朋友用同一个 [b]Name[/b] 再次加入，会拿回自己的角色和背包，即使主机重新读取了存档也一样。朋友的角色死亡时会收到通知，再次加入会用一个新角色开始。[/*]
 [/list]
@@ -148,7 +150,7 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [list]
 [*]《Survival Log》1.1.21271。游戏更新后，在模组更新之前可能无法使用。[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]，请先安装它。[/*]
-[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.22.0 或更新版本。没有它本模组不会加载。[/*]
+[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.23.0 或更新版本。没有它本模组不会加载。[/*]
 [/list]
 
 [size=5]安装[/size]

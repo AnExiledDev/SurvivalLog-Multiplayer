@@ -1,5 +1,6 @@
 # Game versions each version of Multiplayer is known to work on.
 # mod version = game versions, separated by commas
+0.9.0 = 1.1.21271
 0.8.0 = 1.1.21271
 0.7.1 = 1.1.21271
 0.7.0 = 1.1.21271

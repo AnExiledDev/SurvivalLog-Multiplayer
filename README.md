@@ -2,7 +2,7 @@
 
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-**Multiplayer is early in development.** Version 0.8.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
+**Multiplayer is early in development.** Version 0.9.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 ## How to play
 
@@ -23,6 +23,7 @@ How it works:
 - Friends see the host's furniture at work, like cooking bars, plant growth and the icons over a stove or a bed.
 - Everyone hears the sounds of each other's actions, louder the closer they are.
 - When the host's game unlocks something, like the map or power, it unlocks for everyone.
+- Toasts from other mods that use Exiled's Toolkit show on the screen of the player whose action made them.
 - Anyone can start a trip or head home, and everyone goes. When the host's run closes for a trip, the way home or another save, friends go back to the title and join again by themselves once the new run has loaded.
 - When a friend's character dies, they're told, and joining again starts them with a new character.
 - Only one player can use a piece of furniture at a time. A player who goes to use furniture someone else is using gets a message, and their character waits until it's free.
@@ -56,7 +57,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 
 - Survival Log 1.1.21271. Built for this version; a game update can break it until the mod is updated.
 - The [BepInEx Pack for Survival Log](https://www.nexusmods.com/survivallog/mods/12), the BepInEx 6 (IL2CPP) build for the game.
-- [Exiled's Toolkit](https://github.com/AnExiledDev/SurvivalLog-ExiledToolkit) 0.22.0 or newer. Multiplayer does not load without it.
+- [Exiled's Toolkit](https://github.com/AnExiledDev/SurvivalLog-ExiledToolkit) 0.23.0 or newer. Multiplayer does not load without it.
 
 ## Install
 
@@ -69,6 +70,16 @@ Windows may ask whether to let the game through the firewall. Either answer work
 ## Uninstall
 
 Delete `Multiplayer.dll` from the `BepInEx\plugins` folder. Your save stays as it is. Friends' characters and their bags are kept in a file next to the save, with the same name plus `.friends`. The game doesn't read it, so you can delete it or leave it.
+
+## For mod makers
+
+Your mod can work in a shared game through Exiled's Toolkit 0.23.0 or newer. Its `OtherPlayers` class is the whole API, and the Toolkit's README has an example. Multiplayer connects it like this:
+
+- `SendToHost`, `SendTo` and `SendToEveryone` go over Multiplayer's connection, in order, up to 64 KB a message. The host can send to a friend once that friend has the whole save. A friend can send once their copy is playing. Messages that reach a friend while their copy still loads wait until it's in.
+- `Joined` fires on the host once a friend has the whole save. `Left` fires when they leave. When the host stops hosting, or the world closes for a trip or another save, your mod hears every friend leave, then join again once they're back in.
+- `ActingFor` is the friend's character while the host's game does that friend's action, runs a screen for them, or runs your `RunFor`. While `RunFor` runs, the game treats that friend's character as the player.
+- `HostIdOf` and `LocalIdOf` know characters, furniture, robots, zombies and items on the ground. Items in a bag or in storage get new ids on a friend's copy and aren't paired, so for those they return `null`. The items a friend's screens list already have the host's ids.
+- Each player can run a different version of your mod. If that matters, put a version number in your messages.
 
 ## Build
 
