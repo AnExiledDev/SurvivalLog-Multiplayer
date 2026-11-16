@@ -9,12 +9,12 @@ using DynamicNpc = GameCore.HotUpdate.Battle.Logic.DynamicNpc;
 namespace Multiplayer.Adapters;
 
 /// <summary>
-/// Notices furniture, packages in the yard and robots the host's world makes or takes away while friends play, and
-/// sends them, since a friend's copy only has what was in the save it got.
+/// Notices furniture, packages in the yard and robots the host's world makes or takes away while friends play, and the
+/// parts of the game it unlocks, and sends them, since a friend's copy only has what was in the save it got.
 /// </summary>
 internal static class WorldWatch
 {
-    private const string Watching = "noticing furniture, packages and robots made or taken away";
+    private const string Watching = "noticing furniture, packages and robots made or taken away, and parts of the game unlocked";
     private const int MaxLoggedFailures = 5;
 
     private static readonly WorldChanges Changes = new();
@@ -46,6 +46,10 @@ internal static class WorldWatch
                 prefix: nameof(TookAway), done: $"hooked AgentManager.{remove}",
                 consequence: "things taken away while friends play stay on their copies");
         }
+
+        hooks.Patch(typeof(WorldWatch), typeof(PermissionsManager), nameof(PermissionsManager.SetFuncSwitch), new[] { typeof(FuncSwitch), typeof(bool) },
+            prefix: nameof(BeforeSwitch), postfix: nameof(AfterSwitch), done: "hooked PermissionsManager.SetFuncSwitch",
+            consequence: "a part of the game unlocked while friends play stays locked on their copies");
     }
 
     /// <summary>Starts noticing changes in the run loaded now.</summary>
@@ -77,6 +81,8 @@ internal static class WorldWatch
             Changes.Clear();
             return;
         }
+
+        foreach (var switched in Changes.SwitchedSystems) session.WorldChanged(switched);
 
         foreach (var gone in Changes.GoneThings) session.WorldChanged(new AgentGone(gone));
 
@@ -133,5 +139,44 @@ internal static class WorldWatch
     private static void TookAway(long __0)
     {
         if (IsWatching) Changes.TakeAway(__0);
+    }
+
+    private static void BeforeSwitch(PermissionsManager __instance, FuncSwitch __0, out bool? __state)
+    {
+        __state = null;
+
+        if (!IsWatching) return;
+
+        try
+        {
+            __state = IsOpen(__instance, __0);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(Watching, ex);
+        }
+    }
+
+    /// <summary>The game skips a switch that is locked or already set, so only a real change goes out.</summary>
+    private static void AfterSwitch(PermissionsManager __instance, FuncSwitch __0, bool? __state)
+    {
+        if (__state is not { } before) return;
+
+        try
+        {
+            if (IsOpen(__instance, __0) is { } after && after != before) Changes.Switch((int)__0, after);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(Watching, ex);
+        }
+    }
+
+    /// <summary>Whether a part of the game is unlocked, or null when the game doesn't know it.</summary>
+    private static bool? IsOpen(PermissionsManager permissions, FuncSwitch system)
+    {
+        var map = permissions.FuncMap;
+
+        return map != null && map.ContainsKey(system) ? map[system] : null;
     }
 }

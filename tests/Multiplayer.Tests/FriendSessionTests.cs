@@ -361,6 +361,20 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void A_system_the_host_unlocked_waits_in_line_with_what_it_made()
+    {
+        // The friend's copy does what the host's world did in the order it did it.
+        var friend = Ask();
+
+        Receive(friend, SaveBytes);
+        friend.Heard(HostId, Bytes(new SystemSwitched(7, true)), now: 1000);
+        friend.Heard(HostId, Bytes(new AgentMade(40, MadeKind.Robot, new byte[] { 5 })), now: 1000);
+
+        Assert.Equal(new SystemSwitched(7, true), friend.World.TakeChange());
+        Assert.Equal(40, Assert.IsType<AgentMade>(friend.World.TakeChange()).Agent);
+    }
+
+    [Fact]
     public void What_the_host_made_reaches_a_friend_who_is_playing()
     {
         var friend = Playing(Ask());

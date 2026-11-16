@@ -460,9 +460,20 @@ internal sealed class FriendGame : IFriendGame
             case AgentGone gone:
                 TakeAway(world, agents, gone.Agent);
                 break;
+            case SystemSwitched switched:
+                Switch(switched);
+                break;
             default:
-                throw new ArgumentOutOfRangeException(nameof(change), change, "not something made or taken away");
+                throw new ArgumentOutOfRangeException(nameof(change), change, "not a change to the host's world");
         }
+    }
+
+    /// <summary>Unlocks or locks what the host's world did. The game shows the unlock on this screen as it does it.</summary>
+    private static void Switch(SystemSwitched switched)
+    {
+        if (Game.World?._PermissionsManager is not { } permissions) throw new InvalidOperationException("the world isn't loaded");
+
+        permissions.SetFuncSwitch((FuncSwitch)switched.System, switched.IsOpen);
     }
 
     /// <summary>Makes what the host made, or loads it over the one here when the save already had it.</summary>

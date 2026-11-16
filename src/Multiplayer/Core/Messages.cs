@@ -69,6 +69,12 @@ public sealed record AgentMade(long Agent, MadeKind Kind, byte[] Save) : Message
 public sealed record AgentGone(long Agent) : Message;
 
 /// <summary>
+/// A part of the game the host's world unlocked or locked, like the map or power, given by its FuncSwitch number.
+/// A friend's copy does the same, which also shows the unlock on the friend's screen.
+/// </summary>
+public sealed record SystemSwitched(int System, bool IsOpen) : Message;
+
+/// <summary>
 /// A character's needs on the host: food, mood, stamina, health and vitality, and the most each can be. The host's
 /// game runs them, so a friend's bars show these.
 /// </summary>

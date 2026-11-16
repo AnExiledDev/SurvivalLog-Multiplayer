@@ -79,7 +79,10 @@ public sealed class FriendWorld
     /// <summary>Something the host's world took away, waiting for the friend's copy to take it away too.</summary>
     public void Heard(AgentGone gone) => _changes.Enqueue(gone);
 
-    /// <summary>The oldest thing made or taken away that the friend's copy hasn't done yet, or null when none waits.</summary>
+    /// <summary>A part of the game the host's world unlocked or locked, waiting in line with what it made and took away.</summary>
+    public void Heard(SystemSwitched switched) => _changes.Enqueue(switched);
+
+    /// <summary>The oldest change from the host's world that the friend's copy hasn't made yet, or null when none waits.</summary>
     public Message? TakeChange() => _changes.Count > 0 ? _changes.Dequeue() : null;
 
     /// <summary>The friends' characters that arrived since the last call, in the order they came.</summary>

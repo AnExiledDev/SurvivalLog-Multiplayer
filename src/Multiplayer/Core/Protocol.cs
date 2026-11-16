@@ -45,6 +45,7 @@ public static class Protocol
         Pong = 31,
         Bye = 32,
         AgentGone = 33,
+        SystemSwitched = 34,
     }
 
     private enum ShowKind : byte
@@ -150,6 +151,12 @@ public static class Protocol
             case AgentGone gone:
                 wire.Byte((byte)Kind.AgentGone);
                 wire.VarInt(gone.Agent);
+                break;
+
+            case SystemSwitched switched:
+                wire.Byte((byte)Kind.SystemSwitched);
+                wire.VarInt(switched.System);
+                wire.Bool(switched.IsOpen);
                 break;
 
             case Needs needs:
@@ -287,6 +294,7 @@ public static class Protocol
             Kind.AgentBytes => new AgentBytes(wire.VarInt(), wire.Bytes()),
             Kind.AgentMade => new AgentMade(wire.VarInt(), ReadMadeKind(wire), wire.Bytes()),
             Kind.AgentGone => new AgentGone(wire.VarInt()),
+            Kind.SystemSwitched => new SystemSwitched(wire.Int(), wire.Bool()),
             Kind.Needs => new Needs(wire.VarInt(), ReadNeeds(wire)),
             Kind.TimeOfDay => new TimeOfDay(wire.Int(), wire.Int(), wire.Int()),
             Kind.Zombies => new Zombies(ReadZombies(wire)),

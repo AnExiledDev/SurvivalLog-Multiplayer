@@ -27,6 +27,7 @@ internal sealed unsafe class HostBus : IBusListener
     private const string NoWindow = "screens can't be shared";
     private const string GoldForEveryone = "a change to one player's gold can show on every player's screen";
     private const string ActionSoundsForOne = "each player hears only their own character's actions, like chopping wood";
+    private const string UnlockForOne = "an unlock can show twice on a friend's screen and not at all on the host's";
 
     // Private in the game, so they are hooked by name.
     private const string QueueStep = "TryRecalibrateCrossFloorOnDequeue";
@@ -525,6 +526,11 @@ internal sealed unsafe class HostBus : IBusListener
         hooks.Patch(typeof(HostBus), typeof(ActionComponent), nameof(ActionComponent.RemoveActionCall), new[] { typeof(long), typeof(bool) },
             prefix: nameof(EnterActionSound), finalizer: nameof(LeaveActionSound), done: "hooked ActionComponent.RemoveActionCall for sounds", consequence: ActionSoundsForOne);
 
+        // Each friend's copy unlocks the same part of the game and shows it there, so what the host's world shows for
+        // an unlock goes only to the host's screen, whoever's turn it came in.
+        hooks.Patch(typeof(HostBus), typeof(PermissionsManager), nameof(PermissionsManager.SetFuncSwitch), new[] { typeof(FuncSwitch), typeof(bool) },
+            prefix: nameof(EnterHostScreen), finalizer: nameof(LeaveHook), done: "hooked PermissionsManager.SetFuncSwitch for screens", consequence: UnlockForOne);
+
         _isHooked = isWorldHooked && isStepHooked && isQueueHooked && isCharacterHooked && isActionHooked && areEffectsHooked;
 
         return _isHooked.Value;
@@ -571,6 +577,15 @@ internal sealed unsafe class HostBus : IBusListener
         if (_sharing == null) return;
 
         __state = OpenWindow(Window.World, 0);
+    }
+
+    private static void EnterHostScreen(out Opened __state)
+    {
+        __state = default;
+
+        if (_sharing == null) return;
+
+        __state = OpenWindow(Window.Host, 0);
     }
 
     private static void EnterCharacter(LeadingRole __instance, out Opened __state)

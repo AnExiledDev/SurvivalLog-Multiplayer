@@ -37,6 +37,8 @@ public class ProtocolTests
         new AgentMade(-4, MadeKind.Package, Array.Empty<byte>()),
         new AgentMade(12, MadeKind.Robot, new byte[] { 1 }),
         new AgentGone(3_000_000_000_001L),
+        new SystemSwitched(7, true),
+        new SystemSwitched(-1, false),
         new Needs(3_000_000_000_001L, new[] { new Need(1, 87_500, -1_200), new Need(104, 100_000, 25_000), new Need(5, 0, 0) }),
         new Needs(7, Array.Empty<Need>()),
         new TimeOfDay(51, 86_399, 17),
