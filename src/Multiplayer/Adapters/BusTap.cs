@@ -82,6 +82,19 @@ internal readonly unsafe ref struct BusArgs
         return found;
     }
 
+    /// <summary>The first argument that is text, or null when there is none.</summary>
+    public string? FirstText()
+    {
+        for (var i = 0; i < Count; i++)
+        {
+            if (_method.Kinds[i] != TypeString) continue;
+
+            return _slots[i] == 0 ? null : IL2CPP.Il2CppStringToManaged((IntPtr)_slots[i]);
+        }
+
+        return null;
+    }
+
     public BusValue[] ReadAll(GameValues.CallbackReader? callbacks)
     {
         var budget = GameValues.MostValues;

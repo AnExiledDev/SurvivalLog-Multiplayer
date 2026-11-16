@@ -151,9 +151,14 @@ public static class BusRules
     /// <summary>
     /// <see cref="RouteOf"/> for a listener on <paramref name="side"/>. A camera or floor event that would go to everyone
     /// stays on the host: each player's camera follows their own character, and the world's update moves only the host's.
+    /// <paramref name="isActionSound"/> is true for the sound the game's rules start or stop for a character's action,
+    /// like chopping wood. It plays at the character, so every player hears it, louder the closer they are.
     /// </summary>
-    public static Route RouteOf(BusSide side, int key, Window window, ReadOnlySpan<long> bodies, long hostBody, IReadOnlySet<long> friendBodies)
+    public static Route RouteOf(BusSide side, int key, Window window, ReadOnlySpan<long> bodies, long hostBody, IReadOnlySet<long> friendBodies,
+        bool isActionSound)
     {
+        if (side == BusSide.Show && isActionSound && BusKeys.IsActionSound(key)) return Route.ToEveryone;
+
         var route = RouteOf(key, window, bodies, hostBody, friendBodies);
 
         return side == BusSide.Show && route.Kind == RouteKind.Everyone && BusKeys.IsCamera(key) ? Route.ToHost : route;
@@ -216,6 +221,8 @@ public static class BusKeys
     public const int FirstSound = 14000;
     public const int LastSound = 14099;
     public const int PlaySoundAt = 14004;
+    public const int PlayBattleAction = 14002;
+    public const int StopBattleAction = 14009;
 
     /// <summary>
     /// What a box, the cart or a bag holds. Every player's screens keep the same list of items, the host's, so these go
@@ -292,6 +299,12 @@ public static class BusKeys
     public static bool IsAnsweredByHost(int key) => AnsweredByHost.Contains(key);
 
     public static bool IsCamera(int key) => key is FloorChanged or SetCameraMode;
+
+    /// <summary>
+    /// The two keys an action's sound uses. The models in the world use them too, for footsteps and the like, and each
+    /// copy already plays those for the models it shows, so only the ones the game's rules raise for an action go to everyone.
+    /// </summary>
+    public static bool IsActionSound(int key) => key is PlayBattleAction or StopBattleAction;
 
     /// <summary>
     /// What the world's update raises when a character's queue runs out: the queue list empties and the marks on queued

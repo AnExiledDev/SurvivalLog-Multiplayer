@@ -26,12 +26,16 @@ internal sealed unsafe class HostBus : IBusListener
     private const string UpdateNodeInfo = "NativeMethodInfoPtr_UpdateNode_Public_Virtual_Void_BtConfig_EffectBtArgs_Single_Single_0";
     private const string NoWindow = "screens can't be shared";
     private const string GoldForEveryone = "a change to one player's gold can show on every player's screen";
+    private const string ActionSoundsForOne = "each player hears only their own character's actions, like chopping wood";
 
     // Private in the game, so they are hooked by name.
     private const string QueueStep = "TryRecalibrateCrossFloorOnDequeue";
     private const string QueueList = "SyncActionList";
 
     private static readonly Windows Inside = new();
+
+    /// <summary>The actions starting or ending right now, innermost last, while the game's rules play or stop their sounds.</summary>
+    private static readonly Stack<ActionComponent> Sounding = new();
 
     // The game calls these, so they are kept here where nothing collects them.
     private static readonly RunNode RunNodeHook = OnRunNode;
@@ -232,7 +236,8 @@ internal sealed unsafe class HostBus : IBusListener
         Span<long> numbers = stackalloc long[MostNumbers];
         numbers[0] = listener.Entity;
         var count = 1 + args.WholeNumbers(numbers[1..]);
-        var route = BusRules.RouteOf(side, listener.Key, Inside.Current, numbers[..count], Bodies.SavedPlayer, _friends);
+        var isActionSound = side == BusSide.Show && IsActionSound(listener.Key, args);
+        var route = BusRules.RouteOf(side, listener.Key, Inside.Current, numbers[..count], Bodies.SavedPlayer, _friends, isActionSound);
 
         if (route.Kind != RouteKind.Host && IsFirstHearing(BusTap.RaiseOf(listener), side))
         {
@@ -240,6 +245,19 @@ internal sealed unsafe class HostBus : IBusListener
         }
 
         return route.IsForHost(isHostIdle: route.Kind == RouteKind.Idle && IsIdle(Bodies.SavedPlayer));
+    }
+
+    /// <summary>
+    /// True for the sound an action plays as it starts or stops as it ends. The action keeps the sound's path while it
+    /// plays, so a sound with another path, like a model's footsteps raised while the action starts, isn't it.
+    /// </summary>
+    private static bool IsActionSound(int key, BusArgs args)
+    {
+        if (!BusKeys.IsActionSound(key) || !Sounding.TryPeek(out var action)) return false;
+
+        var playing = action.PlayingFmodPath;
+
+        return !string.IsNullOrEmpty(playing) && playing == args.FirstText();
     }
 
     /// <summary>True when <paramref name="body"/> is doing nothing and has nothing queued, so an emptied queue list is right for it.</summary>
@@ -500,6 +518,13 @@ internal sealed unsafe class HostBus : IBusListener
         hooks.Patch(typeof(HostBus), typeof(LeadingRole), nameof(LeadingRole.SyncGold), new[] { typeof(int) },
             prefix: nameof(EnterCharacter), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.SyncGold for screens", consequence: GoldForEveryone);
 
+        // An action starts its sound as it starts and stops it as it ends.
+        hooks.Patch(typeof(HostBus), typeof(ActionComponent), nameof(ActionComponent.PlayAction),
+            new[] { typeof(long), typeof(Vector3), typeof(Quaternion), typeof(Config_Action) },
+            prefix: nameof(EnterActionSound), finalizer: nameof(LeaveActionSound), done: "hooked ActionComponent.PlayAction for sounds", consequence: ActionSoundsForOne);
+        hooks.Patch(typeof(HostBus), typeof(ActionComponent), nameof(ActionComponent.RemoveActionCall), new[] { typeof(long), typeof(bool) },
+            prefix: nameof(EnterActionSound), finalizer: nameof(LeaveActionSound), done: "hooked ActionComponent.RemoveActionCall for sounds", consequence: ActionSoundsForOne);
+
         _isHooked = isWorldHooked && isStepHooked && isQueueHooked && isCharacterHooked && isActionHooked && areEffectsHooked;
 
         return _isHooked.Value;
@@ -579,6 +604,16 @@ internal sealed unsafe class HostBus : IBusListener
         {
             _hooks?.Fail("opening an action's window", ex);
         }
+    }
+
+    private static void EnterActionSound(ActionComponent __instance)
+    {
+        if (_sharing != null) Sounding.Push(__instance);
+    }
+
+    private static void LeaveActionSound(ActionComponent __instance)
+    {
+        if (Sounding.TryPeek(out var top) && top.Pointer == __instance.Pointer) Sounding.Pop();
     }
 
     private static void LeaveHook(Opened __state)

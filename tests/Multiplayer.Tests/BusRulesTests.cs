@@ -73,7 +73,37 @@ public class BusRulesTests
     }
 
     private static Route ShownRouteOf(int key, Window window, params long[] bodies) =>
-        BusRules.RouteOf(BusSide.Show, key, window, bodies, HostBody, Friends);
+        BusRules.RouteOf(BusSide.Show, key, window, bodies, HostBody, Friends, isActionSound: false);
+
+    private static Route ActionSoundRouteOf(BusSide side, int key, Window window, params long[] bodies) =>
+        BusRules.RouteOf(side, key, window, bodies, HostBody, Friends, isActionSound: true);
+
+    [Theory]
+    [InlineData(BusKeys.PlayBattleAction)]
+    [InlineData(BusKeys.StopBattleAction)]
+    public void An_actions_sound_and_its_stop_are_heard_by_everyone_whoever_acted(int key)
+    {
+        Assert.Equal(Route.ToEveryone, ActionSoundRouteOf(BusSide.Show, key, Window.Friend(Ann), Ann));
+        Assert.Equal(Route.ToEveryone, ActionSoundRouteOf(BusSide.Show, key, Window.Host, HostBody));
+        Assert.Equal(Route.ToEveryone, ActionSoundRouteOf(BusSide.Show, key, Window.World, Bob));
+    }
+
+    [Theory]
+    [InlineData(BusKeys.PlayBattleAction)]
+    [InlineData(BusKeys.StopBattleAction)]
+    public void The_same_sound_from_a_model_plays_only_for_whoever_it_was_for(int key)
+    {
+        // Each copy already plays the sounds of the models it shows, so sending the host's too would play them twice.
+        Assert.Equal(Route.ToFriend(Ann), ShownRouteOf(key, Window.Friend(Ann), Ann));
+        Assert.Equal(Route.ToHost, ShownRouteOf(key, Window.Host, HostBody));
+    }
+
+    [Fact]
+    public void Only_the_action_sound_keys_go_to_everyone_for_an_action()
+    {
+        Assert.Equal(Route.ToFriend(Ann), ActionSoundRouteOf(BusSide.Show, BusKeys.FirstSound + 1, Window.Friend(Ann), Ann));
+        Assert.Equal(Route.ToFriend(Ann), ActionSoundRouteOf(BusSide.Screen, BusKeys.PlayBattleAction, Window.Friend(Ann), Ann));
+    }
 
     [Fact]
     public void A_camera_change_in_the_world_moves_only_the_hosts_camera()
