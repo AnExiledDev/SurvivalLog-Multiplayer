@@ -143,7 +143,12 @@ public sealed class FriendWorld
 
     public void Heard(BusReply reply) => _bus.Enqueue(reply);
 
-    /// <summary>The next <see cref="BusEvents"/> or <see cref="BusReply"/> to hand the screens, or null when none is waiting.</summary>
+    public void Heard(BusAnswer answer) => _bus.Enqueue(answer);
+
+    /// <summary>
+    /// The next <see cref="BusEvents"/>, <see cref="BusReply"/> or <see cref="BusAnswer"/> to hand the screens, or null
+    /// when none is waiting.
+    /// </summary>
     public Message? TakeBus() => _bus.Count > 0 ? _bus.Dequeue() : null;
 
     /// <summary>Forgets what the host sent for the screens, for a copy that doesn't show them.</summary>

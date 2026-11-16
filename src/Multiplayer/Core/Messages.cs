@@ -144,6 +144,18 @@ public sealed record BusCalls(IReadOnlyList<BusCall> Calls) : Message;
 public sealed record BusReply(int Token, IReadOnlyList<BusValue> Args) : Message;
 
 /// <summary>
+/// Questions a friend's screens asked the game for the first time, like how many items quick store would put away, for
+/// the host's game to answer from now on. Each one is a <see cref="BusCall"/> whose callback the host answers.
+/// </summary>
+public sealed record BusQuestions(IReadOnlyList<BusCall> Questions) : Message;
+
+/// <summary>
+/// The host's game answering one of a friend's <see cref="BusQuestions"/>. It goes ahead of the events sent with it, so
+/// the screens have the new answer when those events make them ask again.
+/// </summary>
+public sealed record BusAnswer(BusCall Question, IReadOnlyList<BusValue> Answer) : Message;
+
+/// <summary>
 /// From the host: whether it shares its screens. From a friend: whether its copy shows the host's screens. Each side
 /// takes the other's as off until it hears otherwise, so this goes only when it changes.
 /// </summary>

@@ -91,6 +91,15 @@ public static class BusWire
 
     public static IReadOnlyList<BusValue> ReadArgs(WireReader wire) => ReadList(wire, 0);
 
+    /// <summary>The values as text that is the same for equal values, to look them up and to tell when they changed.</summary>
+    public static string Fingerprint(IReadOnlyList<BusValue> values)
+    {
+        var wire = new WireWriter();
+        WriteArgs(wire, values);
+
+        return Convert.ToBase64String(wire.ToArray());
+    }
+
     public static void Write(WireWriter wire, BusValue value, int depth)
     {
         if (depth >= MostDepth && value is FieldsValue or ItemsValue or PairsValue)

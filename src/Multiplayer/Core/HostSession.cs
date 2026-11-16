@@ -27,6 +27,12 @@ public interface IHostGame
     /// </summary>
     void StartedShowingScreens(long body);
 
+    /// <summary>
+    /// A friend's screens asked questions the host's game should answer, like how many items quick store would put
+    /// away. The game answers them now and again whenever an answer changes.
+    /// </summary>
+    void Asked(long body, IReadOnlyList<BusCall> questions);
+
     /// <summary>Gives a friend's character an order the friend gave it.</summary>
     void RunOrder(long body, Order order);
 
@@ -193,6 +199,9 @@ public sealed class HostSession
                 break;
             case BusCalls calls when friend.HasSave:
                 _log($"Skipped screen calls from {friend.Name} ({calls.Calls.Count}), whose copy doesn't show the host's screens");
+                break;
+            case BusQuestions questions when friend.HasSave && friend.ShowsScreens:
+                _game.Asked(friend.Body, questions.Questions);
                 break;
             case ScreenSharing sharing when friend.HasSave && sharing.IsOn != friend.ShowsScreens:
                 friend.ShowsScreens = sharing.IsOn;

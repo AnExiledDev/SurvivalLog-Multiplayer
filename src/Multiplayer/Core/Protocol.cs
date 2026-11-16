@@ -38,6 +38,8 @@ public static class Protocol
         BusCalls = 24,
         BusReply = 25,
         ScreenSharing = 26,
+        BusQuestions = 27,
+        BusAnswer = 28,
         Ping = 30,
         Pong = 31,
         Bye = 32,
@@ -221,6 +223,17 @@ public static class Protocol
                 wire.Bool(sharing.IsOn);
                 break;
 
+            case BusQuestions questions:
+                wire.Byte((byte)Kind.BusQuestions);
+                WriteBusCalls(wire, questions.Questions);
+                break;
+
+            case BusAnswer answer:
+                wire.Byte((byte)Kind.BusAnswer);
+                WriteBusCall(wire, answer.Question);
+                BusWire.WriteArgs(wire, answer.Answer);
+                break;
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(message), message.GetType().Name, "no layout for this message");
         }
@@ -274,6 +287,8 @@ public static class Protocol
             Kind.BusCalls => new BusCalls(ReadBusCalls(wire)),
             Kind.BusReply => new BusReply(wire.Int(), BusWire.ReadArgs(wire)),
             Kind.ScreenSharing => new ScreenSharing(wire.Bool()),
+            Kind.BusQuestions => new BusQuestions(ReadBusCalls(wire)),
+            Kind.BusAnswer => new BusAnswer(ReadBusCall(wire), BusWire.ReadArgs(wire)),
             _ => throw new WireException($"message kind {(byte)kind} is not one this version knows"),
         };
     }
@@ -533,13 +548,7 @@ public static class Protocol
     {
         wire.VarUInt((ulong)calls.Count);
 
-        foreach (var call in calls)
-        {
-            wire.VarInt(call.Key);
-            wire.VarInt(call.Entity);
-            wire.String(call.Listener);
-            BusWire.WriteArgs(wire, call.Args);
-        }
+        foreach (var call in calls) WriteBusCall(wire, call);
     }
 
     private static IReadOnlyList<BusCall> ReadBusCalls(WireReader wire)
@@ -547,10 +556,20 @@ public static class Protocol
         var count = wire.Items(LeastBusCallBytes);
         var calls = new BusCall[count];
 
-        for (var i = 0; i < count; i++) calls[i] = new BusCall(wire.Int(), wire.VarInt(), wire.String(), BusWire.ReadArgs(wire));
+        for (var i = 0; i < count; i++) calls[i] = ReadBusCall(wire);
 
         return calls;
     }
+
+    private static void WriteBusCall(WireWriter wire, BusCall call)
+    {
+        wire.VarInt(call.Key);
+        wire.VarInt(call.Entity);
+        wire.String(call.Listener);
+        BusWire.WriteArgs(wire, call.Args);
+    }
+
+    private static BusCall ReadBusCall(WireReader wire) => new(wire.Int(), wire.VarInt(), wire.String(), BusWire.ReadArgs(wire));
 
     private static void WriteOrders(WireWriter wire, IReadOnlyList<Order> steps)
     {

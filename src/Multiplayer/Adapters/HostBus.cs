@@ -52,8 +52,20 @@ internal sealed unsafe class HostBus : IBusListener
     private readonly List<Callable> _matched = new();
     private readonly HashSet<(nint Method, nint Target)> _ran = new();
     private readonly HashSet<string> _missed = new();
+    private readonly Dictionary<long, FriendQuestions> _questions = new();
+    private readonly GameValues.CallbackMaker _answers;
 
-    private HostBus(Action<string> log) => _log = log;
+    private AskedQuestion? _asking;
+    private BusOutbox? _answerTo;
+
+    private HostBus(Action<string> log)
+    {
+        _log = log;
+
+        Action<BusValue[]> answered = Answered;
+
+        _answers = (delegateClass, _) => BusTap.MakeCallback(delegateClass, answered);
+    }
 
     private delegate void RunNode(nint manager, nint node, nint args, nint method);
 
@@ -84,6 +96,7 @@ internal sealed unsafe class HostBus : IBusListener
 
         BusTap.Stop();
         _outboxes.Clear();
+        _questions.Clear();
         _sentSides.Clear();
     }
 
@@ -111,12 +124,71 @@ internal sealed unsafe class HostBus : IBusListener
                 continue;
             }
 
+            AnswerQuestions(body, outbox);
+
             if (!outbox.IsEmpty) outbox.Send(message => session.ToFriend(body, message));
         }
 
-        foreach (var body in _gone) _outboxes.Remove(body);
+        foreach (var body in _gone)
+        {
+            _outboxes.Remove(body);
+            _questions.Remove(body);
+        }
 
         _sentSides.Clear();
+    }
+
+    /// <summary>Keeps questions a friend's screens asked, for the host's game to answer on the next frame.</summary>
+    public void Asked(long body, IReadOnlyList<BusCall> questions)
+    {
+        if (!_questions.TryGetValue(body, out var asked)) _questions[body] = asked = new FriendQuestions();
+
+        asked.Ask(questions);
+    }
+
+    /// <summary>
+    /// Answers a friend's questions for their character, so their screens show what the host's world holds. New ones
+    /// are answered at once, the rest again when their screens get something to redraw on, since that can change them.
+    /// </summary>
+    private void AnswerQuestions(long body, BusOutbox outbox)
+    {
+        if (!_questions.TryGetValue(body, out var questions)) return;
+
+        var due = questions.Due(isSending: outbox.HasScreenEvents);
+
+        if (due.Count == 0) return;
+
+        var opened = OpenWindow(Window.Friend(body), body);
+
+        try
+        {
+            foreach (var asked in due) Answer(body, asked, outbox);
+        }
+        catch (Exception ex)
+        {
+            _log($"Answering a friend's screen question failed: {ex.Message}");
+        }
+        finally
+        {
+            _asking = null;
+            _answerTo = null;
+            Leave(opened);
+        }
+    }
+
+    /// <summary>Runs one question. The game answers it through the callback before the call returns, into <see cref="Answered"/>.</summary>
+    private void Answer(long body, AskedQuestion asked, BusOutbox outbox)
+    {
+        _asking = asked;
+        _answerTo = outbox;
+        RunCall(body, asked.Question, _answers);
+    }
+
+    private void Answered(BusValue[] answer)
+    {
+        if (_asking is not { } asked || _answerTo is not { } outbox || !asked.Remember(answer)) return;
+
+        outbox.Add(new BusAnswer(asked.Question, answer));
     }
 
     /// <summary>
@@ -126,6 +198,9 @@ internal sealed unsafe class HostBus : IBusListener
     public void FillScreens(long body)
     {
         if (!_outboxes.TryGetValue(body, out var outbox)) _outboxes[body] = outbox = new BusOutbox();
+
+        // Their copy forgot the answers it had too, and asks again.
+        if (_questions.TryGetValue(body, out var questions)) questions.Clear();
 
         if (!ScreenItems.Read(_items))
         {

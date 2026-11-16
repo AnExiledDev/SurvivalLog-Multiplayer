@@ -317,6 +317,8 @@ internal sealed class HostGame : IHostGame
 
     public void StartedShowingScreens(long body) => _bus?.FillScreens(body);
 
+    public void Asked(long body, IReadOnlyList<BusCall> questions) => _bus?.Asked(body, questions);
+
     public void RunCalls(long body, IReadOnlyList<BusCall> calls)
     {
         if (_bus is { } bus)

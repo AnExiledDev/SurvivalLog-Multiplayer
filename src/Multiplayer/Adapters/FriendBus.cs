@@ -22,14 +22,20 @@ internal sealed class FriendBus : IBusListener
     private readonly Func<long, long?> _toHost;
     private readonly Func<long, long?> _toLocal;
     private readonly Action<IReadOnlyList<BusCall>> _send;
+    private readonly Action<IReadOnlyList<BusCall>> _ask;
     private readonly FriendWorld _world;
     private readonly GameValues.CallbackReader _keepCallback;
+    private readonly GameValues.CallbackReader _noteQuestion;
     private readonly BusBatches<BusCall> _calls = new(BusBatches<BusCall>.SizeOfCall);
+    private readonly BusBatches<BusCall> _questions = new(BusBatches<BusCall>.SizeOfCall);
+    private readonly HostAnswers _answers = new();
     private readonly HashSet<(long Raise, string Listener)> _sent = new();
     private readonly Waiting[] _waiting = new Waiting[MostWaiting];
     private readonly List<nint> _found = new();
     private int _lastToken;
     private int _failures;
+    private bool _isAskedUpFront;
+    private nint _questionCallback;
 
     private FriendBus(FriendSession session, IdTable ids, Func<bool> isMine, Action<string> log)
     {
@@ -38,8 +44,10 @@ internal sealed class FriendBus : IBusListener
         _toHost = ids.Host;
         _toLocal = ids.Local;
         _send = session.SendCalls;
+        _ask = session.SendQuestions;
         _world = session.World;
         _keepCallback = KeepCallback;
+        _noteQuestion = NoteQuestion;
     }
 
     /// <summary>A screen callback kept alive until the host answers it.</summary>
@@ -73,19 +81,54 @@ internal sealed class FriendBus : IBusListener
     {
         BusTap.Stop();
         _calls.Clear();
+        _questions.Clear();
+        _answers.Clear();
         _sent.Clear();
 
         for (var i = 0; i < _waiting.Length; i++) Forget(i);
     }
 
-    /// <summary>Sends the host what the screens told the game since the last frame, then hands the listeners here what the host sent.</summary>
+    /// <summary>
+    /// Sends the host what the screens told the game and asked it since the last frame, then hands the listeners here
+    /// what the host sent. The first frame runs after the host was told this copy shows its screens, so the questions
+    /// asked up front are kept there.
+    /// </summary>
     public void Frame()
     {
+        if (!_isAskedUpFront) AskUpFront();
         if (!_calls.IsEmpty) _calls.Send(_send);
+        if (!_questions.IsEmpty) _questions.Send(_ask);
 
         _sent.Clear();
 
         while (_world.TakeBus() is { } message) Deliver(message);
+    }
+
+    /// <summary>
+    /// Asks the host every question that takes nothing but the callback, so its answers are here before a screen first
+    /// asks. A question about one thing, like a robot or a box, goes the first time a screen asks it.
+    /// </summary>
+    private void AskUpFront()
+    {
+        _isAskedUpFront = true;
+
+        foreach (var key in BusKeys.ScreenKeys)
+        {
+            if (BusKeys.IsKeptHere(key) || BusKeys.IsAnsweredByHost(key)) continue;
+
+            BusTap.FindListeners(key, 0, ListenerSide.Logic, _found);
+
+            foreach (var evt in _found) AskUpFront(key, evt);
+        }
+    }
+
+    private void AskUpFront(int key, nint evt)
+    {
+        if (BusTap.CallableOf(evt) is not { } callable || callable.Method.Count != 1 || !callable.Method.HasCallback) return;
+
+        var question = new BusCall(key, 0, callable.Method.FullName, new BusValue[] { new CallbackValue(0) });
+
+        if (_answers.Ask(question).IsNew) _questions.Add(question);
     }
 
     /// <summary>
@@ -100,8 +143,56 @@ internal sealed class FriendBus : IBusListener
         {
             CallPlan.RunHere => true,
             CallPlan.SendToHost => SendToHost(listener, args),
+            CallPlan.AskHost => AskHost(listener, args),
             var plan => throw new ArgumentOutOfRangeException(nameof(plan), plan, "a call plan with nothing to do"),
         };
+
+    /// <summary>
+    /// Answers a screen's question with the host's answer, so the screen shows what the host's world holds, and returns
+    /// false so the listener here doesn't answer too. Until the host answered, the listener here answers from this copy,
+    /// and the question goes to the host for next time.
+    /// </summary>
+    private bool AskHost(TappedListener listener, BusArgs args)
+    {
+        if (BusIds.Entity(listener.Entity, _toHost) is not { } entity) return true;
+
+        _questionCallback = 0;
+
+        var values = BusIds.Swap(args.ReadAll(_noteQuestion), _toHost);
+        var callback = _questionCallback;
+        var question = new BusCall(listener.Key, entity, listener.Method.FullName, values);
+        var asked = _answers.Ask(question);
+
+        if (asked.IsNew) _questions.Add(question);
+        if (asked.Answer is not { } answer || callback == 0) return true;
+
+        return !AnswerWith(callback, answer);
+    }
+
+    /// <summary>Notes the question's callback, and names it the same way for every ask, so equal questions match.</summary>
+    private BusValue NoteQuestion(nint callback)
+    {
+        _questionCallback = callback;
+
+        return new CallbackValue(0);
+    }
+
+    /// <summary>True when the screen's callback took the host's answer. When it didn't, the listener here answers instead.</summary>
+    private bool AnswerWith(nint callback, IReadOnlyList<BusValue> answer)
+    {
+        try
+        {
+            if (BusTap.Call(callback, BusIds.Swap(answer, _toLocal), null)) return true;
+
+            Failed("A screen question couldn't take the host's answer");
+        }
+        catch (Exception ex)
+        {
+            Failed($"A screen question failed on the host's answer: {ex}");
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Queues the call for the host, and returns false so the listener here doesn't run: the host's game runs it and
@@ -134,6 +225,11 @@ internal sealed class FriendBus : IBusListener
 
             case BusReply reply:
                 Answer(reply);
+
+                return;
+
+            case BusAnswer answer:
+                _answers.Heard(answer);
 
                 return;
 

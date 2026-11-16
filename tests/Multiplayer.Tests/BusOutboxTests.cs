@@ -44,6 +44,39 @@ public class BusOutboxTests
     }
 
     [Fact]
+    public void Answers_to_the_friends_questions_go_ahead_of_the_events_that_make_the_screens_ask_again()
+    {
+        var outbox = new BusOutbox();
+        var question = new BusCall(3059, 0, "QuickStore", new BusValue[] { new CallbackValue(0) });
+        outbox.Add(Shown(1));
+        outbox.Add(new BusAnswer(question, new BusValue[] { new IntValue(4) }));
+
+        var sent = SendAll(outbox);
+
+        Assert.Equal(2, sent.Count);
+        Assert.Equal(question, Assert.IsType<BusAnswer>(sent[0]).Question);
+        Assert.IsType<BusEvents>(sent[1]);
+        Assert.True(outbox.IsEmpty);
+    }
+
+    [Fact]
+    public void Only_a_screen_event_counts_as_something_the_friends_screens_redraw_on()
+    {
+        var outbox = new BusOutbox();
+        outbox.Add(new BusEvent(BusSide.Show, 20003, 0, Array.Empty<BusValue>()));
+
+        Assert.False(outbox.HasScreenEvents);
+
+        outbox.Add(Shown(1));
+
+        Assert.True(outbox.HasScreenEvents);
+
+        SendAll(outbox);
+
+        Assert.False(outbox.HasScreenEvents);
+    }
+
+    [Fact]
     public void Nothing_is_sent_twice()
     {
         var outbox = new BusOutbox();

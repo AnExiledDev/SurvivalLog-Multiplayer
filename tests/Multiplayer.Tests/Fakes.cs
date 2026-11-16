@@ -49,6 +49,9 @@ public sealed class FakeHostGame : IHostGame
     /// <summary>Each time a friend's copy started showing the host's screens, in order.</summary>
     public List<long> ScreensStarted { get; } = new();
 
+    /// <summary>Questions friends' screens asked the host's game to answer, in order.</summary>
+    public List<(long Body, BusCall Question)> Questions { get; } = new();
+
     public List<(long Body, Order Order)> Ordered { get; } = new();
 
     public List<long> LeftBodies { get; } = new();
@@ -83,6 +86,11 @@ public sealed class FakeHostGame : IHostGame
     }
 
     public void StartedShowingScreens(long body) => ScreensStarted.Add(body);
+
+    public void Asked(long body, IReadOnlyList<BusCall> questions)
+    {
+        foreach (var question in questions) Questions.Add((body, question));
+    }
 
     public void RunOrder(long body, Order order) => Ordered.Add((body, order));
 

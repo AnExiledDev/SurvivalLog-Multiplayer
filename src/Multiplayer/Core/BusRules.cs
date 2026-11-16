@@ -89,6 +89,12 @@ public enum CallPlan : byte
 
     /// <summary>Goes to the host's game instead, which runs it for the friend's character.</summary>
     SendToHost,
+
+    /// <summary>
+    /// A question the screen waits on, like how many items quick store would put away. The host's world is the one the
+    /// answer is about, so the host's game answers it, and answers it again whenever the answer changes.
+    /// </summary>
+    AskHost,
 }
 
 /// <summary>The rules for which player sees an event, and which of a friend's calls go to the host.</summary>
@@ -126,7 +132,7 @@ public static class BusRules
     public static CallPlan PlanOf(int key, bool isNested, bool isMine, bool hasCallback)
     {
         if (isNested || isMine || !BusKeys.IsSentByScreens(key) || BusKeys.IsKeptHere(key)) return CallPlan.RunHere;
-        if (hasCallback && !BusKeys.IsAnsweredByHost(key)) return CallPlan.RunHere;
+        if (hasCallback && !BusKeys.IsAnsweredByHost(key)) return CallPlan.AskHost;
 
         return CallPlan.SendToHost;
     }
@@ -258,6 +264,9 @@ public static class BusKeys
     public static bool IsItemList(int key) => ItemList.Contains(key);
 
     public static bool IsSentByScreens(int key) => SentByScreens.Contains(key);
+
+    /// <summary>Every key a screen raises for the game's rules, to find the questions a friend's copy asks the host up front.</summary>
+    public static IReadOnlyCollection<int> ScreenKeys => SentByScreens;
 
     public static bool IsKeptHere(int key) => KeptHere.Contains(key);
 

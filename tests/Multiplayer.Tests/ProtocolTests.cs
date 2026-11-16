@@ -49,6 +49,9 @@ public class ProtocolTests
         new BusReply(3, new BusValue[] { new IntValue(1), new TextValue("好") }),
         new ScreenSharing(true),
         new ScreenSharing(false),
+        new BusQuestions(new[] { new BusCall(3059, 0, "GameCore.HotUpdate.Battle.Logic.QuickStore::OnQuery", new BusValue[] { new CallbackValue(0) }) }),
+        new BusQuestions(Array.Empty<BusCall>()),
+        new BusAnswer(new BusCall(1094, 4_294_967_310, "Robots::OnQueryPanel", new BusValue[] { new IntValue(12), new CallbackValue(0) }), BusTests.EveryValue),
         new Orders(new Order[] { new ClearQueued(), new QueueAction(1, -1, Turned), new QueueAction(40, 3000000000001, Pose.Origin), new QueueAction(7, 12884947300, Turned, 3, 105), new StartQueued(), new GoToMap(102, 101) }),
         new Orders(Array.Empty<Order>()),
         new Refuse(RefuseReason.NoCharacter, ""),
@@ -227,6 +230,15 @@ public class ProtocolTests
             case (BusReply reply, BusReply back):
                 Assert.Equal(reply.Token, back.Token);
                 Assert.Equal(BusTests.Describe(reply.Args), BusTests.Describe(back.Args));
+                break;
+
+            case (BusQuestions questions, BusQuestions back):
+                Assert.Equal(questions.Questions.Select(BusTests.Describe), back.Questions.Select(BusTests.Describe));
+                break;
+
+            case (BusAnswer answer, BusAnswer back):
+                Assert.Equal(BusTests.Describe(answer.Question), BusTests.Describe(back.Question));
+                Assert.Equal(BusTests.Describe(answer.Answer), BusTests.Describe(back.Answer));
                 break;
 
             case (Zombies zombies, Zombies back):

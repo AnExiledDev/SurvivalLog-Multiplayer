@@ -251,6 +251,33 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void A_friends_screen_questions_go_to_the_hosts_game_to_answer_for_their_character()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        ShowsScreens(host, Ann);
+        var question = new BusCall(3059, 0, "QuickStore", new BusValue[] { new CallbackValue(0) });
+
+        host.Heard(Ann, Bytes(new BusQuestions(new[] { question })), now: 1001);
+
+        var asked = Assert.Single(_game.Questions);
+        Assert.Equal(_game.Bodies[Ann], asked.Body);
+        Assert.Equal(BusTests.Describe(question), BusTests.Describe(asked.Question));
+    }
+
+    [Fact]
+    public void Questions_from_a_friend_whose_copy_does_not_show_the_hosts_screens_are_not_answered()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        var question = new BusCall(3059, 0, "QuickStore", new BusValue[] { new CallbackValue(0) });
+
+        host.Heard(Ann, Bytes(new BusQuestions(new[] { question })), now: 1001);
+
+        Assert.Empty(_game.Questions);
+    }
+
+    [Fact]
     public void A_call_from_a_friend_whose_copy_does_not_show_the_hosts_screens_is_skipped()
     {
         var host = Host();

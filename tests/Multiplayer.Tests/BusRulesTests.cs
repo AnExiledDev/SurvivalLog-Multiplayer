@@ -201,9 +201,15 @@ public class BusRulesTests
     }
 
     [Fact]
-    public void A_call_waiting_on_an_answer_the_host_cant_send_runs_here()
+    public void A_screen_waiting_on_an_answer_asks_the_host_because_the_answer_is_about_the_hosts_world()
     {
-        Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(ScreenCall, isNested: false, isMine: false, hasCallback: true));
+        Assert.Equal(CallPlan.AskHost, BusRules.PlanOf(ScreenCall, isNested: false, isMine: false, hasCallback: true));
+    }
+
+    [Fact]
+    public void A_question_asked_while_another_call_runs_here_is_answered_here()
+    {
+        Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(ScreenCall, isNested: true, isMine: false, hasCallback: true));
     }
 
     [Theory]

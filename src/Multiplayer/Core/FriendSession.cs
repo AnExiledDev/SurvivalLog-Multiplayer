@@ -154,6 +154,9 @@ public sealed class FriendSession
             case BusReply reply when State == FriendState.Playing:
                 World.Heard(reply);
                 break;
+            case BusAnswer answer when State == FriendState.Playing:
+                World.Heard(answer);
+                break;
             // The host says this as soon as the save is sent, which can be before it finished loading here.
             case ScreenSharing sharing when State is FriendState.Loading or FriendState.Playing:
                 HostSharesScreens = sharing.IsOn;
@@ -217,6 +220,14 @@ public sealed class FriendSession
         if (State != FriendState.Playing || calls.Count == 0) return;
 
         _link.Send(_host, Protocol.Encode(new BusCalls(calls)), isReliable: true);
+    }
+
+    /// <summary>Sends questions the screens asked for the first time, for the host's game to answer.</summary>
+    public void SendQuestions(IReadOnlyList<BusCall> questions)
+    {
+        if (State != FriendState.Playing || questions.Count == 0) return;
+
+        _link.Send(_host, Protocol.Encode(new BusQuestions(questions)), isReliable: true);
     }
 
     /// <summary>
