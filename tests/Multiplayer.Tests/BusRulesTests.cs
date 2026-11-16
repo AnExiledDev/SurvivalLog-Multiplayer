@@ -61,6 +61,48 @@ public class BusRulesTests
         Assert.Equal(Route.ToEveryone, RouteOf(ScreenKey, Window.World, Zombie, 7));
     }
 
+    private static Route ShownRouteOf(int key, Window window, params long[] bodies) =>
+        BusRules.RouteOf(BusSide.Show, key, window, bodies, HostBody, Friends);
+
+    [Fact]
+    public void A_camera_change_in_the_world_moves_only_the_hosts_camera()
+    {
+        Assert.Equal(Route.ToHost, ShownRouteOf(BusKeys.SetCameraMode, Window.World, Zombie));
+        Assert.Equal(Route.ToHost, ShownRouteOf(BusKeys.FloorChanged, Window.World));
+    }
+
+    [Fact]
+    public void A_camera_change_made_for_a_friend_moves_only_that_friends_camera()
+    {
+        Assert.Equal(Route.ToFriend(Ann), ShownRouteOf(BusKeys.FloorChanged, Window.Friend(Ann)));
+        Assert.Equal(Route.ToFriend(Bob), ShownRouteOf(BusKeys.SetCameraMode, Window.World, Bob));
+    }
+
+    [Fact]
+    public void A_sound_made_for_a_friend_plays_only_for_that_friend()
+    {
+        Assert.Equal(Route.ToFriend(Ann), ShownRouteOf(BusKeys.FirstSound, Window.Friend(Ann)));
+    }
+
+    [Fact]
+    public void A_sound_at_a_place_in_the_world_is_heard_by_everyone()
+    {
+        Assert.Equal(Route.ToEveryone, ShownRouteOf(BusKeys.PlaySoundAt, Window.Friend(Ann)));
+        Assert.Equal(Route.ToEveryone, ShownRouteOf(BusKeys.PlaySoundAt, Window.Host));
+    }
+
+    [Theory]
+    [InlineData(BusKeys.FloorChanged, true)]
+    [InlineData(BusKeys.SetCameraMode, true)]
+    [InlineData(BusKeys.FirstSound, true)]
+    [InlineData(BusKeys.LastSound, true)]
+    [InlineData(BusKeys.LastSound + 1, false)]
+    [InlineData(ScreenKey, false)]
+    public void Only_the_camera_and_sounds_are_shown_for_one_player(int key, bool isForOnePlayer)
+    {
+        Assert.Equal(isForOnePlayer, BusKeys.IsShownForOnePlayer(key));
+    }
+
     [Fact]
     public void Only_a_friends_route_skips_the_hosts_screen()
     {

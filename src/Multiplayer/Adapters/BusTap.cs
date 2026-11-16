@@ -111,6 +111,7 @@ internal static unsafe class BusTap
     private static readonly Dictionary<nint, ListenerSide?> SideOfClass = new();
     private static readonly Dictionary<int, long> RaiseOfKey = new();
     private static readonly HashSet<nint> StillRegistered = new();
+    private static readonly List<CallbackProxy> Callbacks = new();
 
     private static PatchKit? _hooks;
     private static DelegateLayout? _layout;
@@ -178,6 +179,7 @@ internal static unsafe class BusTap
         FreeSlots.Clear();
         SlotOfDelegate.Clear();
         RaiseOfKey.Clear();
+        Callbacks.Clear();
         _listener = null;
         _wants = null;
         _pruneAt = FirstPrune;
@@ -199,7 +201,14 @@ internal static unsafe class BusTap
     {
         try
         {
-            if (slot < 0 || slot >= Slots.Count || Slots[(int)slot] is not { } listener)
+            if (slot < 0)
+            {
+                Answer((int)(-slot - 1), args);
+
+                return;
+            }
+
+            if (slot >= Slots.Count || Slots[(int)slot] is not { } listener)
             {
                 Failed("a call for a listener that isn't tapped any more", null);
 
@@ -212,6 +221,36 @@ internal static unsafe class BusTap
         {
             Failed(TappingFailure, ex);
         }
+    }
+
+    /// <summary>
+    /// Makes a game callback of <paramref name="delegateClass"/> whose calls go to <paramref name="answer"/> with the
+    /// values the game passed, or returns zero when it can't be made. Its code field holds a negative number, so
+    /// <see cref="Heard"/> can tell it from a tapped listener. It lasts until <see cref="Stop"/>.
+    /// </summary>
+    public static nint MakeCallback(nint delegateClass, Action<BusValue[]> answer)
+    {
+        if (_layout is not { } layout || delegateClass == 0) return 0;
+
+        var invoke = il2cpp_class_get_method_from_name(delegateClass, "Invoke", -1);
+
+        if (invoke == 0 || MethodOf(invoke) is not { } method) return 0;
+
+        var made = il2cpp_object_new(delegateClass);
+
+        if (made == 0) return 0;
+
+        var stub = BusStubs.For(method.Count, method.Floats);
+
+        Callbacks.Add(new CallbackProxy(method, answer));
+
+        // The method pointer gets the stub too, so nothing that calls it directly lands on a null pointer.
+        *(nint*)(made + layout.Pointer) = stub;
+        *(nint*)(made + layout.Invoke) = stub;
+        *(nint*)(made + layout.Method) = invoke;
+        *(nint*)(made + layout.Code) = -Callbacks.Count;
+
+        return made;
     }
 
     /// <summary>The listener's method and object, or null when the mod can't call it itself.</summary>
@@ -309,6 +348,20 @@ internal static unsafe class BusTap
 
             return true;
         }
+    }
+
+    private static void Answer(int index, long* args)
+    {
+        if (index >= Callbacks.Count)
+        {
+            Failed("a callback that was dropped when screen sharing stopped", null);
+
+            return;
+        }
+
+        var callback = Callbacks[index];
+
+        callback.Answer(new BusArgs(callback.Method, args).ReadAll(null));
     }
 
     private static void RunOriginal(TappedListener listener, long* args, int count)
@@ -569,7 +622,9 @@ internal static unsafe class BusTap
     }
 
     /// <summary>Where the game keeps a delegate's parts, read from the runtime by name so a new Unity build can't move them unseen.</summary>
-    private sealed record DelegateLayout(int Invoke, int Target, int Method, int Code, int VirtualFlag, int Delegates)
+    private sealed record CallbackProxy(ListenerMethod Method, Action<BusValue[]> Answer);
+
+    private sealed record DelegateLayout(int Pointer, int Invoke, int Target, int Method, int Code, int VirtualFlag, int Delegates)
     {
         public bool IsMulticast(nint evt) => *(nint*)(evt + Delegates) != 0;
 
@@ -584,13 +639,13 @@ internal static unsafe class BusTap
 
             var offsets = new[]
             {
-                OffsetOf(single, "invoke_impl"), OffsetOf(single, "m_target"), OffsetOf(single, "method"),
+                OffsetOf(single, "method_ptr"), OffsetOf(single, "invoke_impl"), OffsetOf(single, "m_target"), OffsetOf(single, "method"),
                 OffsetOf(single, "method_code"), OffsetOf(single, "method_is_virtual"), OffsetOf(multicast, "delegates"),
             };
 
             if (Array.IndexOf(offsets, -1) >= 0) return null;
 
-            return new DelegateLayout(offsets[0], offsets[1], offsets[2], offsets[3], offsets[4], offsets[5]);
+            return new DelegateLayout(offsets[0], offsets[1], offsets[2], offsets[3], offsets[4], offsets[5], offsets[6]);
         }
 
         private static int OffsetOf(nint klass, string name)

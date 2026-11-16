@@ -131,6 +131,17 @@ public static class BusRules
         return CallPlan.SendToHost;
     }
 
+    /// <summary>
+    /// <see cref="RouteOf"/> for a listener on <paramref name="side"/>. A camera or floor event that would go to everyone
+    /// stays on the host: each player's camera follows their own character, and the world's update moves only the host's.
+    /// </summary>
+    public static Route RouteOf(BusSide side, int key, Window window, ReadOnlySpan<long> bodies, long hostBody, IReadOnlySet<long> friendBodies)
+    {
+        var route = RouteOf(key, window, bodies, hostBody, friendBodies);
+
+        return side == BusSide.Show && route.Kind == RouteKind.Everyone && BusKeys.IsCamera(key) ? Route.ToHost : route;
+    }
+
     private static Route RouteByBody(ReadOnlySpan<long> bodies, long hostBody, IReadOnlySet<long> friendBodies)
     {
         foreach (var body in bodies)
@@ -173,13 +184,22 @@ public static class BusKeys
     public const int SyncBagItems = 3031;
     public const int ItemPickupCountChanged = 3046;
 
+    public const int FloorChanged = 13003;
+    public const int SetCameraMode = 20006;
+
+    /// <summary>The sounds, EnumNotify_Fmod.</summary>
+    public const int FirstSound = 14000;
+    public const int LastSound = 14099;
+    public const int PlaySoundAt = 14004;
+
     /// <summary>
     /// What a box, the cart or a bag holds. Every player's screens keep the same list of items, so these go to everyone
-    /// and each screen picks the bags it shows.
+    /// and each screen picks the bags it shows. A sound at a place in the world is heard by everyone near it.
     /// </summary>
     private static readonly HashSet<int> Shared = new()
     {
         AddOrNotifyItem, DelItem, RefreshAllBagViews, SetItemBag, SyncBagItems, ItemPickupCountChanged,
+        PlaySoundAt,
     };
 
     /// <summary>
@@ -240,4 +260,12 @@ public static class BusKeys
     public static bool IsKeptHere(int key) => KeptHere.Contains(key);
 
     public static bool IsAnsweredByHost(int key) => AnsweredByHost.Contains(key);
+
+    public static bool IsCamera(int key) => key is FloorChanged or SetCameraMode;
+
+    /// <summary>
+    /// Keys where what the game shows belongs to one player: the sounds and the camera. A friend's character on the
+    /// stairs must move that friend's camera, not the host's, and its footsteps play where the friend hears them.
+    /// </summary>
+    public static bool IsShownForOnePlayer(int key) => IsCamera(key) || key is >= FirstSound and <= LastSound;
 }

@@ -98,6 +98,22 @@ internal static class Bodies
 
     public static void Name(string name, long id) => ByName[name] = id;
 
+    /// <summary>
+    /// The character the game treats as the player right now. The host's game asks for "the player" in many places, so
+    /// while it runs something for a friend it puts that friend's character here and then puts the host back.
+    /// </summary>
+    public static long Seat
+    {
+        get => IsCurrent && _agents is { } agents ? agents._LeadingRoleId_k__BackingField : 0;
+        set
+        {
+            if (IsCurrent && value != 0 && _agents is { } agents) agents._LeadingRoleId_k__BackingField = value;
+        }
+    }
+
+    /// <summary>The game object of a character in the loaded run, or zero when there is none.</summary>
+    public static IntPtr CharacterPointer(long id) => IsCurrent && id != 0 && _agents?.GetAgent(id) is { } agent ? agent.Pointer : IntPtr.Zero;
+
     /// <summary>Makes a player character that hears only what every agent hears. Call <see cref="Use"/> first.</summary>
     public static LeadingRole? Create(AgentManager agents, int configId, int map, Vector3 birth, Quaternion facing, WorldStateType state)
     {
