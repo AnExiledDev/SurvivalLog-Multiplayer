@@ -169,12 +169,9 @@ internal static unsafe class Il2CppApi
         fixed (char* chars = text) return il2cpp_string_new_utf16(chars, text.Length);
     }
 
-    public static string? ReadString(nint text)
-    {
-        if (text == 0) return null;
+    public static string? ReadString(nint text) => text == 0 ? null : new string(CharsOf(text));
 
-        var length = *(int*)(text + ObjectHeader);
-
-        return new string((char*)(text + ObjectHeader + 4), 0, length);
-    }
+    /// <summary>The letters of the game's text at <paramref name="text"/>, read where they are, valid while the text lives.</summary>
+    public static ReadOnlySpan<char> CharsOf(nint text) =>
+        text == 0 ? ReadOnlySpan<char>.Empty : new ReadOnlySpan<char>((char*)(text + ObjectHeader + 4), *(int*)(text + ObjectHeader));
 }

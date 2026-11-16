@@ -232,6 +232,9 @@ public static class BusKeys
     public const int SyncBagItems = 3031;
     public const int ItemPickupCountChanged = 3046;
 
+    public const int CloseName = 2012;
+    public const int ShowName = 2013;
+
     public const int FloorChanged = 13003;
     public const int SetCameraMode = 20006;
 
@@ -241,6 +244,29 @@ public static class BusKeys
     public const int PlaySoundAt = 14004;
     public const int PlayBattleAction = 14002;
     public const int StopBattleAction = 14009;
+
+    /// <summary>
+    /// Looks that set one thing on a model. Hiding the head bar, showing it, the cooking bar and a plant's growth all
+    /// draw the same head bar, so they keep their order.
+    /// </summary>
+    private static readonly HashSet<int> LookStates = new()
+    {
+        1013, 1015, 1018, 1019, 1022, 1023, 1024, 1025, 1036, 1058, 1067, 1075, 1085, 1103, 1114, 1193,
+        2027, 2039, 2049, 2058, 2064, 2065, 2066, 2090, 5005, 5008, 7005, 7007, 7008, 7010, 7011, 17004,
+    };
+
+    /// <summary>Looks that set one part of a model named in their values, like a model state or a cue.</summary>
+    private static readonly HashSet<int> NamedLooks = new() { 1074, 1101, 2028, 2062, 2068 };
+
+    /// <summary>Looks that play something each time: talk bubbles, effects, a model's animations.</summary>
+    private static readonly HashSet<int> LookPlays = new()
+    {
+        1009, 1017, 1020, 1077, 1190, 2015, 2017, 2033, 2040, 2041, 2042, 2043, 2044, 2059, 2067, 2069, 2095,
+        7006, 8015, 18003, 19009, 35003, 35011,
+    };
+
+    /// <summary>A thing tracked by an event, power coming on or off, and a tower device blocking the way.</summary>
+    private static readonly HashSet<int> LooksOnAll = new() { 1053, 5006, 35044 };
 
     /// <summary>
     /// What a box, the cart or a bag holds. Every player's screens keep the same list of items, the host's, so these go
@@ -341,4 +367,23 @@ public static class BusKeys
     /// stairs must move that friend's camera, not the host's, and its footsteps play where the friend hears them.
     /// </summary>
     public static bool IsShownForOnePlayer(int key) => IsCamera(key) || key is >= FirstSound and <= LastSound;
+
+    /// <summary>
+    /// What a model shows: its head bar, icons, name and parts, set by the game's rules, which run only on the host. So
+    /// the host sends these to everyone, or a friend would never see a stove cooking or a plant growing.
+    /// </summary>
+    public static LookKind? LookOf(int key) =>
+        LookStates.Contains(key) ? LookKind.State
+        : NamedLooks.Contains(key) ? LookKind.Named
+        : LookPlays.Contains(key) ? LookKind.Play
+        : null;
+
+    /// <summary>A look the game tells every model at once, with the agent it is about in its values.</summary>
+    public static bool IsLookOnAll(int key) => LooksOnAll.Contains(key);
+
+    /// <summary>
+    /// The mouse coming onto or leaving a thing. Each copy tells the game running there, which then shows that player
+    /// the thing's name and bars, so what the host's game shows for the host's mouse stays on the host's screen.
+    /// </summary>
+    public static bool IsPointedAt(int key) => key is ShowName or CloseName;
 }

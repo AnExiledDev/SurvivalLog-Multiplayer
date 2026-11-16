@@ -183,6 +183,48 @@ public class BusRulesTests
         Assert.Equal(isForOnePlayer, BusKeys.IsShownForOnePlayer(key));
     }
 
+    [Theory]
+    [InlineData(17004, LookKind.State)]
+    [InlineData(1013, LookKind.State)]
+    [InlineData(7007, LookKind.State)]
+    [InlineData(2028, LookKind.Named)]
+    [InlineData(1020, LookKind.Play)]
+    public void What_the_rules_show_on_a_model_goes_to_friends(int key, LookKind kind)
+    {
+        Assert.Equal(kind, BusKeys.LookOf(key));
+    }
+
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1001)]
+    [InlineData(1014)]
+    [InlineData(1021)]
+    [InlineData(2016)]
+    [InlineData(2026)]
+    [InlineData(2060)]
+    [InlineData(35010)]
+    [InlineData(BusKeys.PlaySoundAt)]
+    [InlineData(5006)]
+    public void Looks_for_one_players_mouse_and_ones_each_copy_shows_by_itself_stay_home(int key)
+    {
+        Assert.Null(BusKeys.LookOf(key));
+    }
+
+    [Fact]
+    public void Power_changing_is_told_to_every_model_at_once()
+    {
+        Assert.True(BusKeys.IsLookOnAll(5006));
+        Assert.False(BusKeys.IsLookOnAll(17004));
+    }
+
+    [Fact]
+    public void Only_the_mouse_coming_onto_or_leaving_a_thing_is_pointing()
+    {
+        Assert.True(BusKeys.IsPointedAt(BusKeys.ShowName));
+        Assert.True(BusKeys.IsPointedAt(BusKeys.CloseName));
+        Assert.False(BusKeys.IsPointedAt(1019));
+    }
+
     [Fact]
     public void Only_a_friends_route_skips_the_hosts_screen()
     {

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using ExiledToolkit.Game;
+using GameCore.HotUpdate.Battle.Show;
 using Multiplayer.Core;
 using static Multiplayer.Adapters.Il2CppApi;
 
@@ -251,7 +253,7 @@ internal sealed class FriendBus : IBusListener
     private void Show(BusEvent shown)
     {
         // An event for an agent this copy can't match would reach another one that has the same number here.
-        if (BusIds.Entity(shown.Entity, _toLocal) is not { } entity) return;
+        if (ShownOn(shown) is not { } entity) return;
 
         try
         {
@@ -263,6 +265,20 @@ internal sealed class FriendBus : IBusListener
         {
             Failed($"Couldn't hand event {shown.Key} from the host to the listeners here: {ex}");
         }
+    }
+
+    /// <summary>
+    /// Where an event from the host lands here. A look on a model comes with the host's id for the model's agent, since
+    /// the ids of models differ between copies.
+    /// </summary>
+    private long? ShownOn(BusEvent shown)
+    {
+        if (BusIds.Entity(shown.Entity, _toLocal) is not { } entity) return null;
+        if (entity == 0 || BusKeys.LookOf(shown.Key) == null) return entity;
+
+        var model = GameSingleton.Existing<BattleShowWorld>()?._AgentModelManager?.GetAgentModelByLogicInstanceId(entity);
+
+        return model == null || model.InstanceId == 0 ? null : model.InstanceId;
     }
 
     /// <summary>Keeps a screen's callback here for the host's answer, and gives the host its token.</summary>

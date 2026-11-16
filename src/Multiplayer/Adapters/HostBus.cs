@@ -68,6 +68,7 @@ internal sealed unsafe class HostBus : IBusListener
     private readonly HashSet<string> _missed = new();
     private readonly Dictionary<long, FriendQuestions> _questions = new();
     private readonly GameValues.CallbackMaker _answers;
+    private readonly WorldLooks _looks;
 
     private AskedQuestion? _asking;
 
@@ -78,6 +79,7 @@ internal sealed unsafe class HostBus : IBusListener
     private HostBus(Action<string> log)
     {
         _log = log;
+        _looks = new WorldLooks(shown => Send(Route.ToEveryone, shown));
 
         Action<BusValue[]> answered = Answered;
 
@@ -115,6 +117,7 @@ internal sealed unsafe class HostBus : IBusListener
         _outboxes.Clear();
         _questions.Clear();
         _sentSides.Clear();
+        _looks.Clear();
     }
 
     /// <summary>True when the friend who plays <paramref name="body"/> gets the host's screens on their copy.</summary>
@@ -127,8 +130,14 @@ internal sealed unsafe class HostBus : IBusListener
 
         foreach (var body in _friends)
         {
-            if (!_outboxes.ContainsKey(body)) _outboxes[body] = new BusOutbox();
+            if (_outboxes.ContainsKey(body)) continue;
+
+            // A friend who just came missed the looks sent so far, so the ones the game keeps setting go once more.
+            _outboxes[body] = new BusOutbox();
+            _looks.Forget();
         }
+
+        _looks.Frame();
 
         _gone.Clear();
 
@@ -234,8 +243,28 @@ internal sealed unsafe class HostBus : IBusListener
 
     public bool Heard(TappedListener listener, BusArgs args)
     {
+        // The host's mouse pointing at a thing. It runs as usual, and what it shows stays on the host's screen.
+        if (listener.Side == ListenerSide.Logic) return true;
+
         // A listener that answers through a callback runs here, since the code that raised the event waits for the answer.
         if (listener.Method.HasCallback) return true;
+
+        if (listener.Side == ListenerSide.Show && BusKeys.IsLookOnAll(listener.Key))
+        {
+            // Every model hears one of these, so it goes once.
+            if (BusTap.LogicRunning == 0 && IsFirstHearing(BusTap.RaiseOf(listener), BusSide.Show))
+            {
+                Send(Route.ToEveryone, new BusEvent(BusSide.Show, listener.Key, 0, args.ReadAll(null)));
+            }
+
+            return true;
+        }
+
+        if (listener.Side == ListenerSide.Show && BusKeys.LookOf(listener.Key) != null)
+        {
+            _looks.Heard(listener, args);
+            return true;
+        }
 
         if (BusRules.IsTripStartedByFriend(listener.Key, Inside.Current, args.BoolAt(0)) && args.IntAt(1) is { } chapter && args.IntAt(2) is { } map)
         {
@@ -501,14 +530,15 @@ internal sealed unsafe class HostBus : IBusListener
     };
 
     /// <summary>
-    /// Which listeners the host taps: every screen listener, and the camera and sound ones that belong to one player.
-    /// The rest of what draws the world runs on each copy from its own world, and the game's rules run only here.
+    /// Which listeners the host taps: every screen listener, the camera and sound ones that belong to one player, and
+    /// what the game's rules show on models, since those rules run only here. The mouse pointing at a thing is tapped
+    /// so the host can tell what it shows for the host's mouse, which stays on the host's screen.
     /// </summary>
     private static bool Wants(int key, ListenerSide side) => side switch
     {
         ListenerSide.Screen => true,
-        ListenerSide.Show => BusKeys.IsShownForOnePlayer(key),
-        ListenerSide.Logic => false,
+        ListenerSide.Show => BusKeys.IsShownForOnePlayer(key) || BusKeys.LookOf(key) != null || BusKeys.IsLookOnAll(key),
+        ListenerSide.Logic => BusKeys.IsPointedAt(key),
         _ => throw new ArgumentOutOfRangeException(nameof(side), side, "a listener on no side"),
     };
 

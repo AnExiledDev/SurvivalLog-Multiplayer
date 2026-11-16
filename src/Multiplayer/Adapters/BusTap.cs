@@ -52,6 +52,12 @@ internal interface IBusListener
 /// <summary>The arguments the game passed a tapped listener, valid only during the call.</summary>
 internal readonly unsafe ref struct BusArgs
 {
+    private const long FirstPrint = unchecked((long)14695981039346656037UL);
+    private const long PrintPrime = 1099511628211L;
+
+    /// <summary>Stands in for missing text, so it prints apart from empty text.</summary>
+    private const long NoText = 0x6e6f74657874;
+
     private readonly long* _slots;
     private readonly ListenerMethod _method;
 
@@ -65,6 +71,42 @@ internal readonly unsafe ref struct BusArgs
 
     /// <summary>Where an argument's value is: in its 8-byte slot, or where the slot points for a big struct.</summary>
     public byte* DataOf(int i) => _method.IsByPointer[i] ? (byte*)_slots[i] : (byte*)(_slots + i);
+
+    /// <summary>The 8 bytes the game passed for the argument at <paramref name="i"/>.</summary>
+    public long SlotAt(int i) => _slots[i];
+
+    /// <summary>
+    /// A number made from the argument values, the same while they stay the same, or null when one of them is
+    /// something other than a number, true or false, or text. It reads the game's memory and makes nothing.
+    /// </summary>
+    public long? Print()
+    {
+        var print = FirstPrint;
+
+        for (var i = 0; i < Count; i++)
+        {
+            if (_method.IsByPointer[i] || ValueOf(i) is not { } value) return null;
+
+            print = unchecked((print ^ value) * PrintPrime);
+        }
+
+        return print;
+    }
+
+    private long? ValueOf(int i)
+    {
+        var data = DataOf(i);
+
+        return _method.Kinds[i] switch
+        {
+            TypeBoolean or TypeI1 or TypeU1 => *data,
+            TypeChar or TypeI2 or TypeU2 => *(short*)data,
+            TypeI4 or TypeU4 or TypeR4 => *(int*)data,
+            TypeI8 or TypeU8 or TypeR8 => *(long*)data,
+            TypeString => _slots[i] == 0 ? NoText : string.GetHashCode(CharsOf((nint)_slots[i])),
+            _ => null,
+        };
+    }
 
     /// <summary>The argument as the game's call function takes it.</summary>
     public void* ArgumentOf(int i) => GameValues.Argument(_method.Types[i], DataOf(i));
