@@ -49,6 +49,7 @@ internal sealed partial class Session : IWindowOwner
     private Hosted? _hosted;
     private Joined? _joined;
     private Following? _following;
+    private ClosingCopy? _closingCopy;
     private IntPtr _leftWorld;
     private bool? _ranInBackground;
     private bool _isForgetDue = true;
@@ -128,6 +129,8 @@ internal sealed partial class Session : IWindowOwner
 
         KeepLeftWorldStopped();
 
+        if (_closingCopy != null) CloseOpeningCopy(_closingCopy, now);
+
         if (_following != null) Follow(_following, now);
 
         if (_isForgetDue && now >= _nextForget) ForgetHostSave(now);
@@ -157,7 +160,7 @@ internal sealed partial class Session : IWindowOwner
     /// <summary>Why hosting can't start right now, or null when it can.</summary>
     private string? WhyCantHost()
     {
-        if (_joined != null || _following != null) return Text.T("Leave the host's game first.", "请先离开主机的游戏。");
+        if (_joined != null || _following != null || _closingCopy != null) return Text.T("Leave the host's game first.", "请先离开主机的游戏。");
 
         if (!HostGame.CanHost) return Text.T("Multiplayer doesn't work with this version of the game. multiplayer.log in the BepInEx folder says why.", "多人联机不支持这个版本的游戏。BepInEx 文件夹里的 multiplayer.log 写明了原因。");
 
@@ -476,6 +479,7 @@ internal sealed partial class Session : IWindowOwner
         _joined = new Joined(target, password, lan, new Visiting(link, session), game) { Name = hello.Name, RejoinUntil = rejoinUntil };
         _joinError = null;
         _isForgetDue = false;
+        _closingCopy = null;
         KeepRunningInBackground();
         _log($"Joining {target.Where} as {hello.Name}");
         Tell(ToastKind.Info, Text.T("Joining", "正在加入"), Text.T($"Connecting to {target.Where}.", $"正在连接 {target.Where}。"), JoinToast);
@@ -590,6 +594,9 @@ internal sealed partial class Session : IWindowOwner
         _joined = null;
         _isForgetDue = true;
         _players.StopJoining();
+
+        var isOpening = joined.Game.IsOpening;
+
         joined.Game.Stop();
         joined.Lan?.Dispose();
 
@@ -604,6 +611,7 @@ internal sealed partial class Session : IWindowOwner
 
         // Back in their own run, a friend's copy would play on by itself; it waits for them to quit to the title.
         if (isInCopy) _leftWorld = Game.WorldPointer;
+        else if (isOpening) _closingCopy = new ClosingCopy(now);
 
         var why = Why(joined, session, ended);
 
@@ -614,7 +622,10 @@ internal sealed partial class Session : IWindowOwner
         }
 
         var title = ended == EndReason.Quit ? Text.T("Left the host's game", "已离开主机的游戏") : Text.T("Multiplayer ended", "联机已结束");
-        var body = _leftWorld != IntPtr.Zero ? why + Text.T(" Quit to the title to play your own saves.", " 退回标题画面即可玩你自己的存档。") : why;
+        var body = why;
+
+        if (_leftWorld != IntPtr.Zero) body += Text.T(" Quit to the title to play your own saves.", " 退回标题画面即可玩你自己的存档。");
+        else if (_closingCopy != null) body += Text.T(" Your game goes back to the title once the host's save has opened.", " 主机的存档打开后，你的游戏会回到标题画面。");
 
         Tell(ended == EndReason.Quit ? ToastKind.Info : ToastKind.Warning, title, body, JoinToast);
     }
@@ -726,6 +737,9 @@ internal sealed partial class Session : IWindowOwner
     {
         if (now > following.Deadline)
         {
+            // A copy still opening would play on by itself once it opens.
+            if (following.IsLeavingRun && !following.AskedForTitle && !following.WasLoaded) _closingCopy = new ClosingCopy(following.Since, following.SawLoading);
+
             StopFollowing(following.IsRejoin
                 ? Text.T("Couldn't get back into the host's game. Join again from the Multiplayer window.", "无法回到主机的游戏。请在多人联机窗口里重新加入。")
                 : Text.T("Couldn't follow the host. Quit to the title and join again.", "无法跟随主机。请退回标题画面后重新加入。"));
@@ -771,6 +785,9 @@ internal sealed partial class Session : IWindowOwner
         if (problem == null) return;
 
         _log($"Couldn't go back to the title to follow the host: {problem}");
+
+        // The copy stays open, so it's stopped until the friend quits to the title.
+        _leftWorld = Game.WorldPointer;
         StopFollowing(Text.T("Couldn't go back to the title to follow the host. Quit to the title and join again.", "无法回到标题画面跟随主机。请退回标题画面后重新加入。"));
     }
 
@@ -796,12 +813,44 @@ internal sealed partial class Session : IWindowOwner
         world._IsUpdate_k__BackingField = false;
     }
 
+    private void CloseOpeningCopy(ClosingCopy closing, double now)
+    {
+        var step = closing.Next(now, Game.IsInRun, Game.IsLoadingFinished, Saves.TitleOpenedAt);
+
+        if (step == CopyStep.Wait) return;
+
+        _closingCopy = null;
+
+        if (step == CopyStep.Done) return;
+
+        // The friend might have opened one of their own saves instead, if the host's never opened.
+        if (Saves.IsHostCopyLoaded() is not { } isHostCopy)
+        {
+            _log("A run opened after the join ended, but the game can't say whose save it is, so it stays open");
+            return;
+        }
+
+        if (!isHostCopy) return;
+
+        var problem = Saves.GoToTitle();
+
+        if (problem == null)
+        {
+            _log("The host's save opened after the join ended: going back to the title");
+            return;
+        }
+
+        _log($"Couldn't go back to the title from the host's save: {problem}");
+        _leftWorld = Game.WorldPointer;
+        Tell(ToastKind.Warning, Text.T("Left the host's game", "已离开主机的游戏"), Text.T("The host's save opened after you left. Quit to the title to play your own saves.", "你离开后主机的存档才打开。退回标题画面即可玩你自己的存档。"), JoinToast);
+    }
+
     /// <summary>The copy of the host's save goes once the friend is back at the title, and once at startup in case a crash left one.</summary>
     private void ForgetHostSave(double now)
     {
         _nextForget = now + ForgetEvery;
 
-        if (Game.IsInRun || _leftWorld != IntPtr.Zero) return;
+        if (Game.IsInRun || _leftWorld != IntPtr.Zero || _closingCopy != null) return;
 
         var problem = Saves.ForgetHostSave();
 

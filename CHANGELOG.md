@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.1
+
+- Fixed the host's game crashing when a friend joined while the host had Action Speed installed.
+- When a join ends while the host's save is still opening, the friend's game now goes back to the title once it opens. Before, the friend was left playing the host's world alone.
+- If a friend's game can't go back to the title by itself, the host's world now stays paused there until the friend quits to the title, like it already did when the host left mid-game.
+- Made for Survival Log 1.1.21271.
+
 ## 0.10.0
 
 - Friends can now join over Steam. A Steam friend who is hosting shows up in your Join tab, and you can also join from their Steam profile or a Steam invite. Steam gets through home routers, so nobody needs to forward a port. This is new and hasn't been tested much yet.

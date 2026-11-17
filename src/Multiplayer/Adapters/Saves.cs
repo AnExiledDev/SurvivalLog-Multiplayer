@@ -57,6 +57,21 @@ internal static class Saves
         }
     }
 
+    /// <summary>True when the run loaded here is the copy of the host's save, false when it's another, null when the game can't say.</summary>
+    public static bool? IsHostCopyLoaded()
+    {
+        try
+        {
+            if (Manager is not { IsInBattle: true } manager) return false;
+
+            return manager.GetGameSave()?.FileName == JoinedFile;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// The host's run saved now, as bytes, or null when no run is loaded. It saves the host's file too, the same way
     /// quitting to the menu does.

@@ -240,6 +240,10 @@ internal static unsafe class BusTap
             {
                 log("Couldn't find EventDispatcher.GetSnapshotByKey, so some screen updates reach friends twice");
             }
+            else if (CodeStart.IsHooked(new ReadOnlySpan<byte>((void*)snapshot, CodeStart.Length)))
+            {
+                log($"{HookFailure.Prefix} EventDispatcher.GetSnapshotByKey, some screen updates reach friends twice: another mod already hooks it");
+            }
             else
             {
                 _snapshotDetour = INativeDetour.CreateAndApply(snapshot, SnapshotHook, out _snapshotOf);

@@ -194,6 +194,9 @@ internal sealed class FriendGame : IFriendGame
     /// <summary>The world the host's save opened in here, or zero before it opened.</summary>
     public IntPtr World => _world;
 
+    /// <summary>The host's save was handed to the game here and hasn't finished opening.</summary>
+    public bool IsOpening => _isLoading;
+
     /// <summary>Plays <paramref name="session"/> here, and lets other mods reach the host through <paramref name="players"/>.</summary>
     public void Attach(FriendSession session, PlayerLink players)
     {

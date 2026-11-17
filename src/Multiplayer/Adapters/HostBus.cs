@@ -24,7 +24,6 @@ internal sealed unsafe class HostBus : IBusListener
     private const int MostNumbers = 16;
 
     private const string RunNodeInfo = "NativeMethodInfoPtr_RunBtNode_Public_Virtual_Void_BtNode_EffectBtArgs_0";
-    private const string UpdateNodeInfo = "NativeMethodInfoPtr_UpdateNode_Public_Virtual_Void_BtConfig_EffectBtArgs_Single_Single_0";
     private const string NoWindow = "screens can't be shared";
     private const string GoldForEveryone = "a change to one player's gold can show on every player's screen";
     private const string ActionSoundsForOne = "each player hears only their own character's actions, like chopping wood";
@@ -41,7 +40,6 @@ internal sealed unsafe class HostBus : IBusListener
 
     // The game calls these, so they are kept here where nothing collects them.
     private static readonly RunNode RunNodeHook = OnRunNode;
-    private static readonly UpdateNode UpdateNodeHook = OnUpdateNode;
 
     private static PatchKit? _hooks;
     private static bool? _isHooked;
@@ -51,9 +49,7 @@ internal sealed unsafe class HostBus : IBusListener
     private static Opened _queueStep;
     private static int _ownerOffset;
     private static INativeDetour? _runNodeDetour;
-    private static INativeDetour? _updateNodeDetour;
     private static RunNode? _runNode;
-    private static UpdateNode? _updateNode;
 
     private readonly Action<string> _log;
     private readonly Dictionary<long, BusOutbox> _outboxes = new();
@@ -87,8 +83,6 @@ internal sealed unsafe class HostBus : IBusListener
     }
 
     private delegate void RunNode(nint manager, nint node, nint args, nint method);
-
-    private delegate void UpdateNode(nint manager, nint config, nint args, float delta, float unscaledDelta, nint method);
 
     /// <summary>Keeps the hook kit for <see cref="Start"/>. The hooks go in on the first share, and then stay in.</summary>
     public static void Apply(PatchKit hooks) => _hooks = hooks;
@@ -642,7 +636,7 @@ internal sealed unsafe class HostBus : IBusListener
         var isActionHooked = hooks.Patch(typeof(HostBus), typeof(ActionComponent), nameof(ActionComponent.PlayAction),
             new[] { typeof(long), typeof(Vector3), typeof(Quaternion), typeof(Config_Action) },
             prefix: nameof(EnterAction), finalizer: nameof(LeaveHook), done: "hooked ActionComponent.PlayAction", consequence: NoWindow);
-        var areEffectsHooked = HookEffects(log);
+        var areEffectsHooked = HookEffects(hooks, log);
 
         // Each character has its own gold. A day's reward or a bill changes it outside that character's turn, and the
         // game sends only the new total, not whose gold it is, so without these every player's screen would show it.
@@ -669,34 +663,68 @@ internal sealed unsafe class HostBus : IBusListener
     }
 
     /// <summary>
-    /// The effect steps run every frame for each effect on each agent, so they get native hooks: a Harmony hook there
-    /// would make objects for its arguments on every call.
+    /// The effect steps run every frame for each effect on each agent. UpdateNode gets a Harmony hook because Action
+    /// Speed hooks it with Harmony too, and a native hook on a method that also has a Harmony hook crashes the game,
+    /// whichever goes in first. RunBtNode gets a native hook, since a Harmony hook makes objects for its arguments on
+    /// every call; no other mod hooks it.
     /// </summary>
-    private static bool HookEffects(Action<string> log)
+    private static bool HookEffects(PatchKit hooks, Action<string> log)
+    {
+        if (!FindEffectOwner(log)) return false;
+
+        var isUpdateHooked = hooks.Patch(typeof(HostBus), typeof(BTEffectManager), nameof(BTEffectManager.UpdateNode),
+            new[] { typeof(BtConfig), typeof(EffectBtArgs), typeof(float), typeof(float) },
+            prefix: nameof(EnterEffect), finalizer: nameof(LeaveHook), done: "hooked BTEffectManager.UpdateNode", consequence: NoWindow);
+        var isRunHooked = HookRunNode(log);
+
+        return isUpdateHooked && isRunHooked;
+    }
+
+    /// <summary>Finds where an effect keeps the id of the character it is on, which both effect hooks read.</summary>
+    private static bool FindEffectOwner(Action<string> log)
+    {
+        var field = il2cpp_class_get_field_from_name(Il2CppClassPointerStore<NodeArgs>.NativeClassPtr, "<OwnerId>k__BackingField");
+
+        if (field == 0)
+        {
+            log($"{HookFailure.Prefix} the game's effects, {NoWindow}: NodeArgs has no OwnerId");
+
+            return false;
+        }
+
+        _ownerOffset = (int)il2cpp_field_get_offset(field);
+
+        return true;
+    }
+
+    private static bool HookRunNode(Action<string> log)
     {
         try
         {
-            var field = il2cpp_class_get_field_from_name(Il2CppClassPointerStore<NodeArgs>.NativeClassPtr, "<OwnerId>k__BackingField");
             var runNode = CodeOf(typeof(BTEffectManager), RunNodeInfo);
-            var updateNode = CodeOf(typeof(BTEffectManager), UpdateNodeInfo);
 
-            if (field == 0 || runNode == 0 || updateNode == 0)
+            if (runNode == 0)
             {
-                log($"Couldn't find the game's effect steps, so {NoWindow}");
+                log($"{HookFailure.Prefix} BTEffectManager.RunBtNode, {NoWindow}: it isn't in the game");
 
                 return false;
             }
 
-            _ownerOffset = (int)il2cpp_field_get_offset(field);
+            if (CodeStart.IsHooked(new ReadOnlySpan<byte>((void*)runNode, CodeStart.Length)))
+            {
+                log($"{HookFailure.Prefix} BTEffectManager.RunBtNode, {NoWindow}: another mod already hooks it");
+
+                return false;
+            }
+
             _runNodeDetour = INativeDetour.CreateAndApply(runNode, RunNodeHook, out _runNode);
-            _updateNodeDetour = INativeDetour.CreateAndApply(updateNode, UpdateNodeHook, out _updateNode);
-            log("hooked BTEffectManager.RunBtNode and BTEffectManager.UpdateNode");
+            log("hooked BTEffectManager.RunBtNode");
 
             return true;
         }
         catch (Exception ex)
         {
-            _hooks?.Fail("hooking the game's effect steps", ex);
+            _hooks?.Fail("hooking BTEffectManager.RunBtNode", ex);
 
             return false;
         }
@@ -864,18 +892,13 @@ internal sealed unsafe class HostBus : IBusListener
         }
     }
 
-    private static void OnUpdateNode(nint manager, nint config, nint args, float delta, float unscaledDelta, nint method)
+    private static void EnterEffect(EffectBtArgs args, out Opened __state)
     {
-        var opened = OpenForEffect(args);
+        __state = default;
 
-        try
-        {
-            _updateNode?.Invoke(manager, config, args, delta, unscaledDelta, method);
-        }
-        finally
-        {
-            LeaveHook(opened);
-        }
+        if (_sharing == null || args == null) return;
+
+        __state = OpenForEffect(args.Pointer);
     }
 
     /// <summary>Opens the window of the player whose effect this is. Called from the game's code, so no error may get out of it.</summary>
