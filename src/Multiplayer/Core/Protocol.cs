@@ -49,6 +49,11 @@ public static class Protocol
         GroundItems = 35,
         Moving = 36,
         ModMessage = 37,
+        JoinDetails = 38,
+        HostMods = 39,
+        Kick = 40,
+        ItemsTaken = 41,
+        Roster = 42,
     }
 
     private enum ShowKind : byte
@@ -101,6 +106,15 @@ public static class Protocol
 
     /// <summary>The fewest bytes one bus call takes: its key, entity, listener name and argument count.</summary>
     private const int LeastBusCallBytes = 4;
+
+    /// <summary>The fewest bytes one mod takes: three empty strings.</summary>
+    private const int LeastModBytes = 3;
+
+    /// <summary>The fewest bytes one taken item takes: two numbers.</summary>
+    private const int LeastTakenBytes = 2;
+
+    /// <summary>The fewest bytes one roster entry takes: a Steam id, an empty name, a flag and two numbers.</summary>
+    private const int LeastRosterBytes = 5;
 
     public static byte[] Encode(Message message)
     {
@@ -281,6 +295,31 @@ public static class Protocol
                 BusWire.WriteArgs(wire, answer.Answer);
                 break;
 
+            case JoinDetails details:
+                wire.Byte((byte)Kind.JoinDetails);
+                wire.String(details.Password);
+                WriteMods(wire, details.Mods);
+                break;
+
+            case HostMods mods:
+                wire.Byte((byte)Kind.HostMods);
+                WriteMods(wire, mods.Mods);
+                break;
+
+            case Kick:
+                wire.Byte((byte)Kind.Kick);
+                break;
+
+            case ItemsTaken taken:
+                wire.Byte((byte)Kind.ItemsTaken);
+                WriteTaken(wire, taken.Items);
+                break;
+
+            case Roster roster:
+                wire.Byte((byte)Kind.Roster);
+                WriteRoster(wire, roster.Players);
+                break;
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(message), message.GetType().Name, "no layout for this message");
         }
@@ -342,6 +381,11 @@ public static class Protocol
             Kind.ScreenSharing => new ScreenSharing(wire.Bool()),
             Kind.BusQuestions => new BusQuestions(ReadBusCalls(wire)),
             Kind.BusAnswer => new BusAnswer(ReadBusCall(wire), BusWire.ReadArgs(wire)),
+            Kind.JoinDetails => new JoinDetails(wire.String(), ReadMods(wire)),
+            Kind.HostMods => new HostMods(ReadMods(wire)),
+            Kind.Kick => new Kick(),
+            Kind.ItemsTaken => new ItemsTaken(ReadTaken(wire)),
+            Kind.Roster => new Roster(ReadRoster(wire)),
             _ => throw new WireException($"message kind {(byte)kind} is not one this version knows"),
         };
     }
@@ -371,6 +415,73 @@ public static class Protocol
         if (!Enum.IsDefined(kind)) throw new WireException($"made kind {(byte)kind} is not one this version knows");
 
         return kind;
+    }
+
+    private static void WriteMods(WireWriter wire, IReadOnlyList<ModEntry> mods)
+    {
+        wire.VarUInt((ulong)mods.Count);
+
+        foreach (var mod in mods)
+        {
+            wire.String(mod.Id);
+            wire.String(mod.Name);
+            wire.String(mod.Version);
+        }
+    }
+
+    private static List<ModEntry> ReadMods(WireReader wire)
+    {
+        var count = wire.Items(LeastModBytes);
+        var mods = new List<ModEntry>(count);
+
+        for (var i = 0; i < count; i++) mods.Add(new ModEntry(wire.String(), wire.String(), wire.String()));
+
+        return mods;
+    }
+
+    private static void WriteTaken(WireWriter wire, IReadOnlyList<TakenItem> items)
+    {
+        wire.VarUInt((ulong)items.Count);
+
+        foreach (var item in items)
+        {
+            wire.VarInt(item.Config);
+            wire.VarInt(item.Count);
+        }
+    }
+
+    private static List<TakenItem> ReadTaken(WireReader wire)
+    {
+        var count = wire.Items(LeastTakenBytes);
+        var items = new List<TakenItem>(count);
+
+        for (var i = 0; i < count; i++) items.Add(new TakenItem(wire.Int(), wire.Int()));
+
+        return items;
+    }
+
+    private static void WriteRoster(WireWriter wire, IReadOnlyList<RosterEntry> players)
+    {
+        wire.VarUInt((ulong)players.Count);
+
+        foreach (var player in players)
+        {
+            wire.VarUInt(player.Player);
+            wire.String(player.Name);
+            wire.Bool(player.IsHost);
+            wire.VarInt(player.PingMs);
+            wire.VarInt(player.Map);
+        }
+    }
+
+    private static List<RosterEntry> ReadRoster(WireReader wire)
+    {
+        var count = wire.Items(LeastRosterBytes);
+        var players = new List<RosterEntry>(count);
+
+        for (var i = 0; i < count; i++) players.Add(new RosterEntry(wire.VarUInt(), wire.String(), wire.Bool(), wire.Int(), wire.Int()));
+
+        return players;
     }
 
     private static void WriteDailyLog(WireWriter wire, DailyLog log)

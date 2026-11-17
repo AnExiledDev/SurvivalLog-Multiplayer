@@ -248,6 +248,8 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
 {
     public const ulong Host = 1;
 
+    private static readonly byte[] ByeBytes = Protocol.Encode(new Bye());
+
     private readonly Socket _socket;
     private readonly System.Threading.Tasks.Task _connecting;
     private readonly List<byte[]> _early = new();
@@ -257,14 +259,36 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
     private bool _isGone;
 
     public LanFriend(IPAddress address, int port)
+        : this(new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp), socket => socket.ConnectAsync(address, port))
     {
-        _socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-        _connecting = _socket.ConnectAsync(address, port);
-        _fromHost = bytes => _heard?.Invoke(Host, bytes);
+    }
+
+    /// <summary>Connects to a computer name or an address, looking the name up first.</summary>
+    public LanFriend(string host, int port)
+        : this(new Socket(SocketType.Stream, ProtocolType.Tcp), socket => socket.ConnectAsync(host, port))
+    {
+    }
+
+    private LanFriend(Socket socket, Func<Socket, System.Threading.Tasks.Task> connect)
+    {
+        _socket = socket;
+        _connecting = connect(socket);
+        _fromHost = bytes =>
+        {
+            if (bytes.AsSpan().SequenceEqual(ByeBytes)) HeardBye = true;
+
+            _heard?.Invoke(Host, bytes);
+        };
     }
 
     /// <summary>Why the connection failed or ended, or null while it works.</summary>
     public string? Problem { get; private set; }
+
+    /// <summary>The host said goodbye itself, so the connection closing after was on purpose.</summary>
+    public bool HeardBye { get; private set; }
+
+    /// <summary>The connection ended without the host saying goodbye: a crash, a lost network, or a host that never answered.</summary>
+    public bool IsCutOff => Problem is not null && !HeardBye;
 
     /// <summary>Reads "1.2.3.4" or "localhost" into an address, or returns null when it is neither.</summary>
     public static IPAddress? Address(string text)

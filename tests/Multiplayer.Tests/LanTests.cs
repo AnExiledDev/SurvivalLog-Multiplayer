@@ -145,6 +145,49 @@ public sealed class LanTests : IDisposable
     }
 
     [Fact]
+    public void A_host_that_says_goodbye_before_closing_did_not_cut_the_friend_off()
+    {
+        var friend = Friend();
+        var heard = new List<Message>();
+
+        friend.Send(LanFriend.Host, Protocol.Encode(new Ping(1)), isReliable: false);
+        Until(() => _hostHeard.Count == 1, (friend, heard));
+        _host.Send(1, Protocol.Encode(new Bye()), isReliable: true);
+        _host.Dispose();
+        Until(() => friend.Problem is not null, (friend, heard));
+
+        Assert.True(friend.HeardBye);
+        Assert.False(friend.IsCutOff);
+    }
+
+    [Fact]
+    public void A_host_that_closes_without_a_goodbye_cut_the_friend_off()
+    {
+        var friend = Friend();
+        var heard = new List<Message>();
+
+        friend.Send(LanFriend.Host, Protocol.Encode(new Ping(1)), isReliable: false);
+        Until(() => _hostHeard.Count == 1, (friend, heard));
+        _host.Dispose();
+        Until(() => friend.Problem is not null, (friend, heard));
+
+        Assert.False(friend.HeardBye);
+        Assert.True(friend.IsCutOff);
+    }
+
+    [Fact]
+    public void A_friend_can_connect_by_computer_name()
+    {
+        var friend = new LanFriend("localhost", _host.Port);
+
+        _open.Add(friend);
+        friend.Send(LanFriend.Host, Protocol.Encode(new Ping(7)), isReliable: false);
+        Until(() => _hostHeard.Count == 1, (friend, new List<Message>()));
+
+        Assert.Equal(new Ping(7), _hostHeard[0].Message);
+    }
+
+    [Fact]
     public void Connecting_where_nobody_is_hosting_reads_as_bye_with_the_reason()
     {
         var closed = LanHost.Open(0, out _)!;

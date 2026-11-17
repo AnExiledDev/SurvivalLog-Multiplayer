@@ -83,6 +83,28 @@ internal static unsafe class SteamApi
     [return: MarshalAs(UnmanagedType.I1)]
     public static extern bool SteamAPI_ISteamFriends_SetRichPresence(IntPtr self, [MarshalAs(UnmanagedType.LPUTF8Str)] string key, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
 
+    /// <summary>A 64 by 64 picture: 0 when the friend has none, -1 while Steam is still fetching it.</summary>
+    [DllImport(Dll)]
+    public static extern int SteamAPI_ISteamFriends_GetMediumFriendAvatar(IntPtr self, ulong friend);
+
+    [DllImport(Dll)]
+    [return: MarshalAs(UnmanagedType.I1)]
+    public static extern bool SteamAPI_ISteamUtils_GetImageSize(IntPtr self, int image, out uint width, out uint height);
+
+    /// <summary>Copies a picture out as 4 bytes a pixel, red, green, blue and alpha, rows from the top.</summary>
+    [DllImport(Dll)]
+    [return: MarshalAs(UnmanagedType.I1)]
+    public static extern bool SteamAPI_ISteamUtils_GetImageRGBA(IntPtr self, int image, byte* dest, int size);
+
+    /// <summary>False when the player turned the Steam overlay off, so nothing Steam opens over the game would show.</summary>
+    [DllImport(Dll)]
+    [return: MarshalAs(UnmanagedType.I1)]
+    public static extern bool SteamAPI_ISteamUtils_IsOverlayEnabled(IntPtr self);
+
+    /// <summary>Opens Steam's invite window. A friend who accepts starts the game with <paramref name="connect"/> on its command line.</summary>
+    [DllImport(Dll)]
+    public static extern void SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialogConnectString(IntPtr self, [MarshalAs(UnmanagedType.LPUTF8Str)] string connect);
+
     [DllImport(Dll)]
     public static extern void SteamAPI_SteamNetworkingIdentity_SetSteamID64(ref Identity self, ulong steamId);
 

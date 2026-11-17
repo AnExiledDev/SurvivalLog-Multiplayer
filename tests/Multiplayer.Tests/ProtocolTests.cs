@@ -87,6 +87,16 @@ public class ProtocolTests
         new Notice(NoticeKind.RunOver),
         new ModMessage("AnExiledDev.PackRat.moves", new byte[] { 0, 1, 255 }),
         new ModMessage("", Array.Empty<byte>()),
+        new Refuse(RefuseReason.WrongPassword, ""),
+        new JoinDetails("hunter 2", new[] { new ModEntry("AnExiledDev.PackRat", "Pack Rat", "0.5.1"), new ModEntry("x", "", "") }),
+        new JoinDetails("", Array.Empty<ModEntry>()),
+        new HostMods(new[] { new ModEntry("AnExiledDev.Multiplayer", "Multiplayer", "0.10.0") }),
+        new HostMods(Array.Empty<ModEntry>()),
+        new Kick(),
+        new ItemsTaken(new[] { new TakenItem(1001, 3), new TakenItem(20345, 1) }),
+        new ItemsTaken(Array.Empty<TakenItem>()),
+        new Roster(new[] { new RosterEntry(0, "Ann", IsHost: true, -1, 3), new RosterEntry(76561198000000001, "Bo", IsHost: false, 48, 0) }),
+        new Roster(Array.Empty<RosterEntry>()),
     };
 
     public static TheoryData<Message> Messages()
@@ -292,6 +302,23 @@ public class ProtocolTests
                     Assert.Equal(ground.Lying[i].Item, back.Lying[i].Item);
                 }
 
+                break;
+
+            case (JoinDetails details, JoinDetails back):
+                Assert.Equal(details.Password, back.Password);
+                Assert.Equal(details.Mods, back.Mods);
+                break;
+
+            case (HostMods mods, HostMods back):
+                Assert.Equal(mods.Mods, back.Mods);
+                break;
+
+            case (ItemsTaken taken, ItemsTaken back):
+                Assert.Equal(taken.Items, back.Items);
+                break;
+
+            case (Roster roster, Roster back):
+                Assert.Equal(roster.Players, back.Players);
                 break;
 
             case (DailyLog log, DailyLog back):

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
 using ExiledToolkit;
 using GameCore.HotUpdate.ReduxUI;
 using Multiplayer.Core;
@@ -11,14 +11,15 @@ using UnityEngine;
 namespace Multiplayer.Adapters;
 
 /// <summary>
-/// Hosting and joining over the local network: the menu buttons, the messages the player sees, and running whichever
-/// side is on once a frame.
+/// Hosting and joining, over the local network and over Steam: the Multiplayer window and its menu buttons, the
+/// messages the player sees, and running whichever side is on once a frame. The window's side is in Session.Window.cs.
 /// </summary>
-internal sealed class Session
+internal sealed partial class Session : IWindowOwner
 {
     private const string Source = "Multiplayer";
     private const string JoinToast = "multiplayer.join";
     private const int LongestName = 32;
+    private const int LongestPassword = 64;
     private const double FriendsEvery = 1;
     private const double ProgressEvery = 0.5;
     private const double ForgetEvery = 1;
@@ -29,6 +30,9 @@ internal sealed class Session
     // The title screen takes a moment to settle after it opens before a save can be opened from it.
     private const double TitleSettleSeconds = 1;
 
+    // How long a game started from a Steam invite waits at the title for Steam before it gives up on the join.
+    private const double LaunchWaitSeconds = 30;
+
     private readonly Settings _settings;
     private readonly string _version;
     private readonly Action<string> _log;
@@ -37,6 +41,11 @@ internal sealed class Session
     private readonly HashSet<ulong> _currentFriends = new();
     private readonly List<ulong> _goneFriends = new();
     private readonly PlayerLink _players = PlayerLink.Connect();
+    private readonly SteamPeople _steam;
+    private readonly PublicIp _publicIp;
+    private readonly RecentHostsFile _recent;
+    private readonly BagAccess _bags;
+    private readonly MultiplayerWindow _window;
     private Hosted? _hosted;
     private Joined? _joined;
     private Following? _following;
@@ -44,6 +53,9 @@ internal sealed class Session
     private bool? _ranInBackground;
     private bool _isForgetDue = true;
     private double _nextForget;
+    private ulong? _launchHost;
+    private bool _isWatchingHosts;
+    private IReadOnlyList<string>? _lanAddresses;
 
     public Session(Settings settings, string version, Action<string> log)
     {
@@ -51,67 +63,57 @@ internal sealed class Session
         _version = version;
         _log = log;
         _tellInfo = (title, body) => Tell(ToastKind.Info, title, body);
+        _steam = new SteamPeople(log);
+        _publicIp = new PublicIp(log);
+        _recent = new RecentHostsFile(log);
+        _bags = new BagAccess(log);
+        _window = new MultiplayerWindow(this, log);
+        _launchHost = LaunchJoin.Find(Environment.GetCommandLineArgs());
+
+        if (_launchHost is { } host) log($"Started from a Steam invite to {host}");
     }
 
     private bool IsIdle => _hosted == null && _joined == null && _following == null;
 
     public void AddButtons()
     {
-        GameMenu.Add(new GameMenuButton("multiplayer.host", "Host on local network", GameMenuPlace.PauseTop, Closing(StartHosting))
-        {
-            ChineseLabel = "在局域网开主机",
-            IsShown = () => IsIdle && Game.IsInRun && Game.WorldPointer != _leftWorld,
-        });
-        GameMenu.Add(new GameMenuButton("multiplayer.stophost", "Stop hosting", GameMenuPlace.PauseTop, Closing(() => StopHosting(Text.T("Stopped hosting", "已停止开主机"), Text.T("Friends are no longer connected to your game.", "朋友们已和你的游戏断开连接。"))))
-        {
-            ChineseLabel = "停止开主机",
-            IsShown = () => _hosted != null,
-        });
-        GameMenu.Add(new GameMenuButton("multiplayer.join", "Join by IP", GameMenuPlace.Title, Join)
-        {
-            ChineseLabel = "通过 IP 加入",
-            IsShown = () => IsIdle,
-        });
-
-        // A host can wait at the title for the next run, and a friend for the host's next world.
-        GameMenu.Add(new GameMenuButton("multiplayer.stophost.title", "Stop hosting", GameMenuPlace.Title, () => StopHosting(Text.T("Stopped hosting", "已停止开主机"), Text.T("Friends are no longer connected to your game.", "朋友们已和你的游戏断开连接。")))
-        {
-            ChineseLabel = "停止开主机",
-            IsShown = () => _hosted != null,
-        });
-        GameMenu.Add(new GameMenuButton("multiplayer.leave.title", "Leave multiplayer", GameMenuPlace.Title, LeaveFromTitle)
-        {
-            ChineseLabel = "离开联机",
-            IsShown = () => _joined != null || _following != null,
-        });
-        GameMenu.Add(new GameMenuButton("multiplayer.leave", "Leave multiplayer", GameMenuPlace.PauseTop, Closing(Leave))
-        {
-            ChineseLabel = "离开联机",
-            IsShown = () => _joined != null,
-        });
+        GameMenu.Add(new GameMenuButton("multiplayer.window.title", "Multiplayer", GameMenuPlace.Title, () => _window.Open()) { ChineseLabel = "多人联机" });
+        GameMenu.Add(new GameMenuButton("multiplayer.window", "Multiplayer", GameMenuPlace.PauseTop, Closing(() => _window.Open())) { ChineseLabel = "多人联机" });
     }
 
     public void WatchSettings()
     {
         LiveSettings.Watch(_settings.MostFriends, most =>
         {
-            if (_hosted != null) _hosted.Direct.Session.MostFriends = most;
+            if (_hosted != null) _hosted.Session.MostFriends = most;
         });
         LiveSettings.Watch(_settings.FriendsChangeSpeed, isAllowed =>
         {
-            if (_hosted != null) _hosted.Direct.Session.FriendsChangeSpeed = isAllowed;
+            if (_hosted != null) _hosted.Session.FriendsChangeSpeed = isAllowed;
         });
         LiveSettings.Watch(_settings.ShareScreens, isOn =>
         {
             if (_hosted != null) _hosted.Game.SharesScreens = isOn;
             if (_joined != null) _joined.Game.SharesScreens = isOn;
         });
+        LiveSettings.Watch(_settings.Password, password =>
+        {
+            if (_hosted != null) _hosted.Session.Password = password.Trim();
+        });
+        LiveSettings.Watch(_settings.WindowKey, key => _window.Key = key);
     }
 
     public void Frame(double now)
     {
         Game.Tick(now);
+        RunSide(now);
+        JoinFromLaunch(now);
+        KeepWindowFed(now);
+        _window.Frame(now);
+    }
 
+    private void RunSide(double now)
+    {
         if (_hosted != null)
         {
             Host(_hosted, now);
@@ -131,57 +133,119 @@ internal sealed class Session
         if (_isForgetDue && now >= _nextForget) ForgetHostSave(now);
     }
 
+    /// <summary>Reads the Steam hosts list only while the window shows it, and shows the internet address once it arrives.</summary>
+    private void KeepWindowFed(double now)
+    {
+        var isShowingHosts = _window.IsOpen && _window.Tab == WindowTab.Join && IsIdle;
+
+        if (isShowingHosts)
+        {
+            _steam.WatchHosts(now);
+            _isWatchingHosts = true;
+        }
+        else if (_isWatchingHosts)
+        {
+            _steam.StopWatchingHosts();
+            _isWatchingHosts = false;
+        }
+
+        if (_publicIp.Frame()) _window.Refresh();
+    }
+
     // ---- Hosting ----
 
-    private void StartHosting()
+    /// <summary>Why hosting can't start right now, or null when it can.</summary>
+    private string? WhyCantHost()
     {
-        if (!IsIdle) return;
+        if (_joined != null || _following != null) return Text.T("Leave the host's game first.", "请先离开主机的游戏。");
 
-        if (!HostGame.CanHost)
+        if (!HostGame.CanHost) return Text.T("Multiplayer doesn't work with this version of the game. multiplayer.log in the BepInEx folder says why.", "多人联机不支持这个版本的游戏。BepInEx 文件夹里的 multiplayer.log 写明了原因。");
+
+        if (!Game.IsInRun) return Text.T("Load a run first. Friends join the run you have open.", "请先载入一局游戏。朋友会加入你打开的这一局。");
+
+        if (_leftWorld != IntPtr.Zero && Game.WorldPointer == _leftWorld) return Text.T("This is the host's world. Quit to the title to play your own saves.", "这是主机的世界。退回标题画面即可玩你自己的存档。");
+
+        return null;
+    }
+
+    private void StartHosting(double now)
+    {
+        if (_hosted != null) return;
+
+        if (WhyCantHost() is { } why)
         {
-            Tell(ToastKind.Error, Text.T("Can't host", "无法开主机"), Text.T("Multiplayer doesn't work with this version of the game. multiplayer.log in the BepInEx folder says why.", "多人联机不支持这个版本的游戏。BepInEx 文件夹里的 multiplayer.log 写明了原因。"));
+            _window.Notice(why, isError: true);
             return;
         }
 
-        var game = HostGame.Start(_log, _tellInfo, _players);
-
-        if (game == null)
+        if (HostGame.Start(_log, _tellInfo, _players) is not { } game)
         {
-            Tell(ToastKind.Error, Text.T("Can't host", "无法开主机"), Text.T("Load a run first.", "请先载入一局游戏。"));
+            _window.Notice(Text.T("Load a run first.", "请先载入一局游戏。"), isError: true);
             return;
         }
 
         game.SharesScreens = _settings.ShareScreens.Value;
 
-        var link = LanHost.Open(_settings.Port.Value, out var problem);
+        var port = _settings.Port.Value;
+        var lan = LanHost.Open(port, out var problem);
+        var steam = _steam.Link(now);
 
-        if (link == null)
+        if (lan == null) _log($"The local network can't be used: {problem}");
+
+        if (StartRun(lan, steam, game, now) is not { } run)
         {
             game.Stop();
-            _log($"Can't host: {problem}");
-            Tell(ToastKind.Error, Text.T("Can't host", "无法开主机"), Text.T($"Port {_settings.Port.Value} can't be used. Another program may have it; try another Port in Multiplayer's settings.", $"端口 {_settings.Port.Value} 无法使用，可能被其他程序占用。请在多人联机的设置里换一个端口。"));
+            _window.Notice(PortProblem(port), isError: true);
             return;
         }
 
-        var session = new HostSession(link, game, _version, Application.version, _settings.MostFriends.Value, Clock.Now, _log)
-        {
-            FriendsChangeSpeed = _settings.FriendsChangeSpeed.Value,
-        };
-
-        _hosted = new Hosted(link, new DirectHosting(link, session), game);
-        _players.Host(session);
+        _hosted = new Hosted(lan, steam?.Me ?? 0, run, game);
+        _lanAddresses = null;
+        _players.Host(run.Session);
         _toldFriends.Clear();
         KeepRunningInBackground();
+        _log($"Hosting {(lan == null ? "without the local network" : $"on port {lan.Port}")}, {(steam == null ? "without Steam" : "over Steam too")}");
 
-        var addresses = Addresses();
+        if (lan == null) _window.Notice(Text.T($"{PortProblem(port)} Friends can still join over Steam.", $"{PortProblem(port)}朋友仍可以通过 Steam 加入。"), isError: true);
 
-        _log($"Hosting on port {link.Port}, at {addresses}");
-        Tell(ToastKind.Success, Text.T("Hosting", "正在开主机"), Text.T($"Friends join at {addresses}, port {link.Port}. A second copy on this PC joins at 127.0.0.1.", $"朋友通过 {addresses} 加入，端口 {link.Port}。这台电脑上的第二个游戏用 127.0.0.1 加入。"));
+        Tell(ToastKind.Success, Text.T("Hosting", "正在开主机"), HostingNote(lan, steam != null));
     }
+
+    /// <summary>Hosting over Steam, with the local network as well when its port opened, or over the local network alone.</summary>
+    private IHosting? StartRun(LanHost? lan, SteamLink? steam, HostGame game, double now)
+    {
+        IHostLink? overSteam = steam == null ? null : lan == null ? steam : new BothLinks(lan, steam);
+
+        if (overSteam != null) return new Hosting(overSteam, NewHostSession(overSteam, game, now), _version, now);
+
+        return lan == null ? null : new DirectHosting(lan, NewHostSession(lan, game, now));
+    }
+
+    private HostSession NewHostSession(ILink link, HostGame game, double now) =>
+        new(link, game, _version, Application.version, _settings.MostFriends.Value, now, _log)
+        {
+            FriendsChangeSpeed = _settings.FriendsChangeSpeed.Value,
+            Password = _settings.Password.Value.Trim(),
+            Mods = ModList.Loaded,
+        };
+
+    private string HostingNote(LanHost? lan, bool isOverSteam)
+    {
+        var steam = Text.T("Steam friends can see your game in their Multiplayer window.", "Steam 好友可以在他们的多人联机窗口里看到你的游戏。");
+
+        if (lan == null) return steam;
+
+        var addresses = string.Join(", ", LanAddresses);
+        var local = Text.T($"Friends join at {addresses}, port {lan.Port}. A second copy on this PC joins at 127.0.0.1.", $"朋友通过 {addresses} 加入，端口 {lan.Port}。这台电脑上的第二个游戏用 127.0.0.1 加入。");
+
+        return isOverSteam ? local + " " + steam : local;
+    }
+
+    private static string PortProblem(int port) => Text.T($"Port {port} can't be used. Another program may have it; try another port in the Host tab.", $"端口 {port} 无法使用，可能被其他程序占用。请在「开主机」页换一个端口。");
 
     private void Host(Hosted hosted, double now)
     {
-        if (hosted.Direct.Session.IsMoving)
+        if (hosted.Session.IsMoving)
         {
             WaitForNewWorld(hosted, now);
             return;
@@ -196,13 +260,16 @@ internal sealed class Session
         // Before anything reads the world, since a trip a friend started closes it.
         if (hosted.Game.Depart()) return;
 
-        hosted.Direct.Frame(now);
-        hosted.Game.Frame(hosted.Direct.Session, now);
+        hosted.Run.Frame(now);
+        hosted.Game.Frame(hosted.Session, now);
 
         if (now < hosted.NextFriends) return;
 
         hosted.NextFriends = now + FriendsEvery;
-        TellFriendChanges(hosted.Direct.Session);
+        TellFriendChanges(hosted.Session);
+
+        // Pings change without any event to wait for, so the list goes out on the same once a second beat.
+        SendRoster(hosted);
     }
 
     /// <summary>
@@ -213,7 +280,7 @@ internal sealed class Session
     {
         _players.StopHosting();
         hosted.Game.Stop();
-        hosted.Direct.Session.Move();
+        hosted.Session.Move();
         hosted.MoveStarted = now;
         hosted.SawLoading = false;
         _toldFriends.Clear();
@@ -223,7 +290,7 @@ internal sealed class Session
     private void WaitForNewWorld(Hosted hosted, double now)
     {
         // Friends waiting to join are answered meanwhile, so they don't give up.
-        hosted.Direct.Frame(now);
+        hosted.Run.Frame(now);
 
         if (now - hosted.MoveStarted > LongestMove)
         {
@@ -242,8 +309,8 @@ internal sealed class Session
 
         game.SharesScreens = _settings.ShareScreens.Value;
         hosted.Game = game;
-        hosted.Direct.Session.Moved(game, now);
-        _players.Host(hosted.Direct.Session);
+        hosted.Session.Moved(game, now);
+        _players.Host(hosted.Session);
         _log("The new world loaded; friends can join again");
     }
 
@@ -260,6 +327,7 @@ internal sealed class Session
 
             _toldFriends[friend.Player] = friend.Name;
             Tell(ToastKind.Info, Text.T($"{friend.Name} joined", $"{friend.Name} 已加入"), Text.T("Their character is next to yours.", "他们的角色就在你旁边。"));
+            TellWhatWasTaken(session, friend);
         }
 
         _goneFriends.Clear();
@@ -276,34 +344,69 @@ internal sealed class Session
         }
     }
 
+    /// <summary>Tells a friend who just got in what the host took from their bag while they were away.</summary>
+    private static void TellWhatWasTaken(HostSession session, Friend friend)
+    {
+        var taken = KeptCharacters.TakeNotes(friend.Name);
+
+        if (taken.Count > 0) session.ToFriend(friend.Body, new ItemsTaken(taken));
+    }
+
+    /// <summary>Who is in the game, for friends' Players tab: the host first, then each friend.</summary>
+    private void SendRoster(Hosted hosted)
+    {
+        var session = hosted.Session;
+        var players = new List<RosterEntry>(session.Friends.Count + 1)
+        {
+            new(hosted.SteamId, PlayerName(), IsHost: true, -1, MapOf(Bodies.SavedPlayer)),
+        };
+
+        foreach (var friend in session.Friends)
+        {
+            var steamId = BothLinks.IsLan(friend.Player) ? 0 : friend.Player;
+
+            players.Add(new RosterEntry(steamId, friend.Name, IsHost: false, PingMs(friend.RoundTripSeconds) ?? -1, friend.HasSave ? MapOf(friend.Body) : 0));
+        }
+
+        session.ToEveryone(new Roster(players), isReliable: false);
+    }
+
+    private static int MapOf(long body) => body != 0 && Game.World?._AgentManager?.GetAgent(body) is { } agent ? Game.MapOf(agent) : -1;
+
+    private static int? PingMs(double? roundTrip) => roundTrip is { } seconds ? (int)Math.Round(seconds * 1000) : null;
+
     private void StopHosting(string title, string body)
     {
         if (_hosted is not { } hosted) return;
 
         _hosted = null;
         _players.StopHosting();
-        hosted.Direct.Stop();
+
+        // Steam's link stays open: closing it would drop the goodbyes still waiting to go out.
+        hosted.Run.Stop();
         hosted.Game.Stop();
-        hosted.Link.Dispose();
+        hosted.Lan?.Dispose();
+        _lanAddresses = null;
         StopRunningInBackground();
         _log("Stopped hosting");
         Tell(ToastKind.Info, title, body);
     }
 
-    /// <summary>This PC's local network addresses, the ones friends type into Address.</summary>
-    private string Addresses()
+    private void StopHostingByHand() =>
+        StopHosting(Text.T("Stopped hosting", "已停止开主机"), Text.T("Friends are no longer connected to your game.", "朋友们已和你的游戏断开连接。"));
+
+    /// <summary>This PC's local network addresses, read when hosting starts or the window first needs them.</summary>
+    private IReadOnlyList<string> LanAddresses => _lanAddresses ??= ReadLanAddresses();
+
+    private IReadOnlyList<string> ReadLanAddresses()
     {
-        var found = new StringBuilder();
+        var found = new List<string>();
 
         try
         {
             foreach (var address in Dns.GetHostAddresses(Dns.GetHostName()))
             {
-                if (address.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(address)) continue;
-
-                if (found.Length > 0) found.Append(", ");
-
-                found.Append(address);
+                if (address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address)) found.Add(address.ToString());
             }
         }
         catch (Exception ex)
@@ -311,39 +414,106 @@ internal sealed class Session
             _log($"Couldn't read this PC's addresses: {ex.Message}");
         }
 
-        return found.Length > 0 ? found.ToString() : "127.0.0.1";
+        if (found.Count == 0) found.Add("127.0.0.1");
+
+        return found;
     }
 
     // ---- Joining ----
 
-    private void Join()
+    /// <summary>Why a join can't start right now, or null when it can.</summary>
+    private string? WhyCantJoin()
     {
-        if (!IsIdle) return;
+        if (_hosted != null) return Text.T("Stop hosting first.", "请先停止开主机。");
 
-        var address = LanFriend.Address(_settings.Address.Value);
+        if (!IsIdle) return Text.T("You're already in a game. Leave it first.", "你已经在一局游戏里了，请先离开。");
 
-        if (address == null)
+        if (Game.IsInRun) return Text.T("Quit to the title to join a friend.", "退回标题画面后才能加入朋友。");
+
+        return null;
+    }
+
+    /// <summary>Starts a join the player asked for in the window, or says there why it can't.</summary>
+    private void StartJoin(JoinTarget target, string password, double now)
+    {
+        var problem = WhyCantJoin() ?? JoinTo(target, password.Trim(), now, rejoinUntil: null);
+
+        if (problem != null) _window.Notice(problem, isError: true);
+    }
+
+    /// <summary>Asks the host to let this player in. Gives null once the join started, or why it couldn't.</summary>
+    private string? JoinTo(JoinTarget target, string password, double now, double? rejoinUntil)
+    {
+        IPlayerLink link;
+        LanFriend? lan = null;
+        ulong host;
+
+        switch (target)
         {
-            Tell(ToastKind.Error, Text.T("Can't join", "无法加入"), Text.T($"\"{_settings.Address.Value}\" isn't an IP address. Set Address in Multiplayer's settings.", $"「{_settings.Address.Value}」不是 IP 地址。请在多人联机的设置里填写地址。"));
+            case JoinTarget.Lan at:
+                lan = LanFriend.Address(at.Address.Host) is { } ip ? new LanFriend(ip, at.Address.Port) : new LanFriend(at.Address.Host, at.Address.Port);
+                link = lan;
+                host = LanFriend.Host;
+                break;
+
+            case JoinTarget.Steam steam when _steam.Link(now) is { } overSteam:
+                link = overSteam;
+                host = steam.Host;
+                break;
+
+            case JoinTarget.Steam:
+                return NoSteam;
+
+            default:
+                throw new InvalidOperationException($"no way to join {target}");
+        }
+
+        var game = new FriendGame(_log, _tellInfo) { SharesScreens = _settings.ShareScreens.Value };
+        var hello = new Hello(_version, Application.version, PlayerName());
+        var session = new FriendSession(link, game, host, hello, now, _log, new JoinDetails(password, ModList.Loaded));
+
+        game.Attach(session, _players);
+        _joined = new Joined(target, password, lan, new Visiting(link, session), game) { Name = hello.Name, RejoinUntil = rejoinUntil };
+        _joinError = null;
+        _isForgetDue = false;
+        KeepRunningInBackground();
+        _log($"Joining {target.Where} as {hello.Name}");
+        Tell(ToastKind.Info, Text.T("Joining", "正在加入"), Text.T($"Connecting to {target.Where}.", $"正在连接 {target.Where}。"), JoinToast);
+
+        return null;
+    }
+
+    private static string NoSteam => Text.T("Steam isn't running, so you can't join over Steam.", "Steam 没有运行，无法通过 Steam 加入。");
+
+    /// <summary>A game started from a Steam invite or Join Game joins that host once the title has settled.</summary>
+    private void JoinFromLaunch(double now)
+    {
+        if (_launchHost is not { } host) return;
+
+        if (!IsIdle || Game.IsInRun || !Saves.IsTitleWatched)
+        {
+            _launchHost = null;
+            _log("Dropped the join from the Steam invite: the player was busy, or the title can't be watched");
             return;
         }
 
-        JoinAt(address, _settings.Port.Value);
-    }
+        var openedAt = Saves.TitleOpenedAt;
 
-    private void JoinAt(IPAddress address, int port)
-    {
-        var link = new LanFriend(address, port);
-        var game = new FriendGame(_log, _tellInfo) { SharesScreens = _settings.ShareScreens.Value };
-        var hello = new Hello(_version, Application.version, PlayerName());
-        var session = new FriendSession(link, game, LanFriend.Host, hello, Clock.Now, _log);
+        if (double.IsNegativeInfinity(openedAt) || now - openedAt < TitleSettleSeconds) return;
 
-        game.Attach(session, _players);
-        _joined = new Joined(link, new Visiting(link, session), game, address, port);
-        _isForgetDue = false;
-        KeepRunningInBackground();
-        _log($"Joining {address}:{port} as {hello.Name}");
-        Tell(ToastKind.Info, Text.T("Joining", "正在加入"), Text.T($"Connecting to {address}:{port}.", $"正在连接 {address}:{port}。"), JoinToast);
+        if (_steam.Link(now) is not { } link)
+        {
+            if (now - openedAt < LaunchWaitSeconds) return;
+
+            _launchHost = null;
+            Tell(ToastKind.Warning, Text.T("Can't join", "无法加入"), NoSteam, JoinToast);
+            return;
+        }
+
+        _launchHost = null;
+        _log($"Joining {host} from the Steam invite");
+
+        if (JoinTo(new JoinTarget.Steam(host, link.NameOf(host)), "", now, rejoinUntil: null) is { } problem) Tell(ToastKind.Warning, Text.T("Can't join", "无法加入"), problem, JoinToast);
     }
 
     private void Visit(Joined joined, double now)
@@ -355,9 +525,11 @@ internal sealed class Session
 
         if (session.State == FriendState.Ended)
         {
-            EndJoin(joined, session);
+            EndJoin(joined, session, now);
             return;
         }
+
+        if (session.State == FriendState.Playing) WhilePlaying(joined, session);
 
         if (session.State == FriendState.Receiving && now >= joined.NextProgress)
         {
@@ -375,55 +547,111 @@ internal sealed class Session
         if (session.State == FriendState.Loading) Tell(ToastKind.Info, Text.T("Joining", "正在加入"), Text.T("Opening the host's save.", "正在打开主机的存档。"), JoinToast);
     }
 
-    private void Leave() => _joined?.Visiting.Session.Quit();
-
-    private void LeaveFromTitle()
+    private void WhilePlaying(Joined joined, FriendSession session)
     {
-        if (_following == null)
+        if (!joined.WasPlaying)
         {
-            Leave();
+            joined.WasPlaying = true;
+            joined.RejoinUntil = null;
+        }
+
+        RememberHost(joined, session);
+
+        if (session.World.TakeItemsTaken() is { } taken) Tell(ToastKind.Warning, Text.T("The host took items from your bag", "主机从你的背包里拿走了物品"), ShownNames.Items(taken.Items));
+    }
+
+    /// <summary>Puts the host at the top of the recent list, under the name from the player list once it has come.</summary>
+    private void RememberHost(Joined joined, FriendSession session)
+    {
+        var name = session.Roster?.Where(player => player.IsHost).Select(player => player.Name).FirstOrDefault() ?? (joined.Target is JoinTarget.Steam steam ? steam.Name : "");
+
+        if (name == joined.SavedRecentName) return;
+
+        joined.SavedRecentName = name;
+        _recent.Add(joined.Target.Recent(name));
+    }
+
+    private void Leave()
+    {
+        if (_following != null)
+        {
+            _following = null;
+            StopRunningInBackground();
+            _log("Stopped following the host");
+            Tell(ToastKind.Info, Text.T("Left multiplayer", "已离开联机"), Text.T("You stopped following the host.", "你已不再跟随主机。"), JoinToast);
             return;
         }
 
-        _following = null;
-        StopRunningInBackground();
-        _log("Stopped following the host");
-        Tell(ToastKind.Info, Text.T("Left multiplayer", "已离开联机"), Text.T("You stopped following the host.", "你已不再跟随主机。"), JoinToast);
+        _joined?.Visiting.Session.Quit();
     }
 
-    private void EndJoin(Joined joined, FriendSession session)
+    private void EndJoin(Joined joined, FriendSession session, double now)
     {
         _joined = null;
         _isForgetDue = true;
         _players.StopJoining();
         joined.Game.Stop();
-        joined.Link.Dispose();
+        joined.Lan?.Dispose();
 
+        var ended = session.Ended ?? EndReason.Quit;
         var isInCopy = Game.IsInRun && joined.Game.World != IntPtr.Zero && joined.Game.World == Game.WorldPointer;
 
-        _log($"The join ended: {session.Ended}, {joined.Link.Problem ?? "no connection problem"}");
+        _log($"The join ended: {ended}, {joined.Lan?.Problem ?? "no connection problem"}");
 
-        if (session.Ended == EndReason.HostMoved && Saves.IsTitleWatched)
-        {
-            Follow(joined, isInCopy);
-            return;
-        }
+        if (KeepsGoing(joined, session, ended, isInCopy, now)) return;
 
         StopRunningInBackground();
 
         // Back in their own run, a friend's copy would play on by itself; it waits for them to quit to the title.
         if (isInCopy) _leftWorld = Game.WorldPointer;
 
-        var why = Why(joined, session);
-        var title = session.Ended == EndReason.Quit ? Text.T("Left the host's game", "已离开主机的游戏") : Text.T("Multiplayer ended", "联机已结束");
+        var why = Why(joined, session, ended);
+
+        if (ended == EndReason.Refused && session.Refusal?.Reason == RefuseReason.WrongPassword)
+        {
+            _joinError = why;
+            _window.Open(WindowTab.Join);
+        }
+
+        var title = ended == EndReason.Quit ? Text.T("Left the host's game", "已离开主机的游戏") : Text.T("Multiplayer ended", "联机已结束");
         var body = _leftWorld != IntPtr.Zero ? why + Text.T(" Quit to the title to play your own saves.", " 退回标题画面即可玩你自己的存档。") : why;
 
-        Tell(session.Ended == EndReason.Quit ? ToastKind.Info : ToastKind.Warning, title, body, JoinToast);
+        Tell(ended == EndReason.Quit ? ToastKind.Info : ToastKind.Warning, title, body, JoinToast);
     }
 
-    private string Why(Joined joined, FriendSession session)
+    /// <summary>
+    /// Follows a host who moved, joins again after a drop, or tries again after a try that failed. True when one of
+    /// them started, so the join isn't over yet.
+    /// </summary>
+    private bool KeepsGoing(Joined joined, FriendSession session, EndReason ended, bool isInCopy, double now)
     {
-        switch (session.Ended)
+        if (!Saves.IsTitleWatched) return false;
+
+        if (ended == EndReason.HostMoved)
+        {
+            Follow(joined, isInCopy, now + LongestMove, isRejoin: false);
+            return true;
+        }
+
+        if (_settings.Rejoin.Value && Rejoin.IsDrop(ended, joined.WasPlaying, joined.Lan?.IsCutOff ?? false))
+        {
+            Follow(joined, isInCopy, now + Rejoin.TrySeconds, isRejoin: true);
+            return true;
+        }
+
+        var gotAnswer = joined.LastState != FriendState.Asking || session.Refusal != null;
+
+        if (joined.RejoinUntil is not { } until || now >= until || !Rejoin.IsWorthAnother(ended, session.Refusal?.Reason, gotAnswer)) return false;
+
+        _following = new Following(joined.Target, joined.Password, wasLoaded: false, isLeavingRun: false, now, until, isRejoin: true) { NotBefore = now + Rejoin.WaitSeconds };
+        _log("Trying the host again");
+
+        return true;
+    }
+
+    private string Why(Joined joined, FriendSession session, EndReason ended)
+    {
+        switch (ended)
         {
             case EndReason.Refused when session.Refusal is { } refusal:
                 return refusal.Reason switch
@@ -433,15 +661,18 @@ internal sealed class Session
                     RefuseReason.Full => Text.T("The host's game is full.", "主机的游戏已满。"),
                     RefuseReason.NoCharacter => Text.T("The host's game couldn't make a character for you.", "主机的游戏无法为你创建角色。"),
                     RefuseReason.NoSave => Text.T("The host's game couldn't save, so there was nothing to send.", "主机的游戏无法存档，所以没有可发送的存档。"),
-                    RefuseReason.NameTaken => Text.T($"Someone named {PlayerName()} is already in the host's game. Set a different Name in Multiplayer's settings, or try again in a moment if you just lost your connection.", $"主机的游戏里已经有名叫「{PlayerName()}」的玩家。请在多人联机的设置里换一个名字；如果你刚刚掉线，请稍后再试。"),
+                    RefuseReason.NameTaken => Text.T($"Someone named {PlayerName()} is already in the host's game. Pick a different name in the Multiplayer window, or try again in a moment if you just lost your connection.", $"主机的游戏里已经有名叫「{PlayerName()}」的玩家。请在多人联机窗口里换一个名字；如果你刚刚掉线，请稍后再试。"),
+                    RefuseReason.WrongPassword => Text.T("The password is wrong. Type the host's password and join again.", "密码不对。请输入主机的密码后重新加入。"),
                     _ => Text.T("The host turned you away.", "主机拒绝了你。"),
                 };
 
             case EndReason.BrokenWelcome or EndReason.BrokenSave:
                 return Text.T("The host's save arrived broken. Try joining again.", "主机的存档收到时已损坏。请重新加入。");
 
-            case EndReason.HostLeft when joined.LastState == FriendState.Asking:
-                return Text.T($"Nobody answered at {joined.Where}. Check the host is hosting, and that Address and Port match.", $"{joined.Where} 没有回应。请确认主机已开主机，并且地址和端口一致。");
+            case EndReason.HostLeft or EndReason.HostSilent when joined.LastState == FriendState.Asking:
+                return joined.Target is JoinTarget.Steam
+                    ? Text.T($"{joined.Target.Where} didn't answer. Check they're still hosting.", $"{joined.Target.Where} 没有回应。请确认对方仍在开主机。")
+                    : Text.T($"Nobody answered at {joined.Target.Where}. Check the host is hosting, and that the address and port are right.", $"{joined.Target.Where} 没有回应。请确认主机已开主机，并且地址和端口正确。");
 
             case EndReason.HostLeft:
                 return Text.T("The host stopped hosting, or the connection closed.", "主机已停止开主机，或连接已断开。");
@@ -452,40 +683,52 @@ internal sealed class Session
             case EndReason.HostMoved:
                 return Text.T("The host went somewhere else. Join again once their next place has loaded.", "主机去了别处。等主机的下一个地点载入后再重新加入。");
 
+            case EndReason.Kicked:
+                return Text.T("The host removed you from their game.", "主机把你移出了游戏。");
+
             default:
                 return Text.T("You left the host's game.", "你离开了主机的游戏。");
         }
     }
 
+    /// <summary>The name friends see: the one set in the window, else the Steam name, else the Windows user name.</summary>
     private string PlayerName()
     {
         var name = _settings.Name.Value.Trim();
 
+        if (name.Length == 0) name = _steam.Link(Clock.Now)?.MyName.Trim() ?? "";
+
         if (name.Length == 0) name = Environment.UserName;
 
-        return name.Length > LongestName ? name.Substring(0, LongestName) : name;
+        return Cut(name, LongestName);
     }
+
+    private static string Cut(string text, int most) => text.Length > most ? text.Substring(0, most) : text;
 
     // ---- Following the host ----
 
     /// <summary>
-    /// The host is loading a new world. A friend in the host's copy, or still opening it, goes back to the title
-    /// first (a save only opens from there), then joins again; the host lets them in once the new world has loaded.
-    /// Two copies on one PC keep running in the background meanwhile.
+    /// The host is loading a new world, or the link dropped. A friend in the host's copy, or still opening it, goes back
+    /// to the title first (a save only opens from there), then joins again; after a move, the host lets them in once the
+    /// new world has loaded. Two copies on one PC keep running in the background meanwhile.
     /// </summary>
-    private void Follow(Joined joined, bool isInCopy)
+    private void Follow(Joined joined, bool isInCopy, double deadline, bool isRejoin)
     {
         var isLeavingRun = isInCopy || joined.LastState == FriendState.Loading;
 
-        _following = new Following(joined.Address, joined.Port, isInCopy, isLeavingRun, Clock.Now);
-        Tell(ToastKind.Info, Text.T("Following the host", "正在跟随主机"), Text.T("Everyone is going somewhere else. You'll go back to the title and join again once the next place has loaded.", "大家正在前往别处。你会回到标题画面，等下一个地点载入后重新加入。"), JoinToast);
+        _following = new Following(joined.Target, joined.Password, isInCopy, isLeavingRun, Clock.Now, deadline, isRejoin);
+
+        if (isRejoin) Tell(ToastKind.Warning, Text.T("Lost the connection to the host", "与主机的连接断开了"), Text.T("Joining again. This keeps trying for a minute.", "正在重新加入，会持续尝试一分钟。"), JoinToast);
+        else Tell(ToastKind.Info, Text.T("Following the host", "正在跟随主机"), Text.T("Everyone is going somewhere else. You'll go back to the title and join again once the next place has loaded.", "大家正在前往别处。你会回到标题画面，等下一个地点载入后重新加入。"), JoinToast);
     }
 
     private void Follow(Following following, double now)
     {
-        if (now - following.Since > LongestMove)
+        if (now > following.Deadline)
         {
-            StopFollowing(Text.T("Couldn't follow the host. Quit to the title and join again.", "无法跟随主机。请退回标题画面后重新加入。"));
+            StopFollowing(following.IsRejoin
+                ? Text.T("Couldn't get back into the host's game. Join again from the Multiplayer window.", "无法回到主机的游戏。请在多人联机窗口里重新加入。")
+                : Text.T("Couldn't follow the host. Quit to the title and join again.", "无法跟随主机。请退回标题画面后重新加入。"));
             return;
         }
 
@@ -495,11 +738,12 @@ internal sealed class Session
             return;
         }
 
-        if (Game.IsInRun || now - following.TitleSince() < TitleSettleSeconds) return;
+        if (Game.IsInRun || now - following.TitleSince() < TitleSettleSeconds || now < following.NotBefore) return;
 
         _following = null;
         _log("Following the host: joining again");
-        JoinAt(following.Address, following.Port);
+
+        if (JoinTo(following.Target, following.Password, now, following.IsRejoin ? following.Deadline : null) is { } problem) StopFollowing(problem);
     }
 
     private void LeaveCopy(Following following)
@@ -599,16 +843,25 @@ internal sealed class Session
 
     private sealed class Hosted
     {
-        public Hosted(LanHost link, DirectHosting direct, HostGame game)
+        public Hosted(LanHost? lan, ulong steamId, IHosting run, HostGame game)
         {
-            Link = link;
-            Direct = direct;
+            Lan = lan;
+            SteamId = steamId;
+            Run = run;
             Game = game;
         }
 
-        public LanHost Link { get; }
+        /// <summary>The local network side, or null when its port couldn't open and friends join over Steam only.</summary>
+        public LanHost? Lan { get; }
 
-        public DirectHosting Direct { get; }
+        /// <summary>The host's Steam id, or 0 when hosting isn't over Steam.</summary>
+        public ulong SteamId { get; }
+
+        public bool IsOverSteam => SteamId != 0;
+
+        public IHosting Run { get; }
+
+        public HostSession Session => Run.Session;
 
         /// <summary>The run being hosted. A new one takes over after a trip, the way home or another save.</summary>
         public HostGame Game { get; set; }
@@ -622,46 +875,59 @@ internal sealed class Session
 
     private sealed class Joined
     {
-        public Joined(LanFriend link, Visiting visiting, FriendGame game, IPAddress address, int port)
+        public Joined(JoinTarget target, string password, LanFriend? lan, Visiting visiting, FriendGame game)
         {
-            Link = link;
+            Target = target;
+            Password = password;
+            Lan = lan;
             Visiting = visiting;
             Game = game;
-            Address = address;
-            Port = port;
         }
 
-        public LanFriend Link { get; }
+        public JoinTarget Target { get; }
+
+        /// <summary>The name this join sent, which is how the host's player list names this player.</summary>
+        public string Name { get; init; } = "";
+
+        /// <summary>The password this join sent, kept for joining again after a move or a drop.</summary>
+        public string Password { get; }
+
+        /// <summary>The local network connection, or null for a join over Steam.</summary>
+        public LanFriend? Lan { get; }
 
         public Visiting Visiting { get; }
 
         public FriendGame Game { get; }
 
-        public IPAddress Address { get; }
-
-        public int Port { get; }
-
-        public string Where => $"{Address}:{Port}";
-
         public FriendState LastState { get; set; } = FriendState.Asking;
 
         public double NextProgress { get; set; }
+
+        public bool WasPlaying { get; set; }
+
+        /// <summary>The host's name as last put in the recent list, or null before it was.</summary>
+        public string? SavedRecentName { get; set; }
+
+        /// <summary>When this join is a try at getting back in after a drop: the time to give up.</summary>
+        public double? RejoinUntil { get; set; }
     }
 
     private sealed class Following
     {
-        public Following(IPAddress address, int port, bool wasLoaded, bool isLeavingRun, double since)
+        public Following(JoinTarget target, string password, bool wasLoaded, bool isLeavingRun, double since, double deadline, bool isRejoin)
         {
-            Address = address;
-            Port = port;
+            Target = target;
+            Password = password;
             WasLoaded = wasLoaded;
             IsLeavingRun = isLeavingRun;
             Since = since;
+            Deadline = deadline;
+            IsRejoin = isRejoin;
         }
 
-        public IPAddress Address { get; }
+        public JoinTarget Target { get; }
 
-        public int Port { get; }
+        public string Password { get; }
 
         /// <summary>The friend was playing the host's copy, so it had finished loading.</summary>
         public bool WasLoaded { get; }
@@ -670,6 +936,14 @@ internal sealed class Session
         public bool IsLeavingRun { get; }
 
         public double Since { get; }
+
+        public double Deadline { get; }
+
+        /// <summary>Joining again after the link dropped, as opposed to after the host moved.</summary>
+        public bool IsRejoin { get; }
+
+        /// <summary>The next try waits until then, so a host that is restarting isn't asked many times a second.</summary>
+        public double NotBefore { get; init; } = double.NegativeInfinity;
 
         public bool SawLoading { get; set; }
 

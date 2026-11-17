@@ -17,14 +17,16 @@ internal sealed unsafe class SteamLink : IHostLink
 
     private readonly IntPtr _messages;
     private readonly IntPtr _friends;
+    private readonly IntPtr _utils;
     private readonly Action<string> _log;
     private readonly IntPtr[] _received = new IntPtr[MostAtOnce];
     private int _failedSends;
 
-    private SteamLink(IntPtr messages, IntPtr friends, ulong me, string myName, uint app, Action<string> log)
+    private SteamLink(IntPtr messages, IntPtr friends, IntPtr utils, ulong me, string myName, uint app, Action<string> log)
     {
         _messages = messages;
         _friends = friends;
+        _utils = utils;
         Me = me;
         MyName = myName;
         App = app;
@@ -105,9 +107,48 @@ internal sealed unsafe class SteamLink : IHostLink
     /// <summary>Asks Steam for a friend's presence now, for a friend whose hosting hasn't shown up yet.</summary>
     public void AskPresence(ulong player) => SteamAPI_ISteamFriends_RequestFriendRichPresence(_friends, player);
 
-    public void StartHosting(string modVersion) => SteamAPI_ISteamFriends_SetRichPresence(_friends, Hosts.PresenceKey, modVersion);
+    /// <summary>
+    /// Shows friends this game can be joined. "connect" is what Steam's Join Game button and invites start the game
+    /// with, so a friend who uses either lands in this world.
+    /// </summary>
+    public void StartHosting(string modVersion)
+    {
+        SteamAPI_ISteamFriends_SetRichPresence(_friends, Hosts.PresenceKey, modVersion);
+        SteamAPI_ISteamFriends_SetRichPresence(_friends, "connect", LaunchJoin.Argument(Me));
+    }
 
-    public void StopHosting() => SteamAPI_ISteamFriends_SetRichPresence(_friends, Hosts.PresenceKey, "");
+    public void StopHosting()
+    {
+        SteamAPI_ISteamFriends_SetRichPresence(_friends, Hosts.PresenceKey, "");
+        SteamAPI_ISteamFriends_SetRichPresence(_friends, "connect", "");
+    }
+
+    /// <summary>Whether Steam's invite window can open: it shows over the game, so it needs the overlay on.</summary>
+    public bool CanInvite => SteamAPI_ISteamUtils_IsOverlayEnabled(_utils);
+
+    public void Invite() => SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialogConnectString(_friends, LaunchJoin.Argument(Me));
+
+    /// <summary>
+    /// A player's Steam picture as width, height and 4 bytes a pixel, or null when they have none or Steam is still
+    /// fetching it. Steam fetches it once asked, so asking again later finds it.
+    /// </summary>
+    public (int Width, int Height, byte[] Rgba)? Avatar(ulong player)
+    {
+        var image = SteamAPI_ISteamFriends_GetMediumFriendAvatar(_friends, player);
+
+        if (image <= 0 || !SteamAPI_ISteamUtils_GetImageSize(_utils, image, out var width, out var height)) return null;
+        if (width == 0 || height == 0 || width > 256 || height > 256) return null;
+
+        var rgba = new byte[width * height * 4];
+        bool isCopied;
+
+        fixed (byte* dest = rgba) isCopied = SteamAPI_ISteamUtils_GetImageRGBA(_utils, image, dest, rgba.Length);
+
+        return isCopied ? ((int)width, (int)height, rgba) : null;
+    }
+
+    /// <summary>The name a player shows on Steam, or "" when Steam doesn't know them.</summary>
+    public string NameOf(ulong player) => player == Me ? MyName : Text(SteamAPI_ISteamFriends_GetFriendPersonaName(_friends, player));
 
     private static SteamLink? Connect(Action<string> log)
     {
@@ -134,7 +175,7 @@ internal sealed unsafe class SteamLink : IHostLink
         // Finding the relays takes a few seconds, so it starts now rather than on the first message.
         SteamAPI_ISteamNetworkingUtils_InitRelayNetworkAccess(relay);
 
-        return new SteamLink(messages, friends, SteamAPI_ISteamUser_GetSteamID(user), Text(SteamAPI_ISteamFriends_GetPersonaName(friends)), SteamAPI_ISteamUtils_GetAppID(utils), log);
+        return new SteamLink(messages, friends, utils, SteamAPI_ISteamUser_GetSteamID(user), Text(SteamAPI_ISteamFriends_GetPersonaName(friends)), SteamAPI_ISteamUtils_GetAppID(utils), log);
     }
 
     private SteamFriend Friend(ulong player)

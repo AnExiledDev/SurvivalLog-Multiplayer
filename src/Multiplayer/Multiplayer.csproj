@@ -22,14 +22,21 @@
     <Reference Include="$(BepInExCore)\Il2CppInterop.Runtime.dll" Private="false" />
     <Reference Include="$(BepInExCore)\Il2CppInterop.Common.dll" Private="false" />
     <Reference Include="$(BepInExCore)\MonoMod.RuntimeDetour.dll" Private="false" />
+    <Reference Include="$(BepInExCore)\SemanticVersioning.dll" Private="false" />
     <Reference Include="$(Interop)\AOT.dll" Private="false" />
     <Reference Include="$(Interop)\HotUpdate.dll" Private="false" />
     <Reference Include="$(Interop)\MemoryPack.Core.dll" Private="false" />
     <Reference Include="$(Interop)\Il2Cppmscorlib.dll" Private="false" />
     <Reference Include="$(Interop)\Il2CppSystem.Core.dll" Private="false" />
     <Reference Include="$(Interop)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(Interop)\UnityEngine.IMGUIModule.dll" Private="false" />
+    <Reference Include="$(Interop)\UnityEngine.InputLegacyModule.dll" Private="false" />
     <Reference Include="$(Interop)\Vuplex.WebView.dll" Private="false" />
     <Reference Include="$(ToolkitDll)" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="page.js" LogicalName="Multiplayer.page.js" />
   </ItemGroup>
 
   <!--
@@ -47,7 +54,7 @@
   <!-- What the Mod Manager's Mods screen shows about this mod. -->
   <ItemGroup>
     <AssemblyMetadata Include="ModManager.Name" Value="Multiplayer&#10;多人联机" />
-    <AssemblyMetadata Include="ModManager.Description" Value="Play Survival Log with friends over the local network. Host from the pause menu, join by IP from the title screen. Each player has their own character, bag and screens. Early in development, so keep a backup of the save.&#10;和朋友通过局域网一起玩《Survival Log》。在暂停菜单开主机，在标题画面通过 IP 加入。每个玩家都有自己的角色、背包和界面。目前处于开发早期，请备份存档。" />
+    <AssemblyMetadata Include="ModManager.Description" Value="Play Survival Log with friends over Steam or the local network. The Multiplayer button on the title screen and in the pause menu opens a window to host, join, see who is playing, and get items back from a friend's bag. Each player has their own character, bag and screens. Early in development, so keep a backup of the save.&#10;和朋友通过 Steam 或局域网一起玩《Survival Log》。标题画面和暂停菜单里的「多人联机」按钮会打开一个窗口，可以开主机、加入、查看在玩的人，以及从朋友的背包里取回物品。每个玩家都有自己的角色、背包和界面。目前处于开发早期，请备份存档。" />
     <AssemblyMetadata Include="ModManager.Author" Value="AnExiledDev" />
     <AssemblyMetadata Include="ModManager.Category" Value="Gameplay" />
     <AssemblyMetadata Include="ModManager.GameVersion" Value="1.1.21271" />

@@ -746,4 +746,130 @@ public class FriendSessionTests
         Assert.False(friend.SendMod("big", new byte[ModMessage.MostBodyBytes + 1]));
         Assert.Empty(_link.Sent);
     }
+
+    // ---- Password, mods, kicking and pings ----
+
+    private static readonly JoinDetails Details = new("fox", new[] { new ModEntry("AnExiledDev.PackRat", "Pack Rat", "0.5.1") });
+
+    [Fact]
+    public void Details_go_out_just_before_the_hello_on_the_reliable_channel()
+    {
+        _ = new FriendSession(_link, _game, HostId, Hello, now: 1000, details: Details);
+
+        Assert.Collection(_link.Sent,
+            sent => Assert.Equal(Details.Password, Assert.IsType<JoinDetails>(sent.Message).Password),
+            sent => Assert.Equal(Hello, sent.Message));
+        Assert.All(_link.Sent, sent => Assert.True(sent.IsReliable));
+    }
+
+    [Fact]
+    public void A_wrong_password_ends_the_session_with_the_reason()
+    {
+        var friend = Ask();
+
+        friend.Heard(HostId, Bytes(new Refuse(RefuseReason.WrongPassword, "")), now: 1001);
+
+        Assert.Equal(EndReason.Refused, friend.Ended);
+        Assert.Equal(RefuseReason.WrongPassword, friend.Refusal?.Reason);
+    }
+
+    [Fact]
+    public void The_hosts_mods_are_kept_even_when_the_host_turns_the_friend_away()
+    {
+        var friend = Ask();
+        var mods = new[] { new ModEntry("AnExiledDev.Multiplayer", "Multiplayer", "0.10.0") };
+
+        friend.Heard(HostId, Bytes(new HostMods(mods)), now: 1001);
+        friend.Heard(HostId, Bytes(new Refuse(RefuseReason.WrongPassword, "")), now: 1001);
+
+        Assert.Equal(mods, friend.HostModList);
+    }
+
+    [Fact]
+    public void The_hosts_mods_are_unknown_until_it_says()
+    {
+        var friend = Ask();
+
+        Assert.Null(friend.HostModList);
+    }
+
+    [Fact]
+    public void Being_kicked_ends_the_session_as_kicked()
+    {
+        var friend = Playing(Ask());
+
+        friend.Heard(HostId, Bytes(new Kick()), now: 1001);
+
+        Assert.Equal(FriendState.Ended, friend.State);
+        Assert.Equal(EndReason.Kicked, friend.Ended);
+    }
+
+    [Fact]
+    public void A_ping_from_the_host_is_answered_with_its_stamp_on_the_fast_channel()
+    {
+        var friend = Playing(Ask());
+        _link.Take();
+
+        friend.Heard(HostId, Bytes(new Ping(4242)), now: 1001);
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(new Pong(4242), sent.Message);
+        Assert.False(sent.IsReliable);
+    }
+
+    [Fact]
+    public void A_ping_from_someone_else_is_not_answered()
+    {
+        var friend = Playing(Ask());
+        _link.Take();
+
+        friend.Heard(Stranger, Bytes(new Ping(4242)), now: 1001);
+
+        Assert.Empty(_link.Sent);
+    }
+
+    [Fact]
+    public void A_note_of_items_taken_waits_for_the_game_once_the_save_is_in()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+        var taken = new ItemsTaken(new[] { new TakenItem(1001, 3) });
+
+        friend.Heard(HostId, Bytes(taken), now: 1001);
+
+        Assert.Equal(taken.Items, friend.World.TakeItemsTaken()?.Items);
+        Assert.Null(friend.World.TakeItemsTaken());
+    }
+
+    [Fact]
+    public void A_note_of_items_taken_before_the_save_is_ignored()
+    {
+        var friend = Ask();
+
+        friend.Heard(HostId, Bytes(new ItemsTaken(new[] { new TakenItem(1001, 3) })), now: 1001);
+
+        Assert.Null(friend.World.TakeItemsTaken());
+    }
+
+    [Fact]
+    public void Who_is_in_comes_with_the_save_and_each_change_replaces_it()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+
+        friend.Heard(HostId, Bytes(new Roster(new[] { new RosterEntry(0, "Ann", IsHost: true, -1, 3) })), now: 1001);
+        friend.Heard(HostId, Bytes(new Roster(new[] { new RosterEntry(0, "Ann", IsHost: true, -1, 3), new RosterEntry(76561198000000001, "Bo", IsHost: false, 40, 3) })), now: 1002);
+
+        Assert.Equal(new[] { "Ann", "Bo" }, friend.Roster?.Select(player => player.Name));
+    }
+
+    [Fact]
+    public void Who_is_in_is_unknown_before_the_save()
+    {
+        var friend = Ask();
+
+        friend.Heard(HostId, Bytes(new Roster(new[] { new RosterEntry(0, "Ann", IsHost: true, -1, 3) })), now: 1001);
+
+        Assert.Null(friend.Roster);
+    }
 }

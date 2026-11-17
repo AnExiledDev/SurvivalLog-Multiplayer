@@ -35,7 +35,40 @@ public enum RefuseReason : byte
 
     /// <summary>A friend with the same name is already in. The name is how each friend gets their character back.</summary>
     NameTaken = 6,
+
+    /// <summary>The host has a password, and the friend gave another one or none.</summary>
+    WrongPassword = 7,
 }
+
+/// <summary>
+/// What a friend sends just before <see cref="Hello"/>: the password they typed for the host, and the mods they run. A
+/// host on an older version can't read it and drops it, then answers the Hello as it always did.
+/// </summary>
+public sealed record JoinDetails(string Password, IReadOnlyList<ModEntry> Mods) : Message;
+
+/// <summary>A BepInEx mod a player runs: its id, its name and its version.</summary>
+public readonly record struct ModEntry(string Id, string Name, string Version);
+
+/// <summary>The mods the host runs, sent right after <see cref="Welcome"/>, so a friend can see where theirs differ.</summary>
+public sealed record HostMods(IReadOnlyList<ModEntry> Mods) : Message;
+
+/// <summary>The host sent this friend out of the game. They can join again.</summary>
+public sealed record Kick : Message;
+
+/// <summary>Items the host took out of this friend's bag, told to the friend while they play or the next time they join.</summary>
+public sealed record ItemsTaken(IReadOnlyList<TakenItem> Items) : Message;
+
+/// <summary>Some of one item: its id in the game's item table and how many.</summary>
+public readonly record struct TakenItem(int Config, int Count);
+
+/// <summary>Who is in the host's game, host first, sent to every friend once a second.</summary>
+public sealed record Roster(IReadOnlyList<RosterEntry> Players) : Message;
+
+/// <summary>
+/// One player in the game: their Steam id (0 when they aren't on Steam), their name, the host's round trip to them in
+/// milliseconds (-1 when not known yet, and for the host), and the map their character is on (0 while they still join).
+/// </summary>
+public readonly record struct RosterEntry(ulong Player, string Name, bool IsHost, int PingMs, int Map);
 
 /// <summary>One piece of the host's save, starting <paramref name="Offset"/> bytes in. Pieces come in order.</summary>
 public sealed record SaveChunk(int Offset, byte[] Bytes) : Message;

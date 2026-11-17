@@ -70,12 +70,15 @@ public interface IHostGame
 /// <summary>A friend in the host's game.</summary>
 public sealed class Friend
 {
+    private readonly int _savePieces;
+
     internal Friend(ulong player, string name, long body, IEnumerable<SaveChunk> pieces, double now)
     {
         Player = player;
         Name = name;
         Body = body;
         Unsent = new Queue<SaveChunk>(pieces);
+        _savePieces = Unsent.Count;
         LastHeard = now;
     }
 
@@ -88,8 +91,17 @@ public sealed class Friend
     /// <summary>Every piece of the save went out, so the friend gets the host's updates from now on.</summary>
     public bool HasSave => Unsent.Count == 0;
 
+    /// <summary>How much of the save went out to this friend, from 0 to 1.</summary>
+    public float SavePart => _savePieces == 0 ? 1 : (float)(_savePieces - Unsent.Count) / _savePieces;
+
     /// <summary>True when the friend's copy said it shows the host's screens, so their character's screens open there.</summary>
     public bool ShowsScreens { get; internal set; }
+
+    /// <summary>The mods the friend's copy has, or null when it didn't say.</summary>
+    public IReadOnlyList<ModEntry>? Mods { get; internal set; }
+
+    /// <summary>How long the host's last ping took to come back from this friend, or null before one did.</summary>
+    public double? RoundTripSeconds { get; internal set; }
 
     /// <summary>True once the game heard this friend joined.</summary>
     internal bool IsAnnounced { get; set; }
@@ -133,6 +145,9 @@ public sealed class HostSession
 
     // Friends who asked to join while the host was loading a new world. They get in once it is ready.
     private readonly Dictionary<ulong, Held> _held = new();
+
+    // What each friend sent just before their Hello: the password they typed and their mods.
+    private readonly Dictionary<ulong, JoinDetails> _details = new();
     private readonly List<ulong> _silent = new();
     private double _nextStatus;
     private Speed? _lastSpeed;
@@ -165,6 +180,12 @@ public sealed class HostSession
 
     /// <summary>True while the host's game shares its screens. Friends with the whole save hear about a change within a frame.</summary>
     public bool SharesScreens { get; set; }
+
+    /// <summary>What a friend must type to get in. Empty lets everyone in. Changing it never drops anyone already in.</summary>
+    public string Password { get; set; } = "";
+
+    /// <summary>The host's mods, sent to each friend who asks to join so both can see what differs.</summary>
+    public IReadOnlyList<ModEntry> Mods { get; set; } = Array.Empty<ModEntry>();
 
     /// <summary>True when at least one friend has the whole save, so there is someone to send updates to.</summary>
     public bool AnyoneHasSave
@@ -206,6 +227,13 @@ public sealed class HostSession
 
         var message = ((Readable)decoded).Message;
 
+        // Kept for the Hello that comes next, even while the host loads a new world.
+        if (message is JoinDetails details)
+        {
+            _details[player] = details;
+            return;
+        }
+
         if (IsMoving)
         {
             Hold(player, message, now);
@@ -227,6 +255,9 @@ public sealed class HostSession
         {
             case Ping ping:
                 _link.Send(player, Protocol.Encode(new Pong(ping.Stamp)), isReliable: false);
+                break;
+            case Pong pong:
+                friend.RoundTripSeconds = Pings.Since(pong.Stamp, now);
                 break;
             case BusCalls calls when friend.HasSave && friend.ShowsScreens:
                 _game.RunCalls(friend.Body, calls.Calls);
@@ -272,10 +303,9 @@ public sealed class HostSession
 
     /// <summary>
     /// Sends each joining friend the next piece of the save, then every friend's character, then the game's speed when
-    /// it changes, then the time, the speed and their character's needs every <see cref="StatusSeconds"/>, and drops
-    /// friends who went silent. Call it once a frame,
-    /// after every message that arrived that frame went to <see cref="Heard"/>, so a long frame doesn't make
-    /// everyone look silent.
+    /// it changes, then the time, the speed, their character's needs and a ping every <see cref="StatusSeconds"/>, and
+    /// drops friends who went silent. Call it once a frame, after every message that arrived that frame went to
+    /// <see cref="Heard"/>, so a long frame doesn't make everyone look silent.
     /// </summary>
     public void Tick(double now)
     {
@@ -288,10 +318,12 @@ public sealed class HostSession
 
         var isStatusDue = now >= _nextStatus;
         byte[]? time = null;
+        byte[]? ping = null;
 
         if (isStatusDue)
         {
             _nextStatus = now + StatusSeconds;
+            ping = Protocol.Encode(new Ping(Pings.Stamp(now)));
 
             if (_game.Time() is { } read) time = Protocol.Encode(read);
         }
@@ -322,7 +354,7 @@ public sealed class HostSession
 
             if (speed.Bytes is not null) _link.Send(friend.Player, speed.Bytes, speed.IsReliable);
 
-            if (isStatusDue) SendStatus(friend, time);
+            if (isStatusDue) SendStatus(friend, time, ping!);
         }
     }
 
@@ -418,6 +450,20 @@ public sealed class HostSession
         return bytes is not null;
     }
 
+    /// <summary>
+    /// Sends a friend away. Their character stays, as when they leave, and they can join again as long as they know the
+    /// password. False when nobody with that number is in.
+    /// </summary>
+    public bool Kick(ulong player)
+    {
+        if (!_friends.TryGetValue(player, out var friend)) return false;
+
+        _link.Send(player, Protocol.Encode(new Kick()), isReliable: true);
+        Remove(friend, "was kicked");
+
+        return true;
+    }
+
     /// <summary>Stops hosting: tells every friend, then forgets them. Their characters stay as they are.</summary>
     public void Stop()
     {
@@ -428,6 +474,7 @@ public sealed class HostSession
 
         _friends.Clear();
         _held.Clear();
+        _details.Clear();
     }
 
     /// <summary>
@@ -500,7 +547,13 @@ public sealed class HostSession
         // Joining again after a crash: they start over with the character they had.
         if (_friends.TryGetValue(player, out var old)) Remove(old, "joined again");
 
-        var refuse = Joining.Answer(hello, _modVersion, _gameBuild, isNameTaken: IsNameTaken(hello.Name), isFull: _friends.Count >= MostFriends);
+        var details = _details.Remove(player, out var given) ? given : null;
+
+        // A copy that sent no details is too old to read the host's mods, and would only log them as unreadable.
+        if (details is not null) _link.Send(player, Protocol.Encode(new HostMods(Mods)), isReliable: true);
+
+        var isPasswordWrong = !Joining.IsPasswordRight(Password, details?.Password ?? "");
+        var refuse = Joining.Answer(hello, _modVersion, _gameBuild, isPasswordWrong, isNameTaken: IsNameTaken(hello.Name), isFull: _friends.Count >= MostFriends);
 
         if (refuse is not null)
         {
@@ -521,7 +574,7 @@ public sealed class HostSession
             return;
         }
 
-        var friend = new Friend(player, hello.Name, body.Value, Joining.Split(save), now);
+        var friend = new Friend(player, hello.Name, body.Value, Joining.Split(save), now) { Mods = details?.Mods };
 
         foreach (var missing in _game.NotInSave()) friend.AfterSave.Add(Protocol.Encode(missing));
 
@@ -612,12 +665,14 @@ public sealed class HostSession
         _game.ChangeSpeed(level);
     }
 
-    /// <summary>The time and the friend's needs. Each goes out again a second later, so neither needs the reliable channel.</summary>
-    private void SendStatus(Friend friend, byte[]? time)
+    /// <summary>The time, the friend's needs and a ping. Each goes out again a second later, so none needs the reliable channel.</summary>
+    private void SendStatus(Friend friend, byte[]? time, byte[] ping)
     {
         if (time is not null) _link.Send(friend.Player, time, isReliable: false);
 
         if (_game.Needs(friend.Body) is { } needs) _link.Send(friend.Player, Protocol.Encode(new Needs(friend.Body, needs)), isReliable: false);
+
+        _link.Send(friend.Player, ping, isReliable: false);
     }
 
     private void Remove(Friend friend, string why)

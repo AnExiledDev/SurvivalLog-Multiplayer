@@ -13,10 +13,11 @@ public static class Joining
     public const int ChunkBytes = 32 * 1024;
 
     /// <summary>Why the host turns <paramref name="hello"/> away, or null to let them in. Versions must match exactly.</summary>
-    public static Refuse? Answer(Hello hello, string modVersion, string gameBuild, bool isNameTaken, bool isFull)
+    public static Refuse? Answer(Hello hello, string modVersion, string gameBuild, bool isPasswordWrong, bool isNameTaken, bool isFull)
     {
         if (hello.ModVersion != modVersion) return new Refuse(RefuseReason.DifferentModVersion, modVersion);
         if (hello.GameBuild != gameBuild) return new Refuse(RefuseReason.DifferentGameBuild, gameBuild);
+        if (isPasswordWrong) return new Refuse(RefuseReason.WrongPassword, "");
 
         // Checked before Full: a friend coming back before their dropped connection timed out still fills a place,
         // and should hear to wait a moment, not that the game is full.
@@ -25,6 +26,13 @@ public static class Joining
 
         return null;
     }
+
+    /// <summary>
+    /// True when a friend who typed <paramref name="given"/> may join a host whose password is <paramref name="password"/>.
+    /// An empty password lets everyone in. Spaces around either one don't count, since they are easy to copy by mistake.
+    /// </summary>
+    public static bool IsPasswordRight(string password, string given) =>
+        password.Trim().Length == 0 || string.Equals(password.Trim(), given.Trim(), StringComparison.Ordinal);
 
     public static IEnumerable<SaveChunk> Split(byte[] save, int chunkBytes = ChunkBytes)
     {

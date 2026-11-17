@@ -44,6 +44,9 @@ public enum EndReason
 
     /// <summary>The host is loading a new world (a trip, the way home, or another save), so the friend joins again.</summary>
     HostMoved,
+
+    /// <summary>The host sent the friend away. They can join again.</summary>
+    Kicked,
 }
 
 /// <summary>
@@ -66,8 +69,11 @@ public sealed class FriendSession
     private double _lastPing;
     private bool _toldShowing;
 
-    /// <summary>Asks <paramref name="host"/> to join, with <paramref name="hello"/>.</summary>
-    public FriendSession(ILink link, IFriendGame game, ulong host, Hello hello, double now, Action<string>? log = null)
+    /// <summary>
+    /// Asks <paramref name="host"/> to join, with <paramref name="hello"/>. The <paramref name="details"/> (the password
+    /// and this copy's mods) go just before it.
+    /// </summary>
+    public FriendSession(ILink link, IFriendGame game, ulong host, Hello hello, double now, Action<string>? log = null, JoinDetails? details = null)
     {
         _link = link;
         _game = game;
@@ -75,6 +81,8 @@ public sealed class FriendSession
         _log = log ?? (_ => { });
         _lastHeard = now;
         _lastPing = now;
+
+        if (details is not null) _link.Send(host, Protocol.Encode(details), isReliable: true);
 
         _link.Send(host, Protocol.Encode(hello), isReliable: true);
     }
@@ -99,6 +107,12 @@ public sealed class FriendSession
 
     /// <summary>True while the host says it shares its screens.</summary>
     public bool HostSharesScreens { get; private set; }
+
+    /// <summary>The mods the host has, or null when the host didn't say. It says as soon as it answers.</summary>
+    public IReadOnlyList<ModEntry>? HostModList { get; private set; }
+
+    /// <summary>Who is in the host's game, host first, or null until the host says.</summary>
+    public IReadOnlyList<RosterEntry>? Roster { get; private set; }
 
     public void Heard(ulong player, byte[] bytes, double now)
     {
@@ -189,8 +203,24 @@ public sealed class FriendSession
             case ModMessage mod when State is FriendState.Loading or FriendState.Playing:
                 World.Heard(mod);
                 break;
+            // What the host took from this friend's bag while they were away. Kept until the world is in.
+            case ItemsTaken taken when State is FriendState.Loading or FriendState.Playing:
+                World.Heard(taken);
+                break;
+            case HostMods mods:
+                HostModList = mods.Mods;
+                break;
+            case Roster roster when State is FriendState.Loading or FriendState.Playing:
+                Roster = roster.Players;
+                break;
+            case Ping ping:
+                _link.Send(_host, Protocol.Encode(new Pong(ping.Stamp)), isReliable: false);
+                break;
             case Pong pong:
-                RoundTripSeconds = unchecked(Stamp(now) - pong.Stamp) / 1000.0;
+                RoundTripSeconds = Pings.Since(pong.Stamp, now);
+                break;
+            case Kick:
+                End(EndReason.Kicked);
                 break;
             case Bye:
                 End(EndReason.HostLeft);
@@ -220,7 +250,7 @@ public sealed class FriendSession
 
         _lastPing = now;
 
-        _link.Send(_host, Protocol.Encode(new Ping(Stamp(now))), isReliable: false);
+        _link.Send(_host, Protocol.Encode(new Ping(Pings.Stamp(now))), isReliable: false);
     }
 
     /// <summary>The game finished loading the host's save.</summary>
@@ -335,7 +365,4 @@ public sealed class FriendSession
 
         _log($"Session ended: {reason}");
     }
-
-    /// <summary>The time in milliseconds, wrapping around, for pings: only the difference between two stamps matters.</summary>
-    private static uint Stamp(double now) => unchecked((uint)(long)Math.Round(now * 1000));
 }

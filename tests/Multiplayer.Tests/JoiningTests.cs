@@ -12,13 +12,13 @@ public class JoiningTests
     [Fact]
     public void A_friend_on_the_same_versions_gets_in()
     {
-        Assert.Null(Joining.Answer(new Hello(ModVersion, GameBuild, "Ann"), ModVersion, GameBuild, isNameTaken: false, isFull: false));
+        Assert.Null(Joining.Answer(new Hello(ModVersion, GameBuild, "Ann"), ModVersion, GameBuild, isPasswordWrong: false, isNameTaken: false, isFull: false));
     }
 
     [Fact]
     public void A_friend_on_another_mod_version_is_told_the_hosts_version()
     {
-        var refused = Joining.Answer(new Hello("0.0.9", GameBuild, "Ann"), ModVersion, GameBuild, isNameTaken: false, isFull: false);
+        var refused = Joining.Answer(new Hello("0.0.9", GameBuild, "Ann"), ModVersion, GameBuild, isPasswordWrong: false, isNameTaken: false, isFull: false);
 
         Assert.Equal(new Refuse(RefuseReason.DifferentModVersion, ModVersion), refused);
     }
@@ -26,7 +26,7 @@ public class JoiningTests
     [Fact]
     public void A_friend_on_another_game_build_is_told_the_hosts_build()
     {
-        var refused = Joining.Answer(new Hello(ModVersion, "1.1.20719", "Ann"), ModVersion, GameBuild, isNameTaken: false, isFull: false);
+        var refused = Joining.Answer(new Hello(ModVersion, "1.1.20719", "Ann"), ModVersion, GameBuild, isPasswordWrong: false, isNameTaken: false, isFull: false);
 
         Assert.Equal(new Refuse(RefuseReason.DifferentGameBuild, GameBuild), refused);
     }
@@ -34,7 +34,7 @@ public class JoiningTests
     [Fact]
     public void The_mod_version_is_named_first_since_the_game_build_may_follow_from_it()
     {
-        var refused = Joining.Answer(new Hello("0.0.9", "1.1.20719", "Ann"), ModVersion, GameBuild, isNameTaken: false, isFull: false);
+        var refused = Joining.Answer(new Hello("0.0.9", "1.1.20719", "Ann"), ModVersion, GameBuild, isPasswordWrong: false, isNameTaken: false, isFull: false);
 
         Assert.Equal(RefuseReason.DifferentModVersion, refused?.Reason);
     }
@@ -42,7 +42,7 @@ public class JoiningTests
     [Fact]
     public void A_full_game_turns_a_friend_away()
     {
-        var refused = Joining.Answer(new Hello(ModVersion, GameBuild, "Ann"), ModVersion, GameBuild, isNameTaken: false, isFull: true);
+        var refused = Joining.Answer(new Hello(ModVersion, GameBuild, "Ann"), ModVersion, GameBuild, isPasswordWrong: false, isNameTaken: false, isFull: true);
 
         Assert.Equal(RefuseReason.Full, refused?.Reason);
     }
@@ -50,7 +50,7 @@ public class JoiningTests
     [Fact]
     public void A_friend_whose_name_is_already_in_hears_that_before_that_the_game_is_full()
     {
-        var refused = Joining.Answer(new Hello(ModVersion, GameBuild, "Ann"), ModVersion, GameBuild, isNameTaken: true, isFull: true);
+        var refused = Joining.Answer(new Hello(ModVersion, GameBuild, "Ann"), ModVersion, GameBuild, isPasswordWrong: false, isNameTaken: true, isFull: true);
 
         Assert.Equal(RefuseReason.NameTaken, refused?.Reason);
     }
@@ -58,7 +58,7 @@ public class JoiningTests
     [Fact]
     public void A_friend_on_the_wrong_version_hears_that_before_that_their_name_is_taken()
     {
-        var refused = Joining.Answer(new Hello("0.0.9", GameBuild, "Ann"), ModVersion, GameBuild, isNameTaken: true, isFull: false);
+        var refused = Joining.Answer(new Hello("0.0.9", GameBuild, "Ann"), ModVersion, GameBuild, isPasswordWrong: false, isNameTaken: true, isFull: false);
 
         Assert.Equal(RefuseReason.DifferentModVersion, refused?.Reason);
     }
@@ -66,9 +66,47 @@ public class JoiningTests
     [Fact]
     public void A_friend_on_the_wrong_version_hears_that_even_when_the_game_is_full()
     {
-        var refused = Joining.Answer(new Hello("0.0.9", GameBuild, "Ann"), ModVersion, GameBuild, isNameTaken: false, isFull: true);
+        var refused = Joining.Answer(new Hello("0.0.9", GameBuild, "Ann"), ModVersion, GameBuild, isPasswordWrong: false, isNameTaken: false, isFull: true);
 
         Assert.Equal(RefuseReason.DifferentModVersion, refused?.Reason);
+    }
+
+    [Fact]
+    public void A_friend_with_the_wrong_password_is_told_so_before_anything_about_names_or_room()
+    {
+        var refused = Joining.Answer(new Hello(ModVersion, GameBuild, "Ann"), ModVersion, GameBuild, isPasswordWrong: true, isNameTaken: true, isFull: true);
+
+        Assert.Equal(new Refuse(RefuseReason.WrongPassword, ""), refused);
+    }
+
+    [Fact]
+    public void A_friend_on_the_wrong_version_hears_that_before_the_password()
+    {
+        var refused = Joining.Answer(new Hello("0.0.9", GameBuild, "Ann"), ModVersion, GameBuild, isPasswordWrong: true, isNameTaken: false, isFull: false);
+
+        Assert.Equal(RefuseReason.DifferentModVersion, refused?.Reason);
+    }
+
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("", "anything")]
+    [InlineData("  ", "")]
+    [InlineData("fox", "fox")]
+    [InlineData("fox", " fox ")]
+    [InlineData(" fox", "fox")]
+    public void These_passwords_let_a_friend_in(string password, string given)
+    {
+        Assert.True(Joining.IsPasswordRight(password, given));
+    }
+
+    [Theory]
+    [InlineData("fox", "")]
+    [InlineData("fox", "Fox")]
+    [InlineData("fox", "fox2")]
+    [InlineData("fox hole", "foxhole")]
+    public void These_passwords_keep_a_friend_out(string password, string given)
+    {
+        Assert.False(Joining.IsPasswordRight(password, given));
     }
 
     [Theory]

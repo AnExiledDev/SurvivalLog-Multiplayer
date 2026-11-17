@@ -137,6 +137,29 @@ public class HostSessionTests
         Assert.True(host.Friends.Single().HasSave);
     }
 
+    [Fact]
+    public void How_much_of_the_save_went_out_grows_with_each_piece()
+    {
+        var host = Host();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        var parts = new List<float> { host.Friends.Single().SavePart };
+
+        for (var i = 0; i < 3; i++)
+        {
+            host.Tick(1000);
+            parts.Add(host.Friends.Single().SavePart);
+        }
+
+        Assert.Equal(new[] { 0f, 1f / 3, 2f / 3, 1f }, parts, new FloatNear());
+    }
+
+    private sealed class FloatNear : IEqualityComparer<float>
+    {
+        public bool Equals(float a, float b) => Math.Abs(a - b) < 0.001f;
+
+        public int GetHashCode(float value) => 0;
+    }
+
     /// <summary>The friend's copy saying it shows the host's screens.</summary>
     private static void ShowsScreens(HostSession host, ulong player, bool isOn = true) =>
         host.Heard(player, Bytes(new ScreenSharing(isOn)), now: 1001);
@@ -1111,5 +1134,248 @@ public class HostSessionTests
         host.SendMod(_game.Bodies[Ann], SomeMod);
 
         Assert.Collection(_link.Sent.Select(s => s.Message), m => Assert.IsType<AgentGone>(m), m => Assert.IsType<ModMessage>(m));
+    }
+
+    // ---- Password, mods, kicking and pings ----
+
+    private static readonly ModEntry[] HostsMods = { new("AnExiledDev.Multiplayer", "Multiplayer", ModVersion), new("AnExiledDev.PackRat", "Pack Rat", "0.5.1") };
+    private static readonly ModEntry[] AnnsMods = { new("AnExiledDev.Multiplayer", "Multiplayer", ModVersion), new("AnExiledDev.SmoothMaps", "Smooth Maps", "0.3.0") };
+
+    private static void AskWith(HostSession host, ulong player, string name, string password, double now = 1000)
+    {
+        host.Heard(player, Bytes(new JoinDetails(password, AnnsMods)), now);
+        host.Heard(player, HelloFrom(name), now);
+    }
+
+    [Fact]
+    public void With_a_password_set_a_friend_who_gives_another_one_is_turned_away()
+    {
+        var host = Host();
+        host.Password = "fox";
+
+        AskWith(host, Ann, "Ann", "wolf");
+
+        Assert.Equal(new Refuse(RefuseReason.WrongPassword, ""), Assert.Single(_link.To<Refuse>(Ann)));
+        Assert.Empty(host.Friends);
+        Assert.Empty(_game.Bodies);
+    }
+
+    [Fact]
+    public void With_a_password_set_a_friend_who_sent_no_details_is_turned_away()
+    {
+        var host = Host();
+        host.Password = "fox";
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        Assert.Equal(RefuseReason.WrongPassword, Assert.Single(_link.To<Refuse>(Ann)).Reason);
+    }
+
+    [Fact]
+    public void With_a_password_set_a_friend_who_gives_it_gets_in()
+    {
+        var host = Host();
+        host.Password = "fox";
+
+        AskWith(host, Ann, "Ann", "fox");
+
+        Assert.Single(_link.To<Welcome>(Ann));
+        Assert.Empty(_link.To<Refuse>(Ann));
+    }
+
+    [Fact]
+    public void A_password_given_once_is_not_reused_for_a_later_hello()
+    {
+        var host = Host();
+        host.Password = "fox";
+        AskWith(host, Ann, "Ann", "fox");
+        host.Heard(Ann, Bytes(new Bye()), now: 1001);
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1002);
+
+        Assert.Equal(RefuseReason.WrongPassword, Assert.Single(_link.To<Refuse>(Ann)).Reason);
+    }
+
+    [Fact]
+    public void Setting_a_password_keeps_friends_already_in()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Password = "fox";
+        host.Tick(1001);
+
+        Assert.Equal(Ann, Assert.Single(host.Friends).Player);
+    }
+
+    [Fact]
+    public void A_friend_who_asked_while_the_host_moved_still_needs_the_password_they_gave()
+    {
+        var host = Host();
+        host.Password = "fox";
+        host.Move();
+
+        AskWith(host, Ann, "Ann", "fox");
+        AskWith(host, Bob, "Bob", "wolf");
+        host.Moved(_game, now: 1001);
+
+        Assert.Single(_link.To<Welcome>(Ann));
+        Assert.Equal(RefuseReason.WrongPassword, Assert.Single(_link.To<Refuse>(Bob)).Reason);
+    }
+
+    [Fact]
+    public void A_friend_who_sent_details_hears_the_hosts_mods_before_the_answer()
+    {
+        var host = Host();
+        host.Mods = HostsMods;
+
+        AskWith(host, Ann, "Ann", "");
+
+        Assert.Collection(_link.Sent.Where(s => s.To == Ann).Select(s => s.Message).Take(2),
+            m => Assert.Equal(HostsMods, Assert.IsType<HostMods>(m).Mods),
+            m => Assert.IsType<Welcome>(m));
+    }
+
+    [Fact]
+    public void A_friend_turned_away_still_hears_the_hosts_mods_so_they_can_see_what_differs()
+    {
+        var host = Host();
+        host.Mods = HostsMods;
+        host.Password = "fox";
+
+        AskWith(host, Ann, "Ann", "");
+
+        Assert.Single(_link.To<HostMods>(Ann));
+        Assert.Single(_link.To<Refuse>(Ann));
+    }
+
+    [Fact]
+    public void A_friend_who_sent_no_details_hears_nothing_about_mods()
+    {
+        var host = Host();
+        host.Mods = HostsMods;
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        Assert.Empty(_link.To<HostMods>(Ann));
+    }
+
+    [Fact]
+    public void The_host_knows_each_friends_mods_from_their_details()
+    {
+        var host = Host();
+
+        AskWith(host, Ann, "Ann", "");
+        Join(host, Bob, "Bob");
+
+        Assert.Equal(AnnsMods, host.Friends.Single(f => f.Player == Ann).Mods);
+        Assert.Null(host.Friends.Single(f => f.Player == Bob).Mods);
+    }
+
+    [Fact]
+    public void A_kicked_friend_is_told_and_dropped_and_their_character_is_left_to_the_game()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        Join(host, Bob, "Bob");
+        _link.Take();
+
+        Assert.True(host.Kick(Ann));
+
+        Assert.Single(_link.To<Kick>(Ann));
+        Assert.True(_link.Sent.Single().IsReliable);
+        Assert.Equal(Bob, Assert.Single(host.Friends).Player);
+        Assert.Equal(new[] { _game.Bodies[Ann] }, _game.LeftBodies);
+    }
+
+    [Fact]
+    public void Kicking_someone_who_is_not_in_does_nothing()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        _link.Take();
+
+        Assert.False(host.Kick(Bob));
+
+        Assert.Empty(_link.Sent);
+        Assert.Single(host.Friends);
+    }
+
+    [Fact]
+    public void A_kicked_friend_can_join_again()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Kick(Ann);
+        _link.Take();
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1001);
+
+        Assert.Single(_link.To<Welcome>(Ann));
+    }
+
+    [Fact]
+    public void What_a_kicked_friend_still_sends_is_ignored()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Kick(Ann);
+        _link.Take();
+
+        host.Heard(Ann, Bytes(SomeCalls), now: 1001);
+        host.Heard(Ann, Bytes(new Ping(3)), now: 1001);
+
+        Assert.Empty(_link.Sent);
+        Assert.Empty(_game.Ran);
+    }
+
+    [Fact]
+    public void A_friend_with_the_save_gets_a_ping_once_a_second()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        _link.Take();
+
+        host.Tick(1001);
+        host.Tick(1001.5);
+        host.Tick(1002);
+
+        var pings = _link.Sent.Where(s => s.To == Ann && s.Message is Ping).ToList();
+        Assert.Equal(2, pings.Count);
+        Assert.All(pings, ping => Assert.False(ping.IsReliable));
+    }
+
+    [Fact]
+    public void A_friend_still_getting_the_save_gets_no_ping()
+    {
+        var host = Host();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        host.Tick(1001);
+
+        Assert.Empty(_link.To<Ping>(Ann));
+    }
+
+    [Fact]
+    public void A_friends_answer_to_a_ping_gives_how_long_it_took()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        _link.Take();
+        host.Tick(1001);
+        var ping = Assert.Single(_link.To<Ping>(Ann));
+
+        host.Heard(Ann, Bytes(new Pong(ping.Stamp)), now: 1001.085);
+
+        Assert.Equal(0.085, host.Friends.Single().RoundTripSeconds!.Value, precision: 3);
+    }
+
+    [Fact]
+    public void A_friend_has_no_ping_time_before_answering_one()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        Assert.Null(host.Friends.Single().RoundTripSeconds);
     }
 }

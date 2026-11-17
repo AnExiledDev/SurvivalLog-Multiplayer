@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.0
+
+- Friends can now join over Steam. A Steam friend who is hosting shows up in your Join tab, and you can also join from their Steam profile or a Steam invite. Steam gets through home routers, so nobody needs to forward a port. This is new and hasn't been tested much yet.
+- The new Multiplayer window has Host, Join, Players and Bags tabs. Its button on the title screen and in the pause menu replaces the Host on local network, Join by IP, Stop hosting and Leave multiplayer buttons.
+- The Host tab shows your local network address, and your internet address when you ask for it, each with a Copy button.
+- Friends can now join by typing the host's address and port in the Join tab, instead of in the settings. Hosts you joined recently are listed there too.
+- The new `Password` setting keeps out anyone who doesn't know it. The Host tab has a box for it.
+- The Players tab shows everyone in the game, where they are and their ping. The host can kick a friend from there.
+- The Players tab shows which mods differ between the host and each friend. Only a different version of Multiplayer or of the game stops a join.
+- The host can now take items from a friend's bag in the Bags tab, even when that friend isn't playing. The friend sees what was taken right away, or the next time they join.
+- When the connection to the host drops, a friend's game now joins again by itself for up to a minute. The new `Rejoin` setting turns this off.
+- The new `WindowKey` setting opens the Multiplayer window with a key. It has no key until you set one.
+- Made for Survival Log 1.1.21271.
+
 ## 0.9.0
 
 - Toasts from other mods now show on the screen of the friend whose action made them, instead of the host's. Clicking one works for that friend too.

@@ -2,22 +2,39 @@
 
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-**Multiplayer is early in development.** Version 0.9.0 connects over the local network: two PCs on the same home network, or two copies of the game on one PC. Joining over Steam comes later. A lot doesn't work yet (see below), so keep a backup of the save you host.
+**Multiplayer is early in development.** Friends join over Steam, over the local network, or at the host's internet address. Joining over Steam is new and hasn't been tested much yet. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 ## How to play
 
-1. The host loads a run, opens the pause menu and presses **Host on local network**. A message shows the address and port friends join at.
-2. The friend sets `Address` in Multiplayer's settings to that address, and `Port` to the same port. The defaults, `127.0.0.1` and `27960`, are right for a second copy on the host's PC.
-3. The friend presses **Join by IP** on the title screen. Their game gets the host's save and opens it, and they play a new character that starts next to the host's.
-4. To stop, the host presses **Stop hosting** in the pause menu, and a friend presses **Leave multiplayer**. A friend who left quits to the title to play their own saves again.
+Everything happens in the **Multiplayer** window. Open it with the **Multiplayer** button on the title screen or in the pause menu. The `WindowKey` setting can open it too, once you give it a key.
+
+To host:
+
+1. Load a run, open the Multiplayer window and press **Start hosting** on the **Host** tab.
+2. The Host tab shows the addresses friends join at. Press **Copy** next to one and send it to your friend. A friend on your home network uses the local network address. A friend somewhere else uses your internet address, and needs the port forwarded on your router. Your internet address stays hidden until you press **Show internet address**, so it never shows on stream by accident.
+3. With Steam running, Steam friends don't need an address or a port. You show up in their Join tab, they can press **Join Game** on your Steam profile, and **Invite friends** sends them a Steam invite.
+4. Set a **Password** to keep out anyone you didn't send it to. When it's empty, anyone who has your address can join.
+5. When you're done, press **Stop hosting**, then press it again to make sure.
+
+To join:
+
+1. On the title screen, open the Multiplayer window and go to the **Join** tab.
+2. Type the host's address, like `192.168.1.20:27960`, and their password if they set one, then press **Join**. A Steam friend who is hosting shows up in the list next to it, and hosts you joined before show under **Recent**. Press **Join** on either one.
+3. Your game gets the host's save and opens it, and you play a new character that starts next to the host's.
+4. To stop, press **Leave game** on the Join tab, then quit to the title to play your own saves again.
+
+The **Players** tab shows everyone in the game, where they are and their ping. It also shows how the host's mods differ from each friend's. Click that line to see which ones. The host can press **Kick** on a friend, then press it again to make sure. There are no bans: a kicked friend can join again, so change the password to keep them out.
+
+The host's **Bags** tab gets items back from a friend's bag, for example when they left with the loot. It lists every friend who played in this world, even ones who aren't playing now. Pick a friend, pick where the items go (your bag or a box at home), then click an item to take it, or press **Take all**. A friend who is playing sees what you took right away. Anyone else sees a list of it the next time they join. Like anything else in a run, it only sticks once you save.
 
 How it works:
 
 - The host's game runs the world: time, weather, zombies, loot, and the result of everything anyone does.
 - The friend's game shows where everyone is and what they're doing, and sends the friend's clicks to the host's game, which does them.
 - The friend plays a copy of the host's save, kept apart from their own saves. It never shows in their save list or replaces their Continue, and it's deleted once they're back at the title.
-- Everyone needs the same version of Multiplayer and of the game. A friend on a different version is told which one the host has.
-- A friend who joins again with the same `Name` gets the same character back, with their bag, even after the host loads the save again. Two friends in one game can't use the same name.
+- Everyone needs the same version of Multiplayer and of the game. A friend on a different version is told which one the host has. Other mods can differ, and the Players tab shows which ones do.
+- A friend who joins again with the same name gets the same character back, with their bag, even after the host loads the save again. Two friends in one game can't use the same name. The name is in the Join tab. Blank uses your Steam name, or your Windows user name without Steam.
+- When the connection to the host drops, the friend's game joins again by itself for up to a minute. The `Rejoin` setting turns this off.
 - Screens, storage and furniture work for friends the way they do for the host. A screen shows only on the PC of the player using it. The `ShareScreens` setting turns this off.
 - Each player has their own bag and gold. The vehicle's trunk is shared, so anyone can put things in or take them out.
 - Friends see the host's furniture at work, like cooking bars, plant growth and the icons over a stove or a bed.
@@ -37,7 +54,7 @@ To try it by yourself, run a second copy of the game next to the Steam one:
 1. Copy the whole game folder (the folder with `SurvivalLog.exe`) somewhere else, for example `D:\SurvivalLog-2`.
 2. In the copy, next to `SurvivalLog.exe`, make a text file named `steam_appid.txt` that holds just `4164790`.
 3. Start the copy's `SurvivalLog.exe` directly, not through Steam. Steam has to be running. The copy has its own BepInEx folder, so its mods, settings and logs are separate from the first copy's.
-4. Host in one copy, then press **Join by IP** in the other.
+4. Host in one copy. In the other, join `127.0.0.1` from the Join tab.
 
 Both copies use the same saves. Use the second copy only for joining, not for runs of your own, and close it when you're done. When you update Multiplayer, put the new `Multiplayer.dll` in the second copy's `BepInEx\plugins` folder too, since both copies need the same version.
 
@@ -49,9 +66,9 @@ Windows may ask whether to let the game through the firewall. Either answer work
 - The screens after the end of day log, like picking a plan, only show for the host.
 - The first time a friend opens a robot's screen, a few numbers on it can come from their copy of the world.
 - A friend's character stays in the host's world while they're away.
-- A friend who lost their connection has to wait a moment before joining again with the same name.
+- A friend who lost their connection and joins again by hand may have to wait a moment before their name is free. `Rejoin` waits for it by itself.
 - With `ShareScreens` off, a friend who uses furniture with a screen gets a message and their character moves on. A few screens still open on the host's game then, and the friend's character gets stuck: the workbench drawer, a vehicle's trunk, the pawn shop, the live stream and a few others.
-- Joining over Steam.
+- A Steam invite or Join Game only works when it starts the game. If your game is already running, it does nothing. Join from the Join tab instead.
 
 ## Requirements
 
@@ -69,7 +86,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 
 ## Uninstall
 
-Delete `Multiplayer.dll` from the `BepInEx\plugins` folder. Your save stays as it is. Friends' characters and their bags are kept in a file next to the save, with the same name plus `.friends`. The game doesn't read it, so you can delete it or leave it.
+Delete `Multiplayer.dll` from the `BepInEx\plugins` folder. Your save stays as it is. Friends' characters and their bags are kept in a file next to the save, with the same name plus `.friends`. The game doesn't read it, so you can delete it or leave it. The hosts you joined lately are in `BepInEx\config\multiplayer-recent.txt`, which you can delete too.
 
 ## For mod makers
 
@@ -91,7 +108,7 @@ dotnet build src/Multiplayer -c Release -p:GameDir="C:\path\to\Survival Log" -p:
 
 `GameDir` is the game folder. The default in the project file is a local path you will almost certainly need to override. The output DLL is at `src\Multiplayer\bin\Release\Multiplayer.dll`.
 
-The unit tests cover the messages, the local network connection, joining, how characters move between updates from the host, taking turns at furniture, and which player each screen and sound goes to:
+The unit tests cover the messages, the local network connection, joining, addresses and passwords, rejoining, items taken from bags, how characters move between updates from the host, taking turns at furniture, and which player each screen and sound goes to:
 
 ```
 dotnet test tests/Multiplayer.Tests
