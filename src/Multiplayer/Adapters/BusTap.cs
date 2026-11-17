@@ -37,7 +37,7 @@ internal readonly record struct Callable(ListenerMethod Method, nint Run, nint T
 
 /// <summary>A listener whose calls come to the mod first, with what it had before so it can be put back.</summary>
 internal sealed record TappedListener(
-    int Slot, int Key, long Entity, bool IsGlobal, ListenerSide Side, nint Delegate, Callable Callable, nint OriginalInvoke, nint OriginalCode, uint Handle)
+    int Slot, int Key, long Entity, bool IsGlobal, ListenerSide Side, nint Delegate, Callable Callable, nint OriginalInvoke, nint OriginalCode, nint Handle)
 {
     public ListenerMethod Method => Callable.Method;
 }
@@ -471,7 +471,7 @@ internal static unsafe class BusTap
     /// </summary>
     public static void CallEach(List<nint> found, IReadOnlyList<BusValue> args, GameValues.CallbackMaker? callbacks)
     {
-        Span<uint> held = found.Count <= MostHeldOnStack ? stackalloc uint[found.Count] : new uint[found.Count];
+        Span<nint> held = found.Count <= MostHeldOnStack ? stackalloc nint[found.Count] : new nint[found.Count];
 
         for (var i = 0; i < found.Count; i++) held[i] = il2cpp_gchandle_new(found[i], false);
 
@@ -487,12 +487,12 @@ internal static unsafe class BusTap
     }
 
     /// <summary>Holds each of <paramref name="found"/> until <see cref="Release"/>, so the game can't free it meanwhile.</summary>
-    public static void Hold(List<nint> found, List<uint> held)
+    public static void Hold(List<nint> found, List<nint> held)
     {
         foreach (var evt in found) held.Add(il2cpp_gchandle_new(evt, false));
     }
 
-    public static void Release(List<uint> held)
+    public static void Release(List<nint> held)
     {
         foreach (var handle in held) il2cpp_gchandle_free(handle);
 

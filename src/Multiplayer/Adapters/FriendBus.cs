@@ -54,7 +54,7 @@ internal sealed class FriendBus : IBusListener
     }
 
     /// <summary>A screen callback kept alive until the host answers it.</summary>
-    private readonly record struct Waiting(int Token, uint Handle);
+    private readonly record struct Waiting(int Token, nint Handle);
 
     /// <summary>
     /// Starts showing the host's screens here, or returns null when it can't. <paramref name="isMine"/> is true while

@@ -88,9 +88,10 @@ internal static unsafe class Il2CppApi
     [DllImport(Dll)] public static extern byte* il2cpp_method_get_name(nint method);
     [DllImport(Dll)] public static extern nint il2cpp_method_get_return_type(nint method);
 
-    [DllImport(Dll)] public static extern uint il2cpp_gchandle_new(nint obj, [MarshalAs(UnmanagedType.U1)] bool pinned);
-    [DllImport(Dll)] public static extern void il2cpp_gchandle_free(uint handle);
-    [DllImport(Dll)] public static extern nint il2cpp_gchandle_get_target(uint handle);
+    // A GC handle is a 64-bit pointer here. Stored as a uint, it lost its top half and crashed both games.
+    [DllImport(Dll)] public static extern nint il2cpp_gchandle_new(nint obj, [MarshalAs(UnmanagedType.U1)] bool pinned);
+    [DllImport(Dll)] public static extern void il2cpp_gchandle_free(nint handle);
+    [DllImport(Dll)] public static extern nint il2cpp_gchandle_get_target(nint handle);
 
     [DllImport(Dll)] public static extern nint il2cpp_object_new(nint klass);
     [DllImport(Dll)] public static extern nint il2cpp_object_get_class(nint obj);

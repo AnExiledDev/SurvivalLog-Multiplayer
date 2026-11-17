@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!-- The pure core is compiled straight in, so the tests need none of the game or BepInEx assemblies. -->
@@ -13,6 +14,8 @@
     <Compile Include="..\..\src\Multiplayer\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
     <!-- The local network link uses plain sockets and no game code, so it is tested over real loopback connections. -->
     <Compile Include="..\..\src\Multiplayer\Adapters\Lan.cs" Link="Adapters\Lan.cs" />
+    <!-- The runtime calls are only declared here, never called, so their argument widths can be checked against Il2CppInterop's. -->
+    <Compile Include="..\..\src\Multiplayer\Adapters\Il2CppApi.cs" Link="Adapters\Il2CppApi.cs" />
   </ItemGroup>
 
   <ItemGroup>

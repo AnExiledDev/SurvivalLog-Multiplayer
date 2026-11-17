@@ -58,7 +58,7 @@ internal sealed unsafe class HostBus : IBusListener
     private readonly List<long> _gone = new();
     private readonly List<nint> _found = new();
     private readonly List<BusEvent> _items = new();
-    private readonly List<uint> _held = new();
+    private readonly List<nint> _held = new();
     private readonly List<Callable> _matched = new();
     private readonly HashSet<(nint Method, nint Target)> _ran = new();
     private readonly HashSet<string> _missed = new();

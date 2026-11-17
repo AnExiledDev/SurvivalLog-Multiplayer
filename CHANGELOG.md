@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2
+
+- Fixed the host's and the friend's games both crashing at the same time after the friend joined.
+- Made for Survival Log 1.1.21271.
+
 ## 0.10.1
 
 - Fixed the host's game crashing when a friend joined while the host had Action Speed installed.
