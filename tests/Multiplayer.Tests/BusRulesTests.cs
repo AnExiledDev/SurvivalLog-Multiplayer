@@ -85,12 +85,13 @@ public class BusRulesTests
     [Theory]
     [InlineData(BusKeys.AddOrNotifyItem, true)]
     [InlineData(BusKeys.DelItem, true)]
-    [InlineData(BusKeys.SetItemBag, true)]
+    [InlineData(BusKeys.SyncBagItems, true)]
+    [InlineData(BusKeys.SetItemBag, false)]
     [InlineData(BusKeys.PlaySoundAt, false)]
     [InlineData(ScreenKey, false)]
-    public void A_friends_screens_list_only_the_hosts_items_and_still_hear_the_rest_from_their_copy(int key, bool isItemList)
+    public void A_friends_screens_list_only_the_hosts_items_and_still_hear_the_rest_from_their_copy(int key, bool onlyFromHost)
     {
-        Assert.Equal(isItemList, BusKeys.IsItemList(key));
+        Assert.Equal(onlyFromHost, BusKeys.IsOnlyFromHost(key));
     }
 
     [Fact]

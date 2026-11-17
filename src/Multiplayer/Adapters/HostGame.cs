@@ -340,6 +340,7 @@ internal sealed class HostGame : IHostGame
         try
         {
             if (IsCurrent && Game.World?._GameTimeManager is { } time) time.ChangeGameSpeed(level);
+            else _log($"Couldn't change the speed to {level} for a friend: the world isn't loaded");
         }
         catch (Exception ex)
         {

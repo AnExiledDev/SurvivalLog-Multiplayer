@@ -42,14 +42,29 @@ public class OrderOutboxTests
     }
 
     [Fact]
-    public void An_action_on_something_the_host_does_not_have_is_dropped_and_counted()
+    public void An_action_on_something_the_host_does_not_have_is_dropped_and_says_so()
     {
         var outbox = new OrderOutbox();
 
-        outbox.QueueAction(7, LocalBench + 1, Spot, Ids());
-
+        Assert.Equal(ActionSent.TargetNotOnHost, outbox.QueueAction(7, LocalBench + 1, Spot, Ids()));
         Assert.Empty(outbox.Take());
-        Assert.Equal(1, outbox.Dropped);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    public void An_action_id_the_game_would_ignore_is_dropped_and_says_so(int actionId)
+    {
+        var outbox = new OrderOutbox();
+
+        Assert.Equal(ActionSent.NoSuchAction, outbox.QueueAction(actionId, LocalBench, Spot, Ids()));
+        Assert.Empty(outbox.Take());
+    }
+
+    [Fact]
+    public void A_sent_action_says_it_was_sent()
+    {
+        Assert.Equal(ActionSent.Sent, new OrderOutbox().QueueAction(7, LocalBench, Spot, Ids()));
     }
 
     [Fact]
@@ -67,10 +82,8 @@ public class OrderOutboxTests
     {
         var outbox = new OrderOutbox();
 
-        outbox.QueueAction(QueueAction.MapJump, -1, Spot, Ids());
-
+        Assert.Equal(ActionSent.MapJump, outbox.QueueAction(QueueAction.MapJump, -1, Spot, Ids()));
         Assert.Empty(outbox.Take());
-        Assert.Equal(1, outbox.Dropped);
     }
 
     [Fact]

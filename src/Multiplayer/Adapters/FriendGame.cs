@@ -31,12 +31,6 @@ namespace Multiplayer.Adapters;
 /// </summary>
 internal sealed class FriendGame : IFriendGame
 {
-    /// <summary>A loaded world that stayed the same this long, and is running, is ready.</summary>
-    private const double SettledSeconds = 2;
-
-    /// <summary>A loaded world that stayed the same this long is ready even if it never started running.</summary>
-    private const double SettledAnywaySeconds = 6;
-
     private const double RetryEvery = 1;
     private const double DropEvery = 1;
     private const string FillingIds = "matching the host's ids to this copy's";
@@ -48,6 +42,12 @@ internal sealed class FriendGame : IFriendGame
 
     /// <summary>The same message shows at most once in this many seconds, so pressing a key again and again shows it once.</summary>
     private const double TellEvery = 3;
+
+    /// <summary>The most lines logged about clicks that couldn't go to the host, so one that keeps failing can't fill the log.</summary>
+    private const int MostUnsentLogged = 20;
+
+    /// <summary>How often, in seconds, the log says how far the host's save got while it's still opening.</summary>
+    private const double OpeningLineEvery = 20;
 
     private static FriendGame? _joined;
     private static PatchKit? _hooks;
@@ -73,7 +73,9 @@ internal sealed class FriendGame : IFriendGame
     private byte[]? _save;
     private bool _isLoading;
     private IntPtr _world;
-    private double _settledSince;
+    private double _openedAt;
+    private double _nextOpeningLine;
+    private OpeningCopy _opening = new();
     private long _mine;
     private UserComponent? _myUser;
     private double _nextDrop;
@@ -83,6 +85,7 @@ internal sealed class FriendGame : IFriendGame
     private int _zombieFailures;
     private int _zombiesMade;
     private int _speedFailures;
+    private int _unsentLogged;
     private bool _isMirroring;
 
     /// <summary>True while this copy matches its ground to the host's. Nothing else may change the ground here.</summary>
@@ -346,7 +349,9 @@ internal sealed class FriendGame : IFriendGame
         _shownLog = null;
         _isLoading = true;
         _world = IntPtr.Zero;
-        _settledSince = now;
+        _openedAt = now;
+        _nextOpeningLine = now + OpeningLineEvery;
+        _opening = new OpeningCopy();
 
         var problem = Saves.PlayHostSave(save);
 
@@ -362,29 +367,53 @@ internal sealed class FriendGame : IFriendGame
         _session?.Quit();
     }
 
+    /// <summary>
+    /// Waits until the game has loaded the host's save and started its clock. The copy stops its world once it plays,
+    /// so the game must get that far on its own first.
+    /// </summary>
     private void WaitForWorld(FriendSession session, double now)
     {
-        var world = Game.World;
-        var pointer = Game.WorldPointer;
+        _world = Game.WorldPointer;
 
-        if (pointer != _world)
+        var world = Game.World;
+        var agents = world?._AgentManager;
+        var time = world?._GameTimeManager;
+        var isLoaded = Game.IsLoadingFinished;
+        var isHostThere = IsHostThere(agents);
+        var isClockStarted = time?.IsGameStart == true;
+        var step = _opening.Next(now, isLoaded, isHostThere, isClockStarted);
+
+        if (step == OpenStep.Wait || agents == null || time == null)
         {
-            _world = pointer;
-            _settledSince = now;
+            if (now >= _nextOpeningLine) LogStillOpening(now, isLoaded, isHostThere, isClockStarted);
+
             return;
         }
 
-        if (world?._AgentManager is not { } agents || agents.GetLeadingRole() is not { _transformComponent: not null } host || Game.MapOf(host) <= 0) return;
-
-        var settled = now - _settledSince;
-
-        if (settled < SettledSeconds || (!world._IsUpdate_k__BackingField && settled < SettledAnywaySeconds)) return;
+        if (step == OpenStep.StartClock)
+        {
+            time.StartGameTime();
+            _log($"The game didn't start its clock {OpeningCopy.LongestClockStart:0} s after loading, so Multiplayer started it");
+        }
 
         _isLoading = false;
         Bodies.Use(agents);
         session.Loaded();
-        _log($"The host's world is in: {_ids.Count} agents matched to the host's");
+
+        var loadedAfter = (_opening.LoadedAt ?? now) - _openedAt;
+
+        _log($"The host's world is in: {_ids.Count} agents matched to the host's, loaded after {loadedAfter:0.0} s, clock started {now - _openedAt - loadedAfter:0.0} s later");
     }
+
+    private void LogStillOpening(double now, bool isLoaded, bool isHostThere, bool isClockStarted)
+    {
+        _nextOpeningLine = now + OpeningLineEvery;
+        _log($"Still opening the host's save after {now - _openedAt:0} s: loading {(isLoaded ? "done" : "not done")}, " +
+            $"the host's character {(isHostThere ? "is" : "isn't")} on a map, the clock {(isClockStarted ? "started" : "hasn't started")}");
+    }
+
+    private static bool IsHostThere(AgentManager? agents) =>
+        agents?.GetLeadingRole() is { _transformComponent: not null } host && Game.MapOf(host) > 0;
 
     private void Play(FriendSession session, double now)
     {
@@ -1088,7 +1117,7 @@ internal sealed class FriendGame : IFriendGame
                 return false;
             }
 
-            game._outbox.QueueAction(__0, __1, Game.PoseOf(__2, __3), game._ids, __instance._PendingClickedFuncId_k__BackingField, __4);
+            game.Queue(__0, __1, Game.PoseOf(__2, __3), __instance._PendingClickedFuncId_k__BackingField, __4);
 
             return false;
         }
@@ -1099,6 +1128,25 @@ internal sealed class FriendGame : IFriendGame
             return false;
         }
     }
+
+    /// <summary>Sends an action to the host. When it can't go, the click does nothing, so the log says why.</summary>
+    private void Queue(int actionId, long target, Pose spot, int func = 0, int jumpMap = 0)
+    {
+        var sent = _outbox.QueueAction(actionId, target, spot, _ids, func, jumpMap);
+
+        if (sent == ActionSent.Sent || _unsentLogged >= MostUnsentLogged) return;
+
+        _unsentLogged++;
+        _log($"Action {actionId} on {target} didn't go to the host: {WhyUnsent(sent)}");
+    }
+
+    private static string WhyUnsent(ActionSent sent) => sent switch
+    {
+        ActionSent.NoSuchAction => "the game has no action with that number",
+        ActionSent.MapJump => "a map change goes to the host as a separate order",
+        ActionSent.TargetNotOnHost => "nothing on the host's copy is matched to it",
+        _ => sent.ToString(),
+    };
 
     private static bool SendStart(ActionCacheComponent __instance, ref long __result)
     {
@@ -1159,12 +1207,14 @@ internal sealed class FriendGame : IFriendGame
         {
             if (session.World.LastSpeed is { FriendsMayChange: false })
             {
+                game._log($"Didn't ask the host for speed {__0}: the host doesn't let friends change the speed");
                 game.TellSometimes(Text.T("Only the host can change the speed", "只有主机可以调整速度"),
                     Text.T("The host turned this off in Multiplayer's settings.", "主机在多人联机的设置里关掉了这个选项。"));
             }
             else
             {
                 session.SendSpeedRequest(__0);
+                game._log($"Asked the host for speed {__0}");
             }
         }
         catch (Exception ex)
@@ -1199,7 +1249,7 @@ internal sealed class FriendGame : IFriendGame
         {
             if (!game.IsMine(__1) || Game.World?._DropItemManager?.FindDropItem(__0) is not { } drop) return false;
 
-            game._outbox.QueueAction(QueueAction.PickUp, __0, Game.PoseOf(drop.Position, Quaternion.identity), game._ids);
+            game.Queue(QueueAction.PickUp, __0, Game.PoseOf(drop.Position, Quaternion.identity));
             game._outbox.StartQueued();
         }
         catch (Exception ex)

@@ -22,6 +22,14 @@ public static class BusIds
     /// </summary>
     public static long? Entity(long id, Func<long, long?> swap) => id < BusWire.FirstAgentId ? id : swap(id);
 
+    /// <summary>
+    /// True for a bag size from the host for an agent this copy can't match. Its number may be another agent's here,
+    /// whose bag would then show the wrong size. This copy gives its screens the size of every bag it makes.
+    /// </summary>
+    public static bool IsBagSizeForUnknownAgent(BusEvent shown, Func<long, long?> swap) =>
+        shown.Key == BusKeys.SetItemBag && shown.Args.Count > 0 && shown.Args[0] is IntValue { Value: >= BusWire.FirstAgentId } owner &&
+        swap(owner.Value) == null;
+
     /// <summary><paramref name="value"/> with its agent ids swapped, or the same value when none changed.</summary>
     public static BusValue Swap(BusValue value, Func<long, long?> swap)
     {

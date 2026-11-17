@@ -110,4 +110,36 @@ public class BusIdsTests
 
         Assert.Equal(new IntValue(HostAnn), items[0]);
     }
+
+    [Fact]
+    public void A_bag_size_for_an_agent_this_copy_has_is_shown()
+    {
+        Assert.False(BusIds.IsBagSizeForUnknownAgent(BagSize(HostBench), _ids.Local));
+    }
+
+    [Fact]
+    public void A_bag_size_for_an_agent_this_copy_cant_match_is_dropped()
+    {
+        // Left as it was, the host's id could be another agent here, and that agent's bag would get the wrong size.
+        Assert.True(BusIds.IsBagSizeForUnknownAgent(BagSize(HostBench + 1), _ids.Local));
+    }
+
+    [Fact]
+    public void Other_events_for_an_unknown_agent_are_not_bag_sizes()
+    {
+        var sound = new BusEvent(BusSide.Screen, BusKeys.PlaySoundAt, 0, new BusValue[] { new IntValue(HostBench + 1), new IntValue(30) });
+
+        Assert.False(BusIds.IsBagSizeForUnknownAgent(sound, _ids.Local));
+    }
+
+    [Theory]
+    [InlineData(-1L)]
+    [InlineData(5L)]
+    public void A_bag_size_with_no_agent_id_is_kept(long owner)
+    {
+        Assert.False(BusIds.IsBagSizeForUnknownAgent(BagSize(owner), _ids.Local));
+    }
+
+    private static BusEvent BagSize(long owner) =>
+        new(BusSide.Screen, BusKeys.SetItemBag, 0, new BusValue[] { new IntValue(owner), new IntValue(30) });
 }

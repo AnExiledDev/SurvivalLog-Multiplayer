@@ -212,8 +212,10 @@ internal sealed unsafe class HostBus : IBusListener
     }
 
     /// <summary>
-    /// Sends every item the host's game has to a friend whose copy just started showing the host's screens: their
-    /// screens emptied their list of items, and changes from here on come one at a time.
+    /// Sends every bag size and item the host's screens know to a friend whose copy just started showing the host's
+    /// screens: their screens emptied their list of items, and changes from here on come one at a time. The sizes go
+    /// first. A bag that grew here, like a character's after an end of day reward that adds bag space, may have its new
+    /// size only on the host.
     /// </summary>
     public void FillScreens(long body)
     {
@@ -221,6 +223,17 @@ internal sealed unsafe class HostBus : IBusListener
 
         // Their copy forgot the answers it had too, and asks again.
         if (_questions.TryGetValue(body, out var questions)) questions.Clear();
+
+        if (ScreenItems.ReadBagSizes(_items))
+        {
+            foreach (var size in _items) outbox.Add(size);
+
+            _log($"Sent {_items.Count} bag sizes to a friend's screens");
+        }
+        else
+        {
+            _log("Can't read the host's bag sizes, so a friend's bags have the sizes their copy gave them");
+        }
 
         if (!ScreenItems.Read(_items))
         {
@@ -274,6 +287,8 @@ internal sealed unsafe class HostBus : IBusListener
         var count = 1 + args.WholeNumbers(numbers[1..]);
         var isActionSound = side == BusSide.Show && IsActionSound(listener.Key, args);
         var route = BusRules.RouteOf(side, listener.Key, Inside.Current, numbers[..count], Bodies.SavedPlayer, _friends, isActionSound);
+
+        if (listener.Key == BusKeys.OpenBag) _log($"Bags {string.Join(", ", numbers[1..count].ToArray())} opened in {Inside.Current}, going {route}");
 
         if (route.Kind != RouteKind.Host && IsFirstHearing(BusTap.RaiseOf(listener), side))
         {

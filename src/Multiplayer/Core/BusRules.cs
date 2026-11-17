@@ -227,6 +227,7 @@ public static class BusKeys
 
     public const int AddOrNotifyItem = 3002;
     public const int DelItem = 3005;
+    public const int OpenBag = 3025;
     public const int RefreshAllBagViews = 3027;
     public const int SetItemBag = 3030;
     public const int SyncBagItems = 3031;
@@ -331,7 +332,13 @@ public static class BusKeys
     /// <summary>The item list goes to everyone, and so does a sound at a place in the world, heard by everyone near it.</summary>
     public static KeyRule RuleOf(int key) => ItemList.Contains(key) || key == PlaySoundAt ? KeyRule.Everyone : KeyRule.ByWindow;
 
-    public static bool IsItemList(int key) => ItemList.Contains(key);
+    /// <summary>
+    /// What a friend's screens take from the host alone. Items have other ids on each copy, so the screens list only the
+    /// host's. A bag's size is keyed by the agent it belongs to, which the friend's copy matches to the host's, so the
+    /// sizes this copy gives the bags it makes reach its screens too. Without them a box built after the friend joined
+    /// has no size there, and the game can't open it.
+    /// </summary>
+    public static bool IsOnlyFromHost(int key) => ItemList.Contains(key) && key != SetItemBag;
 
     public static bool IsSentByScreens(int key) => SentByScreens.Contains(key);
 

@@ -70,7 +70,6 @@ internal static unsafe class Il2CppApi
     [DllImport(Dll)] public static extern nint il2cpp_class_get_method_from_name(nint klass, [MarshalAs(UnmanagedType.LPStr)] string name, int argsCount);
     [DllImport(Dll)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool il2cpp_class_is_subclass_of(nint klass, nint parent, [MarshalAs(UnmanagedType.U1)] bool checkInterfaces);
     [DllImport(Dll)] public static extern int il2cpp_class_get_flags(nint klass);
-    [DllImport(Dll)] public static extern int il2cpp_class_array_element_size(nint arrayClass);
     [DllImport(Dll)] public static extern nint il2cpp_class_get_field_from_name(nint klass, [MarshalAs(UnmanagedType.LPStr)] string name);
 
     [DllImport(Dll)] public static extern int il2cpp_type_get_type(nint type);
@@ -98,6 +97,10 @@ internal static unsafe class Il2CppApi
     [DllImport(Dll)] public static extern nint il2cpp_object_get_virtual_method(nint obj, nint method);
     [DllImport(Dll)] public static extern nint il2cpp_array_new(nint elementClass, nuint length);
     [DllImport(Dll)] public static extern uint il2cpp_array_length(nint array);
+
+    // Bytes between two items of an array of this array class. il2cpp_class_array_element_size has a similar name but
+    // wants the item's class: given an array class it says 8 for every array, which read an int[] {2, 3} as {2, 0}.
+    [DllImport(Dll)] public static extern int il2cpp_array_element_size(nint arrayClass);
     [DllImport(Dll)] public static extern nint il2cpp_string_new_utf16(char* text, int length);
     [DllImport(Dll)] public static extern void il2cpp_gc_wbarrier_set_field(nint obj, nint* targetAddress, nint value);
     [DllImport(Dll)] public static extern nint il2cpp_runtime_invoke(nint method, nint obj, void** args, nint* exception);

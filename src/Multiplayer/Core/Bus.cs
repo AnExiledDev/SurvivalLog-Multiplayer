@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 
 namespace Multiplayer.Core;
 
@@ -99,6 +101,18 @@ public static class BusWire
 
         return Convert.ToBase64String(wire.ToArray());
     }
+
+    /// <summary>The values for a log line: numbers as numbers, anything bigger by its kind.</summary>
+    public static string Text(IReadOnlyList<BusValue> values) => string.Join(", ", values.Select(TextOf));
+
+    private static string TextOf(BusValue value) => value switch
+    {
+        IntValue number => number.Value.ToString(CultureInfo.InvariantCulture),
+        FloatValue number => number.Value.ToString(CultureInfo.InvariantCulture),
+        TextValue text => $"\"{text.Value}\"",
+        NullValue => "null",
+        _ => value.GetType().Name,
+    };
 
     public static void Write(WireWriter wire, BusValue value, int depth)
     {

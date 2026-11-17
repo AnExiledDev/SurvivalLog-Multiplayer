@@ -59,6 +59,21 @@ public class RuntimeCallTests
         Assert.Contains("il2cpp_gchandle_get_target", names);
     }
 
+    /// <summary>
+    /// il2cpp_class_array_element_size wants an item's class, and says 8 for any array class. Multiplayer 0.10.2 and
+    /// earlier gave it the array class, so a friend's int[] {2, 3} reached the host as {2, 0}, float arrays were read
+    /// and written 8 bytes apart, and dictionaries were read from the wrong entries. The call that takes the array class
+    /// is il2cpp_array_element_size, which gives the size of each slot in the array.
+    /// </summary>
+    [Fact]
+    public void Arrays_are_stepped_through_with_the_call_that_takes_the_array_class()
+    {
+        var names = DeclaredCalls().Select(method => method.Name).ToHashSet();
+
+        Assert.Contains("il2cpp_array_element_size", names);
+        Assert.DoesNotContain("il2cpp_class_array_element_size", names);
+    }
+
     private static IEnumerable<MethodInfo> DeclaredCalls() =>
         typeof(Il2CppApi).GetMethods(BindingFlags.Public | BindingFlags.Static).Where(method => method.GetCustomAttribute<DllImportAttribute>() != null);
 

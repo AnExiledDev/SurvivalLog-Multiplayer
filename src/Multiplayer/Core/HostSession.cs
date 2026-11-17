@@ -662,6 +662,7 @@ public sealed class HostSession
             return;
         }
 
+        _log($"{friend.Name} changed the speed to {level}");
         _game.ChangeSpeed(level);
     }
 

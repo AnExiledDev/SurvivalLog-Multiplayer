@@ -209,7 +209,7 @@ internal static unsafe class GameValues
     {
         var arrayClass = il2cpp_object_get_class(array);
         var elementType = il2cpp_class_get_type(il2cpp_class_get_element_class(arrayClass));
-        var size = il2cpp_class_array_element_size(arrayClass);
+        var size = il2cpp_array_element_size(arrayClass);
         var start = (byte*)(array + ArrayData);
         var items = new BusValue[count];
 
@@ -314,7 +314,7 @@ internal static unsafe class GameValues
     {
         var arrayClass = il2cpp_object_get_class(array);
         var elementType = il2cpp_class_get_type(il2cpp_class_get_element_class(arrayClass));
-        var size = il2cpp_class_array_element_size(arrayClass);
+        var size = il2cpp_array_element_size(arrayClass);
         var start = (byte*)(array + ArrayData);
         var count = (int)il2cpp_array_length(array);
 
@@ -502,7 +502,7 @@ internal static unsafe class GameValues
             FieldOffset(entry, "key") - ObjectHeader,
             FieldType(entry, "value"),
             FieldOffset(entry, "value") - ObjectHeader,
-            il2cpp_class_array_element_size(entriesClass));
+            il2cpp_array_element_size(entriesClass));
 
         Entries[entriesClass] = layout;
 

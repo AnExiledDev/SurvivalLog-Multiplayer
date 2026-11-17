@@ -10,26 +10,23 @@ public sealed class OrderOutbox
 {
     private readonly List<Order> _steps = new();
 
-    /// <summary>How many orders were dropped: about an agent the host doesn't have, or a map jump.</summary>
-    public int Dropped { get; private set; }
-
     public bool IsEmpty => _steps.Count == 0;
 
     /// <summary>
-    /// Adds an action. <paramref name="localTarget"/> is in the friend's ids; zero or less means no agent and goes as
-    /// it is. A map jump is dropped too: the friend's copy sends <see cref="GoToMap"/> for that instead.
+    /// Adds an action, and says why when it doesn't. <paramref name="localTarget"/> is in the friend's ids; zero or
+    /// less means no agent and goes as it is.
     /// </summary>
-    public void QueueAction(int actionId, long localTarget, Pose spot, IdTable ids, int func = 0, int jumpMap = 0)
+    public ActionSent QueueAction(int actionId, long localTarget, Pose spot, IdTable ids, int func = 0, int jumpMap = 0)
     {
         var target = localTarget <= 0 ? localTarget : ids.Host(localTarget);
 
-        if (target is null || actionId == Core.QueueAction.MapJump)
-        {
-            Dropped++;
-            return;
-        }
+        if (actionId <= 0) return ActionSent.NoSuchAction;
+        if (actionId == Core.QueueAction.MapJump) return ActionSent.MapJump;
+        if (target is null) return ActionSent.TargetNotOnHost;
 
         _steps.Add(new QueueAction(actionId, target.Value, spot, func, jumpMap));
+
+        return ActionSent.Sent;
     }
 
     public void StartQueued() => _steps.Add(new StartQueued());
@@ -47,4 +44,19 @@ public sealed class OrderOutbox
 
         return taken;
     }
+}
+
+/// <summary>Whether an action went into the outbox, and if not, why.</summary>
+public enum ActionSent
+{
+    Sent,
+
+    /// <summary>The game ignores an action id of zero or less, so the host would run nothing.</summary>
+    NoSuchAction,
+
+    /// <summary>On the host it would move the host's character, so the friend's copy sends <see cref="GoToMap"/> instead.</summary>
+    MapJump,
+
+    /// <summary>The target has no match on the host's copy, so there it could be another agent or nothing.</summary>
+    TargetNotOnHost,
 }

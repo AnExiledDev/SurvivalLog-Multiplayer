@@ -49,6 +49,24 @@ internal static unsafe class ScreenItems
         return true;
     }
 
+    /// <summary>
+    /// Fills <paramref name="events"/> with the event the game raises when a bag gets its size, once for each bag the
+    /// screens here know. False when the screens aren't loaded.
+    /// </summary>
+    public static bool ReadBagSizes(List<BusEvent> events)
+    {
+        events.Clear();
+
+        if (GameSingleton.Existing<ReduxUISystem>()?.GetData<State_Data_Item>(Il2CppType.Of<State_Data_Item>())?.BagCache is not { } sizes) return false;
+
+        foreach (var pair in sizes)
+        {
+            events.Add(new BusEvent(BusSide.Screen, BusKeys.SetItemBag, 0, new BusValue[] { new IntValue(pair.Key), new IntValue(pair.Value) }));
+        }
+
+        return true;
+    }
+
     private static BusEvent AddedEvent(ItemData item, nint dtoType)
     {
         var dto = ItemDataExtensions.ToDto(item);

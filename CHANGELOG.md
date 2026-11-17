@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.3
+
+- Fixed: a friend couldn't open shelves, the fridge or other storage in the host's game. The storage window now opens on that friend's screen.
+- Fixed: other furniture buttons and screens could do nothing, or the wrong thing, when a friend used them.
+- Fixed: a friend couldn't change the game speed, even when the host allowed it.
+- Multiplayer's log file now also has the game's warnings and errors, so problems are easier to track down.
+- Made for Survival Log 1.1.21271.
+
 ## 0.10.2
 
 - Fixed the host's and the friend's games both crashing at the same time after the friend joined.

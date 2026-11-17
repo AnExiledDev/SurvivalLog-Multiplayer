@@ -253,13 +253,16 @@ internal sealed class FriendBus : IBusListener
     private void Show(BusEvent shown)
     {
         // An event for an agent this copy can't match would reach another one that has the same number here.
-        if (ShownOn(shown) is not { } entity) return;
+        if (ShownOn(shown) is not { } entity || BusIds.IsBagSizeForUnknownAgent(shown, _toLocal)) return;
 
         try
         {
             BusTap.FindListeners(shown.Key, entity, SideOf(shown.Side), _found);
 
-            if (_found.Count > 0) BusTap.CallEach(_found, BusIds.Swap(shown.Args, _toLocal), null);
+            var args = BusIds.Swap(shown.Args, _toLocal);
+
+            if (shown.Key == BusKeys.OpenBag) _log($"The host opened bags {BusWire.Text(args)} for this player, {_found.Count} listening here");
+            if (_found.Count > 0) BusTap.CallEach(_found, args, null);
         }
         catch (Exception ex)
         {
@@ -361,7 +364,7 @@ internal sealed class FriendBus : IBusListener
     private static bool Wants(int key, ListenerSide side) => side switch
     {
         ListenerSide.Logic => BusKeys.IsSentByScreens(key) && !BusKeys.IsKeptHere(key),
-        ListenerSide.Screen => BusKeys.IsItemList(key),
+        ListenerSide.Screen => BusKeys.IsOnlyFromHost(key),
         _ => false,
     };
 }
