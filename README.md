@@ -36,7 +36,7 @@ How it works:
 - A friend who joins again with the same name gets the same character back, with their bag, even after the host loads the save again. Two friends in one game can't use the same name. The name is in the Join tab. Blank uses your Steam name, or your Windows user name without Steam.
 - When the connection to the host drops, the friend's game joins again by itself for up to a minute. The `Rejoin` setting turns this off.
 - Screens, storage and furniture work for friends the way they do for the host. A screen shows only on the PC of the player using it. The `ShareScreens` setting turns this off.
-- Each player has their own bag and gold. The vehicle's trunk is shared, so anyone can put things in or take them out.
+- Each player has their own bag, but everyone shares the host's gold. Anyone's loan, reward or purchase changes it, and everyone sees the same number. The vehicle's trunk is shared too, so anyone can put things in or take them out.
 - Friends see the host's furniture at work, like cooking bars, plant growth and the icons over a stove or a bed.
 - Everyone hears the sounds of each other's actions, louder the closer they are.
 - When the host's game unlocks something, like the map or power, it unlocks for everyone.

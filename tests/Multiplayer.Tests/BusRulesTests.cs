@@ -112,6 +112,32 @@ public class BusRulesTests
         Assert.Equal(Route.ToEveryone, RouteOf(ScreenKey, Window.World, Zombie, 7));
     }
 
+    [Fact]
+    public void A_friends_queue_list_raised_in_the_world_goes_only_to_that_friend()
+    {
+        var byWindow = RouteOf(BusKeys.UpdateActionList, Window.World, 7);
+
+        Assert.Equal(Route.ToFriend(Ann), BusRules.RouteOfQueueList(Ann, HostBody, byWindow));
+    }
+
+    [Fact]
+    public void A_friends_queue_list_stays_off_the_hosts_screen_even_in_the_hosts_window()
+    {
+        Assert.Equal(Route.ToFriend(Bob), BusRules.RouteOfQueueList(Bob, HostBody, Route.ToHost));
+    }
+
+    [Fact]
+    public void The_hosts_queue_list_stays_on_the_hosts_screen_even_in_a_friends_window()
+    {
+        Assert.Equal(Route.ToHost, BusRules.RouteOfQueueList(HostBody, HostBody, Route.ToFriend(Ann)));
+    }
+
+    [Fact]
+    public void A_queue_list_with_no_seat_known_goes_by_its_window()
+    {
+        Assert.Equal(Route.ToFriend(Ann), BusRules.RouteOfQueueList(0, HostBody, Route.ToFriend(Ann)));
+    }
+
     private static Route ShownRouteOf(int key, Window window, params long[] bodies) =>
         BusRules.RouteOf(BusSide.Show, key, window, bodies, HostBody, Friends, isActionSound: false);
 

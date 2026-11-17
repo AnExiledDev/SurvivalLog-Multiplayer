@@ -113,6 +113,21 @@ internal sealed partial class Session : IWindowOwner
         _window.Frame(now);
     }
 
+    /// <summary>
+    /// Logs what the player was doing when the game closed. <paramref name="button"/> is the quit button the game named,
+    /// or null when no button closed it, like the window's close button.
+    /// </summary>
+    public void LogQuit(string? button)
+    {
+        var doing = _hosted != null ? "hosting"
+            : _joined != null ? "joined to a host"
+            : _following != null ? "waiting for the host's next run"
+            : _leftWorld != IntPtr.Zero ? "stopped in a host's world after leaving it"
+            : "not in a shared game";
+
+        _log($"The game is closing while {doing}. Quit button: {button ?? "none"}");
+    }
+
     private void RunSide(double now)
     {
         if (_hosted != null)
@@ -609,8 +624,8 @@ internal sealed partial class Session : IWindowOwner
 
         StopRunningInBackground();
 
-        // Back in their own run, a friend's copy would play on by itself; it waits for them to quit to the title.
-        if (isInCopy) _leftWorld = Game.WorldPointer;
+        // Without the host, a friend's copy would play on by itself, so the friend goes back to the title.
+        if (isInCopy) LeaveEndedCopy();
         else if (isOpening) _closingCopy = new ClosingCopy(now);
 
         var why = Why(joined, session, ended);
@@ -628,6 +643,21 @@ internal sealed partial class Session : IWindowOwner
         else if (_closingCopy != null) body += Text.T(" Your game goes back to the title once the host's save has opened.", " 主机的存档打开后，你的游戏会回到标题画面。");
 
         Tell(ended == EndReason.Quit ? ToastKind.Info : ToastKind.Warning, title, body, JoinToast);
+    }
+
+    /// <summary>Goes back to the title from the host's world. When the game can't, the world stays stopped until the friend quits to the title.</summary>
+    private void LeaveEndedCopy()
+    {
+        var problem = Saves.GoToTitle();
+
+        if (problem == null)
+        {
+            _log("Going back to the title from the host's world");
+            return;
+        }
+
+        _log($"Couldn't go back to the title from the host's world: {problem}");
+        _leftWorld = Game.WorldPointer;
     }
 
     /// <summary>

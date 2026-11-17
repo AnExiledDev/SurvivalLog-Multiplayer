@@ -1,5 +1,5 @@
 Name: Multiplayer
-Summary: Play Survival Log with friends over Steam or the local network. One player hosts, and friends join and each play their own character in the host's world, with their own bag, gold and screens. One window hosts, joins, shows who is playing and gets items back from friends' bags. Early in development, so keep a backup of the save.
+Summary: Play Survival Log with friends over Steam or the local network. One player hosts, and friends join and each play their own character in the host's world, with their own bag and screens, sharing the host's gold. One window hosts, joins, shows who is playing and gets items back from friends' bags. Early in development, so keep a backup of the save.
 
 Description (BBCode):
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
@@ -42,7 +42,7 @@ Everything happens in the [b]Multiplayer[/b] window. Open it with the [b]Multipl
 [*][b]Shared speed[/b]: anyone can use the speed buttons and the pause key, and the speed changes for everyone. The host can turn this off with [b]FriendsChangeSpeed[/b].[/*]
 [*][b]Shared end of day log[/b]: the end of day log shows for everyone. Only the host can close it.[/*]
 [*][b]Your own screens[/b]: screens, storage and furniture work for friends the way they do for the host. A screen shows only on the PC of the player using it. Turn this off with [b]ShareScreens[/b].[/*]
-[*][b]Your own bag and gold[/b]: each player has their own bag and gold. The vehicle's trunk is shared, so anyone can put things in or take them out.[/*]
+[*][b]Your own bag, shared gold[/b]: each player has their own bag, but everyone shares the host's gold. Anyone's loan, reward or purchase changes it, and everyone sees the same number. The vehicle's trunk is shared too, so anyone can put things in or take them out.[/*]
 [*][b]One house[/b]: friends see the host's furniture at work, like cooking bars, plant growth and the icons over a stove or a bed, and everyone hears the sounds of each other's actions.[/*]
 [*][b]Shared unlocks[/b]: when the host's game unlocks something, like the map or power, it unlocks for everyone.[/*]
 [*][b]Your own toasts[/b]: toasts from other mods that use Exiled's Toolkit show on the screen of the player whose action made them.[/*]
@@ -156,7 +156,7 @@ Open source under MIT.
 [*][b]共享速度[/b]：每个人都可以使用速度按钮和暂停键，速度会对所有人一起改变。主机可以用 [b]FriendsChangeSpeed[/b] 关掉这个功能。[/*]
 [*][b]共享每日记录[/b]：一天结束时的每日记录会显示给所有人，只有主机可以关闭它。[/*]
 [*][b]各自的界面[/b]：朋友可以像主机一样使用界面、储物和家具。界面只显示在正在使用它的玩家的电脑上。可以用 [b]ShareScreens[/b] 关掉这个功能。[/*]
-[*][b]各自的背包和钱[/b]：每个玩家都有自己的背包和钱。车的后备箱是大家共用的，谁都可以往里放东西或拿东西。[/*]
+[*][b]各自的背包，共用的钱[/b]：每个玩家都有自己的背包，但大家共用主机的钱。不管谁借钱、拿到奖励或买东西，改变的都是同一笔钱，每个人看到的数字也一样。车的后备箱也是大家共用的，谁都可以往里放东西或拿东西。[/*]
 [*][b]同一个家[/b]：朋友能看到主机家里的家具在做什么，比如烹饪进度条、植物生长，以及炉子或床上方的图标。每个人也都能听到彼此做事的声音。[/*]
 [*][b]共享解锁[/b]：主机的游戏解锁了某样东西（比如地图或电力）时，所有人都会一起解锁。[/*]
 [*][b]各自的通知[/b]：其他使用 Exiled's Toolkit 的模组发出的通知，会显示在做出那个动作的玩家的屏幕上。[/*]

@@ -23,9 +23,11 @@ internal sealed unsafe class HostBus : IBusListener
     /// <summary>The most whole-number arguments read to find which player an event names.</summary>
     private const int MostNumbers = 16;
 
+    private const int MostQueueListsMovedLogged = 10;
+
     private const string RunNodeInfo = "NativeMethodInfoPtr_RunBtNode_Public_Virtual_Void_BtNode_EffectBtArgs_0";
     private const string NoWindow = "screens can't be shared";
-    private const string GoldForEveryone = "a change to one player's gold can show on every player's screen";
+    private const string GoldForEveryone = "players may not share one pot of gold, and a change to it can show on every player's screen";
     private const string ActionSoundsForOne = "each player hears only their own character's actions, like chopping wood";
     private const string UnlockForOne = "an unlock can show twice on a friend's screen and not at all on the host's";
 
@@ -44,6 +46,7 @@ internal sealed unsafe class HostBus : IBusListener
     private static PatchKit? _hooks;
     private static bool? _isHooked;
     private static HostBus? _sharing;
+    private static readonly SharedWallet Wallet = new();
 
     // The character whose queued action the world's update is starting, open from the start until its list is synced.
     private static Opened _queueStep;
@@ -65,6 +68,7 @@ internal sealed unsafe class HostBus : IBusListener
     private readonly Dictionary<long, FriendQuestions> _questions = new();
     private readonly GameValues.CallbackMaker _answers;
     private readonly WorldLooks _looks;
+    private int _queueListsMoved;
 
     private AskedQuestion? _asking;
 
@@ -288,6 +292,8 @@ internal sealed unsafe class HostBus : IBusListener
         var isActionSound = side == BusSide.Show && IsActionSound(listener.Key, args);
         var route = BusRules.RouteOf(side, listener.Key, Inside.Current, numbers[..count], Bodies.SavedPlayer, _friends, isActionSound);
 
+        if (listener.Key == BusKeys.UpdateActionList) route = QueueListRoute(route);
+
         if (listener.Key == BusKeys.OpenBag) _log($"Bags {string.Join(", ", numbers[1..count].ToArray())} opened in {Inside.Current}, going {route}");
 
         if (route.Kind != RouteKind.Host && IsFirstHearing(BusTap.RaiseOf(listener), side))
@@ -296,6 +302,23 @@ internal sealed unsafe class HostBus : IBusListener
         }
 
         return route.IsForHost(isHostIdle: route.Kind == RouteKind.Idle && IsIdle(Bodies.SavedPlayer));
+    }
+
+    /// <summary>
+    /// The seat says whose queue list this is. When the window said otherwise, the list would have shown on the wrong
+    /// player's screen, so the first few times are logged to find where the game raised it.
+    /// </summary>
+    private Route QueueListRoute(Route byWindow)
+    {
+        var seat = Bodies.Seat;
+        var route = BusRules.RouteOfQueueList(seat, Bodies.SavedPlayer, byWindow);
+
+        if (route != byWindow && _queueListsMoved++ < MostQueueListsMovedLogged)
+        {
+            _log($"The queue list of character {seat} was raised in {Inside.Current}, so it goes {route} instead of {byWindow}");
+        }
+
+        return route;
     }
 
     /// <summary>
@@ -653,12 +676,15 @@ internal sealed unsafe class HostBus : IBusListener
             prefix: nameof(EnterAction), finalizer: nameof(LeaveHook), done: "hooked ActionComponent.PlayAction", consequence: NoWindow);
         var areEffectsHooked = HookEffects(hooks, log);
 
-        // Each character has its own gold. A day's reward or a bill changes it outside that character's turn, and the
-        // game sends only the new total, not whose gold it is, so without these every player's screen would show it.
+        // Everyone spends from one pot of gold, but the game keeps gold on each character, so when one character's gold
+        // changes the others get the same total. A day's reward or a bill changes it outside that character's turn, and
+        // the game sends only the new total, not whose gold it is, so each change runs in that character's window.
         hooks.Patch(typeof(HostBus), typeof(LeadingRole), nameof(LeadingRole.AddGold), new[] { typeof(int) },
-            prefix: nameof(EnterCharacter), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.AddGold for screens", consequence: GoldForEveryone);
+            prefix: nameof(EnterCharacter), postfix: nameof(ShareGold), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.AddGold", consequence: GoldForEveryone);
         hooks.Patch(typeof(HostBus), typeof(LeadingRole), nameof(LeadingRole.SyncGold), new[] { typeof(int) },
-            prefix: nameof(EnterCharacter), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.SyncGold for screens", consequence: GoldForEveryone);
+            prefix: nameof(EnterCharacter), postfix: nameof(ShareGold), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.SyncGold", consequence: GoldForEveryone);
+        hooks.Patch(typeof(HostBus), typeof(LeadingRole), nameof(LeadingRole.GmSetGold), new[] { typeof(int) },
+            prefix: nameof(EnterCharacter), postfix: nameof(ShareGold), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.GmSetGold", consequence: GoldForEveryone);
 
         // An action starts its sound as it starts and stops it as it ends.
         hooks.Patch(typeof(HostBus), typeof(ActionComponent), nameof(ActionComponent.PlayAction),
@@ -779,6 +805,31 @@ internal sealed unsafe class HostBus : IBusListener
             _hooks?.Fail("opening a character's window", ex);
         }
     }
+
+    /// <summary>Gives every other player the gold this character has now.</summary>
+    private static void ShareGold(LeadingRole __instance)
+    {
+        if (_sharing == null) return;
+
+        try
+        {
+            if (__instance.GetAgentComponent<UserComponent>() is not { } user) return;
+
+            var total = user.Money;
+
+            Wallet.Spread(__instance.InstanceId, [Bodies.SavedPlayer, .. Bodies.FriendCharacters], player => SetGold(player, total));
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("sharing a player's gold", ex);
+        }
+    }
+
+    /// <summary>
+    /// GmSetGold tells a screen only when the total changed, and its hook sends that to this player's screen alone. It
+    /// leaves the run's gold record alone, since the change being shared was already counted there.
+    /// </summary>
+    private static void SetGold(long player, int total) => Game.World?._AgentManager?.GetAgent(player)?.TryCast<LeadingRole>()?.GmSetGold(total);
 
     private static void EnterAction(ActionComponent __instance, out Opened __state)
     {

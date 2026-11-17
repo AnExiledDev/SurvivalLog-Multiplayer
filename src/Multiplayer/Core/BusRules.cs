@@ -165,6 +165,15 @@ public static class BusRules
     }
 
     /// <summary>
+    /// Where a character's queue list goes. The game sends one only for the character in the player's seat, so the seat
+    /// says whose list it is, whatever window it was raised in. With no seat known, it goes <paramref name="byWindow"/>.
+    /// </summary>
+    public static Route RouteOfQueueList(long seat, long hostBody, Route byWindow) =>
+        seat == 0 ? byWindow
+        : seat == hostBody ? Route.ToHost
+        : Route.ToFriend(seat);
+
+    /// <summary>
     /// True when the game's answer to a friend's Go on the map of places says the trip starts. Starting it closes the
     /// whole world, so the host's game starts it after the friend's calls, and everyone follows. A no goes to the
     /// friend as usual, so they see why.
@@ -193,11 +202,15 @@ public static class BusKeys
     public const int DoLeadingRoleActionCache = 6007;
     public const int EnterPlanMode = 6008;
     public const int ExitPlanMode = 6009;
+    public const int UpdateActionList = 6022;
     public const int UpdateItemActionMarks = 6024;
     public const int FloorMoveRequest = 13004;
     public const int MapJumpRequest = 13008;
     public const int SwitchFloor = 13011;
     public const int ChangeGameSpeed = 10001;
+
+    /// <summary>The countdown to the disaster, sent with what is left of it and how long it was in all.</summary>
+    public const int CountDownTimerStart = 11003;
 
     /// <summary>Leave at a trip's exit, and the game's answer to Go on the map of places.</summary>
     public const int ExploreExitConfirmed = 30001;

@@ -1,4 +1,5 @@
 using System;
+using GameCore.HotUpdate;
 using UnityEngine;
 
 namespace Multiplayer.Adapters;
@@ -32,6 +33,19 @@ public sealed class Ticker : MonoBehaviour
         {
             // The same failure would come every frame, so after the first only every 600th is logged.
             if (_failures++ % LogEvery == 0) _log($"Multiplayer failed this frame ({_failures} times so far): {ex}");
+        }
+    }
+
+    // Unity calls this once the game really closes. The game's quit buttons name themselves in TelemetryProbe first.
+    private void OnApplicationQuit()
+    {
+        try
+        {
+            _session?.LogQuit(TelemetryProbe._quitSource);
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't log why the game is closing: {ex}");
         }
     }
 }

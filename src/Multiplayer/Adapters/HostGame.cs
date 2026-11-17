@@ -40,6 +40,7 @@ internal sealed class HostGame : IHostGame
     private const string StartCheck = "TryRecalibrateCrossFloorOnDequeue";
 
     private const string WaitingForFurniture = "making a player wait for furniture another player is using";
+    private const string CancellingWait = "noting that a player cancelled a wait for furniture";
     private const string SkippingFriendScreens = "keeping screens a friend opens off the host's screen";
     private const string SharingDailyLog = "sharing the end of day log with friends";
     private const string QuietingMapChange = "keeping a friend's map change from moving the host's view";
@@ -132,6 +133,9 @@ internal sealed class HostGame : IHostGame
         hooks.Patch(typeof(HostGame), typeof(ActionManager), StartCheck, new[] { typeof(AgentActionSource), typeof(AgentAction) },
             postfix: nameof(WaitForBusyFurniture), done: $"hooked ActionManager.{StartCheck}",
             consequence: "two players can use the same furniture at once, and one of their queues may stop");
+        hooks.Patch(typeof(HostGame), typeof(ActionManager), nameof(ActionManager.RemoveParentList), new[] { typeof(long), typeof(long), typeof(bool) },
+            prefix: nameof(StopWaitingOnCancel), done: "hooked ActionManager.RemoveParentList",
+            consequence: "a player who cancels a wait for furniture won't hear about the next wait for it");
         hooks.Patch(typeof(HostGame), typeof(ActionManager), nameof(ActionManager.PushItemActionMarks), new[] { typeof(AgentActionSource), typeof(bool) },
             prefix: nameof(SendMarksForEachPlayer), done: "hooked ActionManager.PushItemActionMarks",
             consequence: "the marks on items a player queued may stay after the action is done, or not show");
@@ -291,9 +295,19 @@ internal sealed class HostGame : IHostGame
     {
         try
         {
-            if (!IsCurrent || Game.World is not { } world || world._GameTimeManager?.Timer?.TryCast<CountUpTimer>() is not { } clock) return null;
+            if (!IsCurrent || Game.World is not { } world || world._GameTimeManager?.Timer is not { } timer) return null;
 
-            return new TimeOfDay(clock.GetDay(), clock.GetTime(), world._WeatherManager?.GetWeatherConfigId() ?? 0);
+            var weather = world._WeatherManager?.GetWeatherConfigId() ?? 0;
+
+            if (timer.TryCast<CountUpTimer>() is { } clock) return new TimeOfDay(clock.GetDay(), clock.GetTime(), weather);
+
+            // Before the disaster the game counts down to it instead.
+            if (timer.TryCast<CountDownTimer>() is { } countdown)
+            {
+                return new TimeOfDay(0, 0, weather, new Countdown(countdown._RemainTime_k__BackingField, countdown._TotalTime_k__BackingField));
+            }
+
+            return null;
         }
         catch (Exception ex)
         {
@@ -437,6 +451,7 @@ internal sealed class HostGame : IHostGame
         if (Bodies.Named(name) is { } kept && IsFree(agents, kept))
         {
             _inUse.Add(kept);
+            GiveHostGold(agents, kept);
             _log($"{name} gets back character {kept}");
 
             return kept;
@@ -468,10 +483,23 @@ internal sealed class HostGame : IHostGame
 
         Bodies.Name(name, made.InstanceId);
         _inUse.Add(made.InstanceId);
+        GiveHostGold(agents, made.InstanceId);
 
         if (restored == null) _log($"Made character {made.InstanceId} for {name} on map {map}");
 
         return made.InstanceId;
+    }
+
+    /// <summary>
+    /// Everyone spends from the host's gold, so a friend's character starts with the host's total, whatever it had
+    /// before. This is set before the character is saved and sent, so the friend's screen starts with it too.
+    /// </summary>
+    private static void GiveHostGold(AgentManager agents, long friend)
+    {
+        var hosts = agents.GetAgent(Bodies.SavedPlayer)?.GetAgentComponent<UserComponent>();
+        var friends = agents.GetAgent(friend)?.GetAgentComponent<UserComponent>();
+
+        if (hosts != null && friends != null) friends.SetMoney(hosts.Money);
     }
 
     /// <summary>These are read every second, so only the first failure is logged.</summary>
@@ -775,6 +803,27 @@ internal sealed class HostGame : IHostGame
         return turn != Turn.Go;
     }
 
+    /// <summary>
+    /// An order of a player waiting for furniture was taken off the queue, by a cancel or by a new click that replaced
+    /// it. When it was the order that waits, the wait is over, so a new wait for the same furniture is told again. Each
+    /// one is logged, so a test shows whether a cancel reached the host.
+    /// </summary>
+    private void Cancelled(ActionManager actions, long agent, long order)
+    {
+        if (!_turns.IsWaiting(agent) || actions.GetActionSource(agent) is not { } source) return;
+
+        var waiting = source._CurrentAction_k__BackingField == null ? source._CurrentParent_k__BackingField : null;
+
+        if (waiting?._ListId_k__BackingField != order)
+        {
+            _log($"Character {agent} dropped order {order} while waiting to start order {waiting?._ListId_k__BackingField}");
+            return;
+        }
+
+        _turns.NotWaiting(agent);
+        _log($"Character {agent} dropped order {order}, the one waiting for furniture");
+    }
+
     private static bool IsPlayer(long agent) => agent == Bodies.SavedPlayer || Bodies.IsMade(agent);
 
     private static bool IsFurniture(long id) =>
@@ -892,6 +941,20 @@ internal sealed class HostGame : IHostGame
         catch (Exception ex)
         {
             _hooks?.Fail(WaitingForFurniture, ex);
+        }
+    }
+
+    private static void StopWaitingOnCancel(ActionManager __instance, long __0, long __1)
+    {
+        if (_hosting is not { IsCurrent: true } hosting || __instance == null) return;
+
+        try
+        {
+            hosting.Cancelled(__instance, __0, __1);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(CancellingWait, ex);
         }
     }
 

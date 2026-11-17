@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.4
+
+- Everyone now shares the host's gold. Anyone's loan, reward or purchase changes it, and every player sees the same number. Bags are still each player's own.
+- Fixed: a loan a friend took only showed on that friend's screen, and the host never got the money. When a friend joins, their gold is now set to the host's.
+- Fixed: a friend's queue of actions showed on the host's screen. Each player now only sees their own queue.
+- Fixed: a friend couldn't cancel an action that was waiting for furniture someone else was using. After a cancel, the next wait shows the message again.
+- Fixed: the countdown to the disaster on a friend's screen didn't match the host's. The weather now follows the host's before the disaster too.
+- Fixed: a friend's game closed when the host kicked them. It now goes back to the title screen.
+- Made for Survival Log 1.1.21271.
+
 ## 0.10.3
 
 - Fixed: a friend couldn't open shelves, the fridge or other storage in the host's game. The storage window now opens on that friend's screen.

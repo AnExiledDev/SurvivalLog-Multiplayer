@@ -141,6 +141,32 @@ public class FurnitureTurnsTests
     }
 
     [Fact]
+    public void A_player_who_cancelled_a_wait_hears_about_the_next_one()
+    {
+        var turns = new FurnitureTurns();
+        var hostCooking = new[] { Doing(Host, Cooking) };
+
+        turns.Next(Friend, Oven, hostCooking);
+        Assert.True(turns.IsWaiting(Friend));
+
+        turns.NotWaiting(Friend);
+        Assert.False(turns.IsWaiting(Friend));
+
+        Assert.Equal(Turn.StartWaiting, turns.Next(Friend, Oven, hostCooking));
+    }
+
+    [Fact]
+    public void A_player_whose_turn_came_isnt_waiting()
+    {
+        var turns = new FurnitureTurns();
+
+        turns.Next(Friend, Oven, new[] { Doing(Host, Cooking) });
+        turns.Next(Friend, Oven, new[] { Doing(Host, null) });
+
+        Assert.False(turns.IsWaiting(Friend));
+    }
+
+    [Fact]
     public void Each_player_waits_on_their_own()
     {
         var turns = new FurnitureTurns();

@@ -51,6 +51,7 @@ public class ProtocolTests
         new Needs(7, Array.Empty<Need>()),
         new TimeOfDay(51, 86_399, 17),
         new TimeOfDay(0, 0, 0),
+        new TimeOfDay(0, 0, 4, new Countdown(1_250.5f, 7_200f)),
         new Zombies(new[] { new ZombieSeen(3_000_000_000_001L, 9002, 1, Turned, 140, 200), new ZombieSeen(8, 9001, 102, Pose.Origin, 0, 1) }),
         new Zombies(Array.Empty<ZombieSeen>()),
         new BusEvents(new[]

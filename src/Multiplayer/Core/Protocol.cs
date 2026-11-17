@@ -200,6 +200,14 @@ public static class Protocol
                 wire.VarInt(time.Day);
                 wire.VarInt(time.Second);
                 wire.VarInt(time.Weather);
+                wire.Bool(time.Countdown != null);
+
+                if (time.Countdown is { } countdown)
+                {
+                    wire.Float(countdown.Remain);
+                    wire.Float(countdown.Total);
+                }
+
                 break;
 
             case Zombies zombies:
@@ -362,7 +370,7 @@ public static class Protocol
             Kind.SystemSwitched => new SystemSwitched(wire.Int(), wire.Bool()),
             Kind.GroundItems => ReadGround(wire),
             Kind.Needs => new Needs(wire.VarInt(), ReadNeeds(wire)),
-            Kind.TimeOfDay => new TimeOfDay(wire.Int(), wire.Int(), wire.Int()),
+            Kind.TimeOfDay => ReadTime(wire),
             Kind.Zombies => new Zombies(ReadZombies(wire)),
             Kind.Orders => new Orders(ReadOrders(wire)),
             Kind.Ping => new Ping(wire.UInt()),
@@ -586,6 +594,15 @@ public static class Protocol
         wire.VarUInt((ulong)ground.Gone.Count);
 
         foreach (var drop in ground.Gone) wire.VarInt(drop);
+    }
+
+    private static TimeOfDay ReadTime(WireReader wire)
+    {
+        var day = wire.Int();
+        var second = wire.Int();
+        var weather = wire.Int();
+
+        return new TimeOfDay(day, second, weather, wire.Bool() ? new Countdown(wire.Float(), wire.Float()) : null);
     }
 
     private static GroundItems ReadGround(WireReader wire)

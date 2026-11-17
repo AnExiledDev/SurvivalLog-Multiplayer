@@ -161,9 +161,13 @@ public readonly record struct Need(int Attr, int Base, int Bonus);
 
 /// <summary>
 /// The time in the host's game: <paramref name="Second"/> seconds into day <paramref name="Day"/>. The host's weather
-/// comes with it, as its id in the game's weather table, or 0 when the host's game has none.
+/// comes with it, as its id in the game's weather table, or 0 when the host's game has none. Before the disaster the
+/// host's game counts down instead, so <paramref name="Countdown"/> is set and the day and second are 0.
 /// </summary>
-public sealed record TimeOfDay(int Day, int Second, int Weather) : Message;
+public sealed record TimeOfDay(int Day, int Second, int Weather, Countdown? Countdown = null) : Message;
+
+/// <summary>How much of the host's countdown to the disaster is left, and how long it was in all, as the game keeps them.</summary>
+public readonly record struct Countdown(float Remain, float Total);
 
 /// <summary>
 /// Every zombie alive on the host, sent once a second. Zombies aren't in the save, so a friend's copy makes the ones

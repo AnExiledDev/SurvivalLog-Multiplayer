@@ -60,6 +60,9 @@ public sealed class FurnitureTurns
     /// <summary>Call when the character's next action uses no furniture, so its next wait counts as a new one.</summary>
     public void NotWaiting(long agent) => _waitingFor.Remove(agent);
 
+    /// <summary>True while <paramref name="agent"/> waits for someone else to finish with some furniture.</summary>
+    public bool IsWaiting(long agent) => _waitingFor.ContainsKey(agent);
+
     private bool IsInUse(long agent, long furniture, IReadOnlyList<PlayerDoing> others)
     {
         foreach (var other in others)

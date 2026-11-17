@@ -65,6 +65,7 @@ internal sealed class FriendGame : IFriendGame
     private readonly List<long> _strays = new();
     private readonly List<BusEvent> _items = new();
     private readonly List<nint> _itemListeners = new();
+    private readonly List<nint> _countdownListeners = new();
     private readonly Dictionary<string, double> _told = new();
     private readonly Func<long, long?> _localId;
     private readonly Func<bool> _isMine;
@@ -828,6 +829,13 @@ internal sealed class FriendGame : IFriendGame
     /// </summary>
     private void SetClock(GameTimeManager manager, TimeOfDay time)
     {
+        if (time.Countdown is { } countdown)
+        {
+            if (manager.Timer?.TryCast<CountDownTimer>() is { } timer) SetCountdown(timer, countdown);
+
+            return;
+        }
+
         if (manager.Timer?.TryCast<CountUpTimer>() is not { } clock) return;
 
         clock.SetTime(time.Second, time.Day);
@@ -838,6 +846,24 @@ internal sealed class FriendGame : IFriendGame
 
         // The same event the clock sends when it runs into a new part of the day; only the lights listen to it.
         if (_daylight?.Change(time.Second) is { } light) EventDispatcherTools.NotifyGlobal<LightType>(EnumNotify_Show.LightTypeChange, (LightType)light);
+    }
+
+    /// <summary>
+    /// Sets the countdown to the disaster to the host's, without running it, since running it here would start the
+    /// disaster in this copy. Setting it also keeps it right when this copy follows a change of speed, because the game
+    /// then shows the countdown it has here. The screen is told each time, the way the game tells it after a change of
+    /// speed. Only the screen hears it, since the reminder to buy supplies before the disaster listens too, and that
+    /// runs on the host.
+    /// </summary>
+    private void SetCountdown(CountDownTimer timer, Countdown host)
+    {
+        timer._TotalTime_k__BackingField = host.Total;
+        timer._RemainTime_k__BackingField = host.Remain;
+        timer._ConsumedTime_k__BackingField = host.Total - host.Remain;
+
+        BusTap.FindListeners(BusKeys.CountDownTimerStart, 0, ListenerSide.Screen, _countdownListeners);
+
+        if (_countdownListeners.Count > 0) BusTap.CallEach(_countdownListeners, new BusValue[] { new FloatValue(host.Remain), new FloatValue(host.Total) }, null);
     }
 
     /// <summary>
