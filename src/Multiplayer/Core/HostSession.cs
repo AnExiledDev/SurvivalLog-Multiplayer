@@ -103,6 +103,9 @@ public sealed class Friend
     /// <summary>How long the host's last ping took to come back from this friend, or null before one did.</summary>
     public double? RoundTripSeconds { get; internal set; }
 
+    /// <summary>The look the friend picked for their character: a row of <see cref="Skins.All"/>, or <see cref="Skins.Normal"/>.</summary>
+    public int Skin { get; internal set; } = Skins.Normal;
+
     /// <summary>True once the game heard this friend joined.</summary>
     internal bool IsAnnounced { get; set; }
 
@@ -280,6 +283,9 @@ public sealed class HostSession
                 break;
             case SpeedRequest request when friend.HasSave:
                 ChangeSpeed(friend, request.Level);
+                break;
+            case SkinPick pick:
+                PickSkin(friend, pick.Skin);
                 break;
             case Orders orders when friend.HasSave:
                 foreach (var step in orders.Steps)
@@ -646,6 +652,14 @@ public sealed class HostSession
         _lastSpeed = speed;
 
         return (Protocol.Encode(speed), hasChanged);
+    }
+
+    /// <summary>Keeps the look a friend picked. One this copy doesn't have leaves their character looking as it does.</summary>
+    private void PickSkin(Friend friend, int skin)
+    {
+        friend.Skin = Skins.Checked(skin);
+
+        if (friend.Skin != skin) _log($"{friend.Name} picked skin {skin}, which isn't one of the skins here, so their character keeps its look");
     }
 
     private void ChangeSpeed(Friend friend, int level)

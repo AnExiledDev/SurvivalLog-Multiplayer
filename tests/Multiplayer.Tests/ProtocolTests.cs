@@ -99,10 +99,12 @@ public class ProtocolTests
         new Roster(new[] { new RosterEntry(0, "Ann", IsHost: true, -1, 3), new RosterEntry(76561198000000001, "Bo", IsHost: false, 48, 0) }),
         new Roster(new[]
         {
-            new RosterEntry(0, "Ann", IsHost: true, -1, 3, 1_000_123_456_789, new PlayerStats(new StatBar(87, 100), new StatBar(0, 95), new StatBar(-3, 120), new StatBar(250, 250), 17)),
-            new RosterEntry(76561198000000001, "Bo", IsHost: false, 48, 0, 7, null),
+            new RosterEntry(0, "Ann", IsHost: true, -1, 3, 1_000_123_456_789, new PlayerStats(new StatBar(87, 100), new StatBar(0, 95), new StatBar(-3, 120), new StatBar(250, 250), 17), Skin: 1003),
+            new RosterEntry(76561198000000001, "Bo", IsHost: false, 48, 0, 7, null, Skin: 18),
         }),
         new Roster(Array.Empty<RosterEntry>()),
+        new SkinPick(1004),
+        new SkinPick(0),
     };
 
     public static TheoryData<Message> Messages()

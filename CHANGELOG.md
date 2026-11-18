@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+
+- New Skin tab in the Multiplayer window. Pick one of 16 people from the game, like the Veteran or the Police Officer, and everyone in the game sees your character as that person. Normal keeps the look your character has.
+- The Skin tab opens by itself the first time you join a friend after starting the game. Pick a skin there, or close the window to keep your look. You can change it on the Skin tab any time.
+- New setting `Skin` holds your pick. Set it to `Normal` and the tab won't open by itself.
+- A skin only shows while you host or play in a friend's world. You pick a whole character, so clothes and hair can't be changed on their own.
+- Made for Survival Log 1.1.21271.
+
 ## 0.11.0
 
 - A plate over each other player's character now shows their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping.

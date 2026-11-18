@@ -1,4 +1,6 @@
+using System.Linq;
 using BepInEx.Configuration;
+using Multiplayer.Core;
 using UnityEngine;
 
 namespace Multiplayer.Adapters;
@@ -31,6 +33,10 @@ internal sealed class Settings
             "How big the plates over other players' characters are, in percent of the normal size. Applies right away.\n" +
             "其他玩家头顶名牌的大小，为正常大小的百分比。立即生效。",
             new AcceptableValueRange<int>(50, 200)));
+        Skin = config.Bind("Player", "Skin", Skins.AskKey, new ConfigDescription(
+            "How your character looks in a multiplayer game, to everyone in it. Normal keeps the look your character has. Ask opens the Skin tab of the Multiplayer window the first time you join a friend after starting the game, and keeps your look until you pick one. You can also pick one on the Skin tab. Applies right away.\n" +
+            "你的角色在多人联机游戏中的外观，所有人都能看到。Normal 保持角色原来的外观。Ask 会在每次启动游戏后第一次加入朋友时打开多人联机窗口的「外观」页，选好之前保持原来的外观。也可以在「外观」页里选择。立即生效。",
+            new AcceptableValueList<string>(Skins.SettingValues.ToArray())));
         MostFriends = config.Bind("Hosting", "MostFriends", 3, new ConfigDescription(
             "How many friends can be in your game at once.\n最多可以同时进入你的游戏的朋友数量。",
             new AcceptableValueRange<int>(1, 7)));
@@ -58,6 +64,9 @@ internal sealed class Settings
     public ConfigEntry<bool> NamePlates { get; }
 
     public ConfigEntry<int> NamePlateSize { get; }
+
+    /// <summary>A key of <see cref="Skins.All"/>, <see cref="Skins.NormalKey"/>, or <see cref="Skins.AskKey"/>.</summary>
+    public ConfigEntry<string> Skin { get; }
 
     public ConfigEntry<int> MostFriends { get; }
 

@@ -1,5 +1,5 @@
 Name: Multiplayer
-Summary: Play Survival Log with friends over Steam or the local network. One player hosts, and friends join and each play their own character in the host's world, with their own bag and screens, sharing the host's gold. One window hosts, joins, shows who is playing and gets items back from friends' bags. Early in development, so keep a backup of the save.
+Summary: Play Survival Log with friends over Steam or the local network. One player hosts, and friends join and each play their own character in the host's world, with their own bag and screens, sharing the host's gold. One window hosts, joins, shows who is playing, gets items back from friends' bags and picks your skin. Still early, so back up your save.
 
 Description (BBCode):
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
@@ -26,10 +26,11 @@ Everything happens in the [b]Multiplayer[/b] window. Open it with the [b]Multipl
 [*]To stop, press [b]Leave game[/b] on the Join tab, then quit to the title to play your own saves again.[/*]
 [/list]
 
-[b]Players and bags:[/b]
+[b]Players, bags and skins:[/b]
 [list]
 [*]The [b]Players[/b] tab shows everyone in the game, where they are and their ping. It also shows which mods differ between the host and each friend. The host can [b]Kick[/b] a friend there. There are no bans, so change the password to keep someone out.[/*]
 [*]The host's [b]Bags[/b] tab gets items back from a friend's bag, even when that friend isn't playing. Pick the friend and where the items go, then click an item or press [b]Take all[/b]. The friend sees what you took right away, or the next time they join.[/*]
+[*]The [b]Skin[/b] tab picks how everyone sees your character: one of 16 people from the game, like the Veteran or the Police Officer, or [b]Normal[/b] to keep the look your character has. It opens by itself the first time you join a friend after starting the game.[/*]
 [/list]
 
 [size=5]How it works[/size]
@@ -45,6 +46,7 @@ Everything happens in the [b]Multiplayer[/b] window. Open it with the [b]Multipl
 [*][b]Your own bag, shared gold[/b]: each player has their own bag, but everyone shares the host's gold. Anyone's loan, reward or purchase changes it, and everyone sees the same number. The vehicle's trunk is shared too, so anyone can put things in or take them out.[/*]
 [*][b]One house[/b]: friends see the host's furniture at work, like cooking bars, plant growth and the icons over a stove or a bed, and everyone hears the sounds of each other's actions.[/*]
 [*][b]Name plates[/b]: a plate over each other player's character shows their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping. Satiety, Morale, Stamina or Life turns red when it is low. Turn the plates off with [b]NamePlates[/b].[/*]
+[*][b]Skins[/b]: pick one of 16 people from the game on the Skin tab, and everyone sees your character as that person. You pick a whole character, so clothes and hair can't be changed on their own.[/*]
 [*][b]Shared unlocks[/b]: when the host's game unlocks something, like the map or power, it unlocks for everyone.[/*]
 [*][b]Your own toasts[/b]: toasts from other mods that use Exiled's Toolkit show on the screen of the player whose action made them.[/*]
 [*][b]Trips together[/b]: anyone can start a trip or head home, and everyone goes. When the host's run closes for a trip, the way home or another save, friends go back to the title and join again by themselves once the new run has loaded.[/*]
@@ -103,6 +105,7 @@ To change settings, edit [font=Courier New]BepInEx\config\com.dev.survivallog.mu
 [*][b]Rejoin[/b] (default on): when the connection to the host drops, your game joins again by itself for up to a minute.[/*]
 [*][b]NamePlates[/b] (default on): shows a plate over each other player's character with their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping.[/*]
 [*][b]NamePlateSize[/b] (default [font=Courier New]100[/font]): how big the plates are, in percent of the normal size, from 50 to 200.[/*]
+[*][b]Skin[/b] (default Ask): how everyone sees your character. [font=Courier New]Normal[/font] keeps the look your character has. [font=Courier New]Ask[/font] keeps it too, and opens the Skin tab the first time you join a friend after starting the game. Picking one on the Skin tab changes this setting.[/*]
 [*][b]MostFriends[/b] (default [font=Courier New]3[/font]): how many friends can be in your game at once, from 1 to 7.[/*]
 [*][b]FriendsChangeSpeed[/b] (default on): lets friends use the speed buttons and the pause key in your game. When it's off, only you can change the speed.[/*]
 [*][b]Password[/b] (default blank): the password friends type to join your game. Blank lets anyone who has your address join. It's kept as plain text, so don't use one you use anywhere else.[/*]
@@ -143,10 +146,11 @@ Open source under MIT. The icons on the plates over each player are from Microso
 [*]要结束时，在「加入」页点「离开游戏」，然后退回标题画面，就能再玩自己的存档。[/*]
 [/list]
 
-[b]玩家和背包：[/b]
+[b]玩家、背包和外观：[/b]
 [list]
 [*]「玩家」页显示游戏里的每个人、他们在哪里和延迟，还会显示主机和每个朋友之间有哪些模组不同。主机可以在这里「踢出」朋友。没有封禁功能，想让某人进不来就换一个密码。[/*]
 [*]主机的「背包」页可以从朋友的背包里取回物品，朋友不在线也可以。选择朋友和物品要放到哪里，然后点一件物品，或点「全部取出」。朋友会立刻看到你取走了什么，或在下次加入时看到。[/*]
+[*]「外观」页决定所有人看到的你的角色外观：从游戏里的 16 个人中选一个，例如退伍军人或警察，或选「原样」保持角色原来的外观。启动游戏后第一次加入朋友时，这一页会自动打开。[/*]
 [/list]
 
 [size=5]运作方式[/size]
@@ -162,6 +166,7 @@ Open source under MIT. The icons on the plates over each player are from Microso
 [*][b]各自的背包，共用的钱[/b]：每个玩家都有自己的背包，但大家共用主机的钱。不管谁借钱、拿到奖励或买东西，改变的都是同一笔钱，每个人看到的数字也一样。车的后备箱也是大家共用的，谁都可以往里放东西或拿东西。[/*]
 [*][b]同一个家[/b]：朋友能看到主机家里的家具在做什么，比如烹饪进度条、植物生长，以及炉子或床上方的图标。每个人也都能听到彼此做事的声音。[/*]
 [*][b]名牌[/b]：其他玩家的角色头顶有一块名牌，显示名字、「饱腹」「心态」「精力」「生命」、背包里的物品数量和延迟。这四项偏低时会变红。可以用 [b]NamePlates[/b] 关掉名牌。[/*]
+[*][b]外观[/b]：在「外观」页从游戏里的 16 个人中选一个，所有人都会看到你的角色变成那个人。选的是整个角色，所以不能单独更换衣服或发型。[/*]
 [*][b]共享解锁[/b]：主机的游戏解锁了某样东西（比如地图或电力）时，所有人都会一起解锁。[/*]
 [*][b]各自的通知[/b]：其他使用 Exiled's Toolkit 的模组发出的通知，会显示在做出那个动作的玩家的屏幕上。[/*]
 [*][b]一起出行[/b]：任何人都可以开始探索或回家，所有人一起走。主机的这局游戏因为探索、回家或读取其他存档而关闭时，朋友会回到标题画面，等新的一局读取完后自动重新加入。[/*]
@@ -220,6 +225,7 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [*][b]Rejoin[/b]（默认开启）：与主机的连接断开后，在一分钟内自动重新加入。[/*]
 [*][b]NamePlates[/b]（默认开启）：在其他玩家的角色头顶显示一块名牌，上面有名字、「饱腹」「心态」「精力」「生命」、背包里的物品数量和延迟。[/*]
 [*][b]NamePlateSize[/b]（默认 [font=Courier New]100[/font]）：名牌的大小，为正常大小的百分比，50 到 200。[/*]
+[*][b]Skin[/b]（默认 Ask）：所有人看到的你的角色外观。[font=Courier New]Normal[/font] 保持角色原来的外观。[font=Courier New]Ask[/font] 也保持原来的外观，并在启动游戏后第一次加入朋友时打开「外观」页。在「外观」页里选择会修改这个设置。[/*]
 [*][b]MostFriends[/b]（默认 [font=Courier New]3[/font]）：最多可以同时进入你游戏的朋友数量，1 到 7。[/*]
 [*][b]FriendsChangeSpeed[/b]（默认开启）：允许朋友在你的游戏里使用速度按钮和暂停键。关闭后只有你可以调整速度。[/*]
 [*][b]Password[/b]（默认留空）：朋友加入你的游戏时需要输入的密码。留空则任何知道你地址的人都可以加入。密码以明文保存，请不要使用你在别处用的密码。[/*]

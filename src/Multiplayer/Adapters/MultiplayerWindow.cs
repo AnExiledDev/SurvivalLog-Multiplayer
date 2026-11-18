@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using ExiledToolkit;
 using ExiledToolkit.Game;
 using ExiledToolkit.Web;
@@ -43,6 +44,7 @@ internal sealed class MultiplayerWindow
     private readonly PageMailbox _inbox = PageInbox.Listen(WindowCommand.Prefix);
     private readonly WebKeyboard _keyboard = new();
     private readonly HashSet<ulong> _sentAvatars = new();
+    private readonly HashSet<int> _sentSkinPictures = new();
     private WindowTab _tab;
     private string? _lastView;
     private double _nextRefresh;
@@ -134,6 +136,7 @@ internal sealed class MultiplayerWindow
         {
             case WindowCommand.Ready:
                 _sentAvatars.Clear();
+                _sentSkinPictures.Clear();
                 _lastView = null;
 
                 // A reload while open lost what was on screen; this draws it again.
@@ -177,26 +180,30 @@ internal sealed class MultiplayerWindow
 
         if (!isOpening && json == _lastView)
         {
-            SendAvatars(view);
+            SendPictures(view);
             return true;
         }
 
         if (!_page.Call($"{(isOpening ? "open" : "update")}({json})")) return false;
 
         _lastView = json;
-        SendAvatars(view);
+        SendPictures(view);
 
         return true;
     }
 
     /// <summary>
-    /// Steam pictures go on their own, once each, so the view sent twice a second stays small. The page shows
-    /// initials until a picture arrives.
+    /// Pictures go on their own, once each, so the view sent twice a second stays small. The page shows initials until
+    /// a Steam picture arrives, and an empty card until a skin's picture does.
     /// </summary>
-    private void SendAvatars(WindowView view)
+    private void SendPictures(WindowView view)
     {
         foreach (var player in view.Players) SendAvatar(player.Id);
         foreach (var host in view.Join.SteamHosts) SendAvatar(host.Id);
+
+        if (_tab != WindowTab.Skin) return;
+
+        foreach (var option in view.Skin.Options) SendSkinPicture(option.Row);
     }
 
     private void SendAvatar(ulong player)
@@ -204,5 +211,25 @@ internal sealed class MultiplayerWindow
         if (BothLinks.IsLan(player) || _sentAvatars.Contains(player) || _owner.Avatar(player) is not { } url) return;
 
         if (_page.Call($"avatar({JsText.Literal(player.ToString(CultureInfo.InvariantCulture))},{JsText.Literal(url)})")) _sentAvatars.Add(player);
+    }
+
+    private void SendSkinPicture(int row)
+    {
+        if (_sentSkinPictures.Contains(row) || SkinPicture(row) is not { } url) return;
+
+        if (_page.Call($"skinPic({row.ToString(CultureInfo.InvariantCulture)},{JsText.Literal(url)})")) _sentSkinPictures.Add(row);
+    }
+
+    /// <summary>A skin's picture as a data address, from the pictures built into the mod, or null when it has none.</summary>
+    private static string? SkinPicture(int row)
+    {
+        using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"Multiplayer.Skins.{row.ToString(CultureInfo.InvariantCulture)}.png");
+
+        if (stream is null) return null;
+
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+
+        return "data:image/png;base64," + Convert.ToBase64String(bytes.ToArray());
     }
 }

@@ -1,6 +1,6 @@
 # Multiplayer settings
 
-Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created the first time the game starts with the mod. Change them in game on the Mod Manager's Mods screen, or edit the file while the game is closed. Delete the file to get the defaults back. The Multiplayer window changes some of them too: `Name`, `Port` and `Password` when you type in its boxes, and `Address` when you join.
+Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created the first time the game starts with the mod. Change them in game on the Mod Manager's Mods screen, or edit the file while the game is closed. Delete the file to get the defaults back. The Multiplayer window changes some of them too: `Name`, `Port` and `Password` when you type in its boxes, `Address` when you join, and `Skin` when you pick one on the Skin tab.
 
 ## Local network
 
@@ -18,6 +18,7 @@ Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created t
 | `Rejoin` | `true` | When the connection to the host drops while you play, your game joins again by itself for up to a minute. Leaving, a kick or the host closing their game never rejoins. A change applies right away. |
 | `NamePlates` | `true` | Shows a plate over each other player's character with their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping. Satiety, Morale, Stamina or Life turns red at 20% or less. The ping turns yellow at 120 ms and red at 250 ms. A change applies right away. |
 | `NamePlateSize` | `100` | How big the plates over other players' characters are, in percent of the normal size. A change applies right away. Any value from `50` to `200`. |
+| `Skin` | `Ask` | How everyone sees your character while you host or play in a friend's world. `Normal` keeps the look your character has. `Ask` keeps it too, and opens the Skin tab of the Multiplayer window the first time you join a friend after starting the game. The other values are the 16 people on the Skin tab, like `Veteran` or `PoliceOfficer`. Picking one on the Skin tab changes this setting. A change applies right away. |
 
 ## Hosting
 
@@ -35,7 +36,7 @@ Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created t
 
 # 多人联机设置
 
-设置保存在 `BepInEx\config\com.dev.survivallog.multiplayer.cfg`，第一次带着本模组启动游戏时生成。可以在游戏里的 Mod Manager「模组」页面修改，也可以在关闭游戏后编辑这个文件。删除这个文件即可恢复默认值。多人联机窗口也会修改其中几项：在输入框里填写时修改 `Name`、`Port` 和 `Password`，加入时修改 `Address`。
+设置保存在 `BepInEx\config\com.dev.survivallog.multiplayer.cfg`，第一次带着本模组启动游戏时生成。可以在游戏里的 Mod Manager「模组」页面修改，也可以在关闭游戏后编辑这个文件。删除这个文件即可恢复默认值。多人联机窗口也会修改其中几项：在输入框里填写时修改 `Name`、`Port` 和 `Password`，加入时修改 `Address`，在「外观」页选择外观时修改 `Skin`。
 
 ## 局域网
 
@@ -53,6 +54,7 @@ Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created t
 | `Rejoin` | `true` | 游戏中与主机的连接断开后，在一分钟内自动重新加入。自己离开、被踢出或主机关闭游戏时不会重新加入。修改会立刻生效。 |
 | `NamePlates` | `true` | 在其他玩家的角色头顶显示一块名牌，上面有名字、「饱腹」「心态」「精力」「生命」、背包里的物品数量和延迟。这四项降到 20% 或更低时会变红。延迟到 120 毫秒变黄，到 250 毫秒变红。修改会立刻生效。 |
 | `NamePlateSize` | `100` | 其他玩家头顶名牌的大小，为正常大小的百分比。修改会立刻生效。可以是 `50` 到 `200` 之间的任意值。 |
+| `Skin` | `Ask` | 你开主机或在朋友的世界里玩时，所有人看到的你的角色外观。`Normal` 保持角色原来的外观。`Ask` 也保持原来的外观，并在启动游戏后第一次加入朋友时打开多人联机窗口的「外观」页。其他值是「外观」页上的 16 个人，例如 `Veteran` 或 `PoliceOfficer`。在「外观」页里选择会修改这个设置。修改会立刻生效。 |
 
 ## 开主机
 

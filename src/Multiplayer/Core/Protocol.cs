@@ -54,6 +54,7 @@ public static class Protocol
         Kick = 40,
         ItemsTaken = 41,
         Roster = 42,
+        SkinPick = 43,
     }
 
     private enum ShowKind : byte
@@ -113,8 +114,8 @@ public static class Protocol
     /// <summary>The fewest bytes one taken item takes: two numbers.</summary>
     private const int LeastTakenBytes = 2;
 
-    /// <summary>The fewest bytes one roster entry takes: a Steam id, an empty name, a flag, three numbers and the no-stats flag.</summary>
-    private const int LeastRosterBytes = 7;
+    /// <summary>The fewest bytes one roster entry takes: a Steam id, an empty name, a flag, three numbers, the no-stats flag and a look.</summary>
+    private const int LeastRosterBytes = 8;
 
     public static byte[] Encode(Message message)
     {
@@ -244,6 +245,11 @@ public static class Protocol
                 wire.Float(speed.Now.Scale);
                 wire.Bool(speed.Now.IsWorldPaused);
                 wire.Bool(speed.FriendsMayChange);
+                break;
+
+            case SkinPick pick:
+                wire.Byte((byte)Kind.SkinPick);
+                wire.VarInt(pick.Skin);
                 break;
 
             case SpeedRequest request:
@@ -379,6 +385,7 @@ public static class Protocol
             Kind.Moving => new Moving(),
             Kind.Speed => new Speed(new GameSpeed(wire.Int(), wire.Float(), wire.Bool()), wire.Bool()),
             Kind.SpeedRequest => new SpeedRequest(wire.Int()),
+            Kind.SkinPick => new SkinPick(wire.Int()),
             Kind.DailyLog => ReadDailyLog(wire),
             Kind.DailyLogClosed => new DailyLogClosed(),
             Kind.Notice => new Notice(ReadNoticeKind(wire)),
@@ -481,6 +488,7 @@ public static class Protocol
             wire.VarInt(player.Map);
             wire.VarInt(player.Body);
             WriteStats(wire, player.Stats);
+            wire.VarInt(player.Skin);
         }
     }
 
@@ -504,7 +512,7 @@ public static class Protocol
         var count = wire.Items(LeastRosterBytes);
         var players = new List<RosterEntry>(count);
 
-        for (var i = 0; i < count; i++) players.Add(new RosterEntry(wire.VarUInt(), wire.String(), wire.Bool(), wire.Int(), wire.Int(), wire.VarInt(), ReadStats(wire)));
+        for (var i = 0; i < count; i++) players.Add(new RosterEntry(wire.VarUInt(), wire.String(), wire.Bool(), wire.Int(), wire.Int(), wire.VarInt(), ReadStats(wire), wire.Int()));
 
         return players;
     }

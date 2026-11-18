@@ -10,6 +10,7 @@ public enum WindowTab
     Join,
     Players,
     Bags,
+    Skin,
 }
 
 /// <summary>An item in the bag the host opened: one in a friend's character in the world, or one in a kept bag by its place.</summary>
@@ -103,6 +104,9 @@ public abstract record WindowCommand
 
     public sealed record TakeAll(long Target) : WindowCommand;
 
+    /// <summary>Picks a look for the player's character: a row of <see cref="Skins.All"/>, or <see cref="Skins.Normal"/>.</summary>
+    public sealed record ChooseSkin(int Skin) : WindowCommand;
+
     /// <summary>What the page puts in front of every message it sends this mod.</summary>
     public const string Prefix = "slmod|multiplayer|";
 
@@ -140,6 +144,7 @@ public abstract record WindowCommand
             ("bag", 1) => new OpenBag(args[0]),
             ("take", 2) => BagItem.Parse(args[0]) is { } item && Owner(args[1]) is { } target ? new Take(item, target) : null,
             ("takeall", 1) => Owner(args[0]) is { } target ? new TakeAll(target) : null,
+            ("skin", 1) => int.TryParse(args[0], NumberStyles.None, CultureInfo.InvariantCulture, out var skin) ? new ChooseSkin(skin) : null,
             _ => null,
         };
     }
@@ -152,6 +157,7 @@ public abstract record WindowCommand
         "join" => WindowTab.Join,
         "players" => WindowTab.Players,
         "bags" => WindowTab.Bags,
+        "skin" => WindowTab.Skin,
         _ => null,
     };
 

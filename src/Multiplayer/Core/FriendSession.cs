@@ -316,6 +316,14 @@ public sealed class FriendSession
         _link.Send(_host, Protocol.Encode(new SpeedRequest(level)), isReliable: true);
     }
 
+    /// <summary>Tells the host the look the friend picked. Picking before the world is ready sends nothing.</summary>
+    public void SendSkin(int skin)
+    {
+        if (State != FriendState.Playing) return;
+
+        _link.Send(_host, Protocol.Encode(new SkinPick(skin)), isReliable: true);
+    }
+
     public void Quit()
     {
         if (State == FriendState.Ended) return;

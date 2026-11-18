@@ -33,7 +33,9 @@ internal sealed partial class Session
         var hasSteam = _steam.Link(now) != null;
         var hotkey = _window.Key == KeyCode.None ? "" : _window.Key.ToString();
 
-        return new WindowView(tab, Role, GameLanguage.IsChinese(), hotkey, HostPanel(hasSteam), JoinPanel(hasSteam), Players(), Bags());
+        var isChinese = GameLanguage.IsChinese();
+
+        return new WindowView(tab, Role, isChinese, hotkey, HostPanel(hasSteam), JoinPanel(hasSteam), Players(), Bags(), SkinPanel.For(_settings.Skin.Value, isChinese));
     }
 
     public string? Avatar(ulong player) => _steam.Avatar(player, Clock.Now);
@@ -88,6 +90,10 @@ internal sealed partial class Session
                 break;
             case WindowCommand.TakeAll take:
                 TakeFromBag(name => _bags.TakeAll(name, take.Target));
+                break;
+            // The setting's watch shows the new skin.
+            case WindowCommand.ChooseSkin choose:
+                _settings.Skin.Value = Skins.SettingFor(Skins.Checked(choose.Skin));
                 break;
             default:
                 _log($"The window sent {command}, which nothing here handles");

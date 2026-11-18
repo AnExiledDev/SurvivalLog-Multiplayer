@@ -30,10 +30,28 @@ public class WindowCommandTests
     [InlineData("tab|join", WindowTab.Join)]
     [InlineData("tab|players", WindowTab.Players)]
     [InlineData("tab|bags", WindowTab.Bags)]
+    [InlineData("tab|skin", WindowTab.Skin)]
     public void Each_tab_has_a_name_the_page_uses(string message, WindowTab tab)
     {
         Assert.Equal(new WindowCommand.ShowTab(tab), WindowCommand.Parse(message));
         Assert.Equal(message, "tab|" + WindowCommand.TabName(tab));
+    }
+
+    [Theory]
+    [InlineData("skin|1004", 1004)]
+    [InlineData("skin|0", 0)]
+    public void Picking_a_skin_carries_its_row(string message, int row)
+    {
+        Assert.Equal(new WindowCommand.ChooseSkin(row), WindowCommand.Parse(message));
+    }
+
+    [Theory]
+    [InlineData("skin|veteran")]
+    [InlineData("skin|-4")]
+    [InlineData("skin|")]
+    public void A_broken_skin_pick_is_dropped(string message)
+    {
+        Assert.Null(WindowCommand.Parse(message));
     }
 
     [Fact]

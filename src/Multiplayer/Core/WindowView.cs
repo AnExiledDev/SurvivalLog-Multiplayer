@@ -111,6 +111,25 @@ public sealed record BagTarget(long Owner, string Name, bool IsMe);
 
 public sealed record BagsPanel(IReadOnlyList<BagFriendRow> Friends, OpenBag? Open, IReadOnlyList<BagTarget> Targets);
 
+/// <summary>One look on the Skin tab: its row and its name in the player's language.</summary>
+public sealed record SkinOption(int Row, string Name);
+
+/// <summary>
+/// The Skin tab: the look the player picked (<see cref="Skins.Normal"/> to keep their character's look), true while the
+/// setting still says to ask, and every look they can pick.
+/// </summary>
+public sealed record SkinPanel(int Chosen, bool IsAsking, IReadOnlyList<SkinOption> Options)
+{
+    public static SkinPanel For(string setting, bool isChinese)
+    {
+        var options = new List<SkinOption>(Skins.All.Count);
+
+        foreach (var skin in Skins.All) options.Add(new SkinOption(skin.Row, isChinese ? skin.Chinese : skin.English));
+
+        return new SkinPanel(Skins.FromSetting(setting), Skins.IsAsking(setting), options);
+    }
+}
+
 /// <summary>Everything the Multiplayer window draws. <see cref="Bags"/> is there only for a host.</summary>
 public sealed record WindowView(
     WindowTab Tab,
@@ -120,7 +139,8 @@ public sealed record WindowView(
     HostPanel Host,
     JoinPanel Join,
     IReadOnlyList<PlayerRow> Players,
-    BagsPanel? Bags)
+    BagsPanel? Bags,
+    SkinPanel Skin)
 {
     /// <summary>The view as the JSON the page's open and update calls take.</summary>
     public string ToJson()
@@ -140,6 +160,7 @@ public sealed record WindowView(
             if (Bags is null) json.WriteNull("bags");
             else WriteBags(json, Bags);
 
+            WriteSkin(json, Skin);
             json.WriteEndObject();
         }
 
@@ -325,6 +346,21 @@ public sealed record WindowView(
             json.WriteString("name", item.Name);
             json.WriteNumber("count", item.Count);
             WriteText(json, "icon", item.Icon);
+            json.WriteEndObject();
+        });
+        json.WriteEndObject();
+    }
+
+    private static void WriteSkin(Utf8JsonWriter json, SkinPanel skin)
+    {
+        json.WriteStartObject("skin");
+        json.WriteNumber("chosen", skin.Chosen);
+        json.WriteBoolean("asking", skin.IsAsking);
+        WriteList(json, "options", skin.Options, option =>
+        {
+            json.WriteStartObject();
+            json.WriteNumber("id", option.Row);
+            json.WriteString("name", option.Name);
             json.WriteEndObject();
         });
         json.WriteEndObject();

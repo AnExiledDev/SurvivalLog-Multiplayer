@@ -57,6 +57,7 @@ internal sealed partial class Session : IWindowOwner
     private double _nextForget;
     private ulong? _launchHost;
     private bool _isWatchingHosts;
+    private bool _hasAskedSkin;
     private IReadOnlyList<string>? _lanAddresses;
 
     public Session(Settings settings, string version, Action<string> log)
@@ -108,6 +109,21 @@ internal sealed partial class Session : IWindowOwner
         {
             if (!isOn) _plates.Clear();
         });
+        LiveSettings.Watch(_settings.Skin, _ => SkinChanged());
+    }
+
+    private int MySkin => Skins.FromSetting(_settings.Skin.Value);
+
+    /// <summary>Shows the new skin on the next frame, to everyone in the game.</summary>
+    private void SkinChanged()
+    {
+        // The host's player list carries everyone's skin, so it goes out now instead of in up to a second.
+        if (_hosted != null) _hosted.NextFriends = 0;
+
+        if (_joined is not { } joined) return;
+
+        joined.Visiting.Session.SendSkin(MySkin);
+        joined.ShownFrom = null;
     }
 
     public void Frame(double now)
@@ -304,6 +320,7 @@ internal sealed partial class Session : IWindowOwner
     {
         _players.StopHosting();
         _plates.Clear();
+        SkinSwap.Clear();
         hosted.Game.Stop();
         hosted.Session.Move();
         hosted.MoveStarted = now;
@@ -378,8 +395,8 @@ internal sealed partial class Session : IWindowOwner
     }
 
     /// <summary>
-    /// Who is in the game, for friends' Players tab and the plates over each character: the host first, then each friend.
-    /// The host's own plates come from the same list.
+    /// Who is in the game, for friends' Players tab, the plates over each character and everyone's skin: the host
+    /// first, then each friend. The host shows plates and skins from the same list.
     /// </summary>
     private void SendRoster(Hosted hosted)
     {
@@ -387,7 +404,7 @@ internal sealed partial class Session : IWindowOwner
         var hostBody = Bodies.SavedPlayer;
         var players = new List<RosterEntry>(session.Friends.Count + 1)
         {
-            new(hosted.SteamId, PlayerName(), IsHost: true, -1, MapOf(hostBody), hostBody, PlateStats.Read(hostBody)),
+            new(hosted.SteamId, PlayerName(), IsHost: true, -1, MapOf(hostBody), hostBody, PlateStats.Read(hostBody), MySkin),
         };
 
         foreach (var friend in session.Friends)
@@ -395,11 +412,12 @@ internal sealed partial class Session : IWindowOwner
             var steamId = BothLinks.IsLan(friend.Player) ? 0 : friend.Player;
             var body = friend.HasSave ? friend.Body : 0;
 
-            players.Add(new RosterEntry(steamId, friend.Name, IsHost: false, PingMs(friend.RoundTripSeconds) ?? -1, friend.HasSave ? MapOf(body) : 0, body, PlateStats.Read(body)));
+            players.Add(new RosterEntry(steamId, friend.Name, IsHost: false, PingMs(friend.RoundTripSeconds) ?? -1, friend.HasSave ? MapOf(body) : 0, body, PlateStats.Read(body), friend.Skin));
         }
 
         session.ToEveryone(new Roster(players), isReliable: false);
         ShowPlates(Plates.ForHost(players));
+        SkinSwap.Show(Skins.ForHost(players));
     }
 
     private void ShowPlates(IReadOnlyList<Plate> plates)
@@ -419,6 +437,7 @@ internal sealed partial class Session : IWindowOwner
         _hosted = null;
         _players.StopHosting();
         _plates.Clear();
+        SkinSwap.Clear();
 
         // Steam's link stays open: closing it would drop the goodbyes still waiting to go out.
         hosted.Run.Stop();
@@ -592,12 +611,27 @@ internal sealed partial class Session : IWindowOwner
         {
             joined.WasPlaying = true;
             joined.RejoinUntil = null;
+            SendSkinOnJoin(session);
         }
 
         RememberHost(joined, session);
-        ShowFriendPlates(joined, session);
+        ShowFromRoster(joined, session);
 
         if (session.World.TakeItemsTaken() is { } taken) Tell(ToastKind.Warning, Text.T("The host took items from your bag", "主机从你的背包里拿走了物品"), ShownNames.Items(taken.Items));
+    }
+
+    /// <summary>
+    /// Tells the host this player's skin. The first time they join a friend since the game started, with the skin
+    /// setting on Ask, the Skin tab opens so they can pick one.
+    /// </summary>
+    private void SendSkinOnJoin(FriendSession session)
+    {
+        session.SendSkin(MySkin);
+
+        if (_hasAskedSkin || !Skins.IsAsking(_settings.Skin.Value)) return;
+
+        _hasAskedSkin = true;
+        _window.Open(WindowTab.Skin);
     }
 
     /// <summary>Puts the host at the top of the recent list, under the name from the player list once it has come.</summary>
@@ -611,13 +645,14 @@ internal sealed partial class Session : IWindowOwner
         _recent.Add(joined.Target.Recent(name));
     }
 
-    /// <summary>Puts plates over the other players each time a new player list comes from the host, once a second.</summary>
-    private void ShowFriendPlates(Joined joined, FriendSession session)
+    /// <summary>Puts plates over the other players and shows everyone's skin each time a new player list comes from the host, once a second.</summary>
+    private void ShowFromRoster(Joined joined, FriendSession session)
     {
-        if (session.Roster is not { } roster || ReferenceEquals(roster, joined.PlatesFrom)) return;
+        if (session.Roster is not { } roster || ReferenceEquals(roster, joined.ShownFrom)) return;
 
-        joined.PlatesFrom = roster;
+        joined.ShownFrom = roster;
         ShowPlates(Plates.ForFriend(roster, session.Body, PingMs(session.RoundTripSeconds), joined.Game.LocalOf));
+        SkinSwap.Show(Skins.ForFriend(roster, session.Body, MySkin, joined.Game.LocalOf));
     }
 
     private void Leave()
@@ -640,6 +675,7 @@ internal sealed partial class Session : IWindowOwner
         _isForgetDue = true;
         _players.StopJoining();
         _plates.Clear();
+        SkinSwap.Clear();
 
         var isOpening = joined.Game.IsOpening;
 
@@ -1021,8 +1057,8 @@ internal sealed partial class Session : IWindowOwner
         /// <summary>When this join is a try at getting back in after a drop: the time to give up.</summary>
         public double? RejoinUntil { get; set; }
 
-        /// <summary>The player list the plates were last put up from.</summary>
-        public IReadOnlyList<RosterEntry>? PlatesFrom { get; set; }
+        /// <summary>The player list the plates and skins were last shown from, or null to show them again on the next frame.</summary>
+        public IReadOnlyList<RosterEntry>? ShownFrom { get; set; }
     }
 
     private sealed class Following

@@ -27,6 +27,8 @@ The **Players** tab shows everyone in the game, where they are and their ping. I
 
 The host's **Bags** tab gets items back from a friend's bag, for example when they left with the loot. It lists every friend who played in this world, even ones who aren't playing now. Pick a friend, pick where the items go (your bag or a box at home), then click an item to take it, or press **Take all**. A friend who is playing sees what you took right away. Anyone else sees a list of it the next time they join. Like anything else in a run, it only sticks once you save.
 
+The **Skin** tab picks how everyone sees your character. There are 16 people from the game to pick from, like the Veteran or the Police Officer, and **Normal** keeps the look your character has. The tab opens by itself the first time you join a friend after starting the game. Pick one, or close the window to keep your look. Your pick is saved in the `Skin` setting, and setting it to `Normal` stops the tab from opening by itself. A skin only shows while you host or play in a friend's world. You pick a whole character, so clothes and hair can't be changed on their own.
+
 How it works:
 
 - The host's game runs the world: time, weather, zombies, loot, and the result of everything anyone does.

@@ -12,7 +12,7 @@ namespace Multiplayer;
 public sealed class Plugin : BasePlugin
 {
     internal const string Guid = "com.dev.survivallog.multiplayer";
-    private const string Version = "0.11.0";
+    private const string Version = "0.12.0";
 
     /// <summary>Exiled's Toolkit: menu buttons, messages, hooks, the log and live settings come from it.</summary>
     private const string ToolkitGuid = "com.dev.survivallog.exiledtoolkit";
@@ -38,6 +38,7 @@ public sealed class Plugin : BasePlugin
         ShowRelay.Apply(hooks);
         FriendGame.Apply(hooks);
         Saves.Apply(hooks);
+        SkinSwap.Apply(hooks, log.Write);
         log.Write($"{ShowRelay.Hooked} of {ShowRelay.HookCount} animation hooks in; hosting {(HostGame.CanHost ? "can" : "can't")} start");
 
         var session = new Session(Settings.Bind(Config), Version, log.Write);

@@ -28,6 +28,7 @@
     <Reference Include="$(Interop)\MemoryPack.Core.dll" Private="false" />
     <Reference Include="$(Interop)\Il2Cppmscorlib.dll" Private="false" />
     <Reference Include="$(Interop)\Il2CppSystem.Core.dll" Private="false" />
+    <Reference Include="$(Interop)\UnityEngine.AnimationModule.dll" Private="false" />
     <Reference Include="$(Interop)\UnityEngine.CoreModule.dll" Private="false" />
     <Reference Include="$(Interop)\UnityEngine.IMGUIModule.dll" Private="false" />
     <Reference Include="$(Interop)\UnityEngine.InputLegacyModule.dll" Private="false" />
@@ -41,6 +42,7 @@
   <ItemGroup>
     <EmbeddedResource Include="page.js" LogicalName="Multiplayer.page.js" />
     <EmbeddedResource Include="Icons\*.rgba" LogicalName="Multiplayer.Icons.%(Filename).rgba" />
+    <EmbeddedResource Include="Skins\*.png" LogicalName="Multiplayer.Skins.%(Filename).png" />
   </ItemGroup>
 
   <!--

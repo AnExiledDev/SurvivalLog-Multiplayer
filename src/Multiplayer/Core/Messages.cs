@@ -67,10 +67,10 @@ public sealed record Roster(IReadOnlyList<RosterEntry> Players) : Message;
 /// <summary>
 /// One player in the game: their Steam id (0 when they aren't on Steam), their name, the host's round trip to them in
 /// milliseconds (-1 when not known yet, and for the host), the map their character is on (0 while they still join),
-/// their character's agent id on the host (0 when there is none yet), and how that character is doing (null when the
-/// host couldn't read it).
+/// their character's agent id on the host (0 when there is none yet), how that character is doing (null when the
+/// host couldn't read it), and the look they picked (a row of <see cref="Skins.All"/>, or <see cref="Skins.Normal"/>).
 /// </summary>
-public readonly record struct RosterEntry(ulong Player, string Name, bool IsHost, int PingMs, int Map, long Body = 0, PlayerStats? Stats = null);
+public readonly record struct RosterEntry(ulong Player, string Name, bool IsHost, int PingMs, int Map, long Body = 0, PlayerStats? Stats = null, int Skin = Skins.Normal);
 
 /// <summary>A character's four HUD bars and how many stacks of items are in their bag, as the plate over them shows.</summary>
 public sealed record PlayerStats(StatBar Satiety, StatBar Morale, StatBar Stamina, StatBar Vitality, int BagItems);
@@ -227,6 +227,9 @@ public readonly record struct GameSpeed(int Level, float Scale, bool IsWorldPaus
 
 /// <summary>A friend pressing a speed button or the pause key, for the host to do the same.</summary>
 public sealed record SpeedRequest(int Level) : Message;
+
+/// <summary>The look a friend picked for their character, sent when they start playing and each time they change it.</summary>
+public sealed record SkinPick(int Skin) : Message;
 
 /// <summary>
 /// The end of day log the host's game opened, with what the game showed in it, so a friend's copy can show the same

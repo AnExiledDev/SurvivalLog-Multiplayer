@@ -8,10 +8,10 @@ public class WindowViewTests
 {
     private const ulong SteamFriend = 76561198000000001;
 
-    private static WindowView View(PublicAddress? address = null, BagsPanel? bags = null) => new(
+    private static WindowView View(PublicAddress? address = null, BagsPanel? bags = null, string skin = "Ask", bool isChinese = false) => new(
         WindowTab.Players,
         WindowRole.Hosting,
-        IsChinese: false,
+        isChinese,
         Hotkey: "None",
         new HostPanel(true, null, 27960, new[] { "192.168.1.20:27960" }, address ?? new PublicAddress.Hidden(), "pw \"quoted\"", HasSteam: true, Friends: 1, MostFriends: 3),
         new JoinPanel("", "Ann", new RecentHost[0], HasSteam: true, new SteamHostRow[0], null, null),
@@ -19,7 +19,8 @@ public class WindowViewTests
         {
             new PlayerRow(SteamFriend, "Bo", IsHost: false, IsMe: false, PingMs: 48, "Home", PlayerState.Playing, 1, null, null),
         },
-        bags);
+        bags,
+        SkinPanel.For(skin, isChinese));
 
     [Fact]
     public void A_Steam_id_reaches_the_page_exactly()
@@ -67,5 +68,38 @@ public class WindowViewTests
 
         Assert.Equal("k1", item.GetProperty("key").GetString());
         Assert.Equal("saved", host.RootElement.GetProperty("bags").GetProperty("friends")[0].GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public void The_Skin_tab_asks_while_the_setting_says_ask_and_nothing_is_picked_yet()
+    {
+        using var json = JsonDocument.Parse(View(skin: "Ask").ToJson());
+        var skin = json.RootElement.GetProperty("skin");
+
+        Assert.True(skin.GetProperty("asking").GetBoolean());
+        Assert.Equal(Skins.Normal, skin.GetProperty("chosen").GetInt32());
+    }
+
+    [Fact]
+    public void The_Skin_tab_marks_the_picked_skin_and_stops_asking()
+    {
+        using var json = JsonDocument.Parse(View(skin: "Veteran").ToJson());
+        var skin = json.RootElement.GetProperty("skin");
+
+        Assert.False(skin.GetProperty("asking").GetBoolean());
+        Assert.Equal(1004, skin.GetProperty("chosen").GetInt32());
+    }
+
+    [Fact]
+    public void The_Skin_tab_lists_every_skin_by_row_in_the_player_s_language()
+    {
+        using var english = JsonDocument.Parse(View().ToJson());
+        using var chinese = JsonDocument.Parse(View(isChinese: true).ToJson());
+        var options = english.RootElement.GetProperty("skin").GetProperty("options").EnumerateArray().ToList();
+        var veteran = chinese.RootElement.GetProperty("skin").GetProperty("options").EnumerateArray().Single(option => option.GetProperty("id").GetInt32() == 1004);
+
+        Assert.Equal(Skins.All.Select(s => s.Row), options.Select(option => option.GetProperty("id").GetInt32()));
+        Assert.Equal(Skins.All.Select(s => s.English), options.Select(option => option.GetProperty("name").GetString()));
+        Assert.Equal("退伍军人", veteran.GetProperty("name").GetString());
     }
 }

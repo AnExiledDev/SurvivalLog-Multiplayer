@@ -963,6 +963,42 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void A_friend_s_skin_pick_is_kept_for_the_player_list()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Heard(Ann, Bytes(new SkinPick(1004)), now: 1000);
+
+        Assert.Equal(1004, host.Friends.Single().Skin);
+    }
+
+    [Fact]
+    public void A_friend_going_back_to_normal_drops_their_skin()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Heard(Ann, Bytes(new SkinPick(1004)), now: 1000);
+
+        host.Heard(Ann, Bytes(new SkinPick(Skins.Normal)), now: 1001);
+
+        Assert.Equal(Skins.Normal, host.Friends.Single().Skin);
+    }
+
+    [Fact]
+    public void A_skin_this_copy_does_not_have_leaves_the_friend_looking_normal_and_says_so()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.Heard(Ann, Bytes(new SkinPick(1004)), now: 1000);
+
+        host.Heard(Ann, Bytes(new SkinPick(2)), now: 1001);
+
+        Assert.Equal(Skins.Normal, host.Friends.Single().Skin);
+        Assert.Contains(_log, line => line.Contains("Ann") && line.Contains("skin 2"));
+    }
+
+    [Fact]
     public void A_speed_button_from_a_friend_still_getting_the_save_is_ignored()
     {
         var host = Host();

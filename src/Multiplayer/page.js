@@ -22,8 +22,9 @@
   const TEXT = {
     en: {
       brand: 'Multiplayer', brandSub: 'Play together',
-      tabHost: 'Host', tabJoin: 'Join', tabPlayers: 'Players', tabBags: 'Bags',
+      tabHost: 'Host', tabJoin: 'Join', tabPlayers: 'Players', tabBags: 'Bags', tabSkin: 'Skin',
       subHost: 'Open your world to friends.', subJoin: 'Play in a friend\'s world.', subPlayers: 'Everyone in this game.', subBags: 'Get items back from friends\' bags.',
+      subSkin: 'How everyone sees your character while you host or play in a friend\'s world.',
       alone: 'Not connected', aloneSub: 'Host or join to play together',
       hosting: 'Hosting', hostingSub: '{n} of {m} friends',
       joining: 'Joining', joined: 'Playing together', joinedSub: 'In {host}\'s world',
@@ -66,11 +67,14 @@
       sendTo: 'Send to', takeAll: 'Take all', take: 'Take',
       pickFriend: 'Pick a friend to see their bag.', emptyBag: 'Their bag is empty.',
       noteOnline: 'They see what you took right away.', noteAway: 'They see a list of what you took the next time they join.',
+      skinAsk: 'Pick how your character looks. You can change it here any time.',
+      skinNormal: 'Normal', skinNormalSub: 'Your own character',
     },
     zh: {
       brand: '多人联机', brandSub: '一起玩',
-      tabHost: '开主机', tabJoin: '加入', tabPlayers: '玩家', tabBags: '背包',
+      tabHost: '开主机', tabJoin: '加入', tabPlayers: '玩家', tabBags: '背包', tabSkin: '外观',
       subHost: '让朋友进入你的世界。', subJoin: '进入朋友的世界。', subPlayers: '这局游戏里的所有人。', subBags: '从朋友的背包里取回物品。',
+      subSkin: '你开主机或在朋友的世界里玩时，所有人看到的你的角色样子。',
       alone: '未连接', aloneSub: '开主机或加入，一起玩',
       hosting: '正在开主机', hostingSub: '{n}/{m} 位朋友',
       joining: '加入中', joined: '联机中', joinedSub: '在 {host} 的世界',
@@ -113,6 +117,8 @@
       sendTo: '放到', takeAll: '全部取出', take: '取出',
       pickFriend: '选择一位朋友查看背包。', emptyBag: '背包是空的。',
       noteOnline: '对方会立刻看到你取走了什么。', noteAway: '对方下次加入时会看到你取走的物品清单。',
+      skinAsk: '选择你的角色外观。之后随时可以在这里更改。',
+      skinNormal: '原样', skinNormalSub: '你自己的角色',
     },
   };
 
@@ -142,6 +148,7 @@
     user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
     box: svg('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>'),
     steam: svg('<circle cx="12" cy="12" r="9"/><circle cx="15" cy="10" r="2.5"/><path d="M3.5 14.5l6 2.5M9.5 17a2 2 0 1 0 0-.1"/>'),
+    shirt: svg('<path d="M9 3L3 6.5l2 4.5 3-1.2V21h8V9.8l3 1.2 2-4.5L15 3a3 3 0 0 1-6 0z"/>'),
   };
 
   // ---------- look ----------
@@ -436,6 +443,21 @@ button { font: inherit; }
 .bag-note { display: flex; align-items: center; gap: 10px; margin-top: 18px; font-size: 14px; color: var(--faint); }
 .bag-note svg { flex: none; width: 17px; height: 17px; }
 
+/* skins */
+.skin-ask { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; padding: 14px 18px; border-radius: 13px; background: rgba(244, 184, 71, .08); border: 1px solid rgba(244, 184, 71, .32); color: #ffd98f; font-size: 16px; font-weight: 600; }
+.skin-ask svg { flex: none; width: 20px; height: 20px; }
+.skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px; }
+.skin { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 10px; border-radius: 16px; border: 1px solid var(--line); background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, .07), rgba(0, 0, 0, .16) 72%); color: var(--text); cursor: pointer; transition: transform .12s, border-color .12s, background .12s; }
+.skin:hover { transform: translateY(-2px); border-color: rgba(244, 184, 71, .55); }
+.skin.on { border-color: var(--amber); background: rgba(244, 184, 71, .1); box-shadow: 0 0 0 3px rgba(244, 184, 71, .16); }
+.sk-img { display: grid; place-items: center; width: 104px; height: 104px; border-radius: 13px; overflow: hidden; background: rgba(0, 0, 0, .28); }
+.sk-img img { width: 100%; height: 100%; object-fit: cover; }
+.sk-img svg { width: 48px; height: 48px; color: var(--faint); }
+.sk-name { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; font-size: 14px; font-weight: 600; line-height: 1.3; text-align: center; color: var(--dim); }
+.skin.on .sk-name { color: var(--text); }
+.sk-tick { position: absolute; top: 7px; right: 7px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--amber); color: #1d1404; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+.sk-tick svg { width: 16px; height: 16px; }
+
 /* empty states and the notice */
 .empty { display: flex; flex-direction: column; align-items: center; padding: 64px 20px; text-align: center; color: var(--dim); }
 .empty .big-ico { display: grid; place-items: center; width: 92px; height: 92px; margin-bottom: 20px; border-radius: 28px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); color: var(--faint); }
@@ -475,6 +497,8 @@ button { font: inherit; }
     tab: 'host',
     isOpen: false,
     avatars: {},
+    // Each skin's picture by row, sent once after the Skin tab opens.
+    skinPics: {},
     // What the player typed and hasn't sent yet, by field. A box keeps it until the plugin's view says the same.
     drafts: {},
     // The address just copied, which shows a tick for a moment.
@@ -522,6 +546,8 @@ button { font: inherit; }
 
     if (view.bags) tabs.push({ id: 'bags', icon: ICON.bags, label: t('tabBags'), count: view.bags.friends.filter((f) => f.items > 0).length });
 
+    tabs.push({ id: 'skin', icon: ICON.shirt, label: t('tabSkin') });
+
     return `<div class="brand">${ICON.host}<div><b>${esc(t('brand'))}</b><span>${esc(t('brandSub'))}</span></div></div>
 ${status(view)}
 <div class="tabs">${tabs.map((tab) => `<button class="tab${tab.id === state.tab ? ' on' : ''}" data-act="tab" data-tab="${tab.id}">${tab.icon}<span>${esc(tab.label)}</span>${tab.count ? `<em>${tab.count}</em>` : ''}</button>`).join('')}</div>
@@ -542,7 +568,7 @@ ${status(view)}
   }
 
   function head(view) {
-    const titles = { host: ['tabHost', 'subHost'], join: ['tabJoin', 'subJoin'], players: ['tabPlayers', 'subPlayers'], bags: ['tabBags', 'subBags'] }[state.tab];
+    const titles = { host: ['tabHost', 'subHost'], join: ['tabJoin', 'subJoin'], players: ['tabPlayers', 'subPlayers'], bags: ['tabBags', 'subBags'], skin: ['tabSkin', 'subSkin'] }[state.tab];
     const canInvite = state.tab === 'players' && view.role === 'hosting' && view.host.steam;
 
     return `<div><h1>${esc(t(titles[0]))}</h1><p>${esc(t(titles[1]))}</p></div>${canInvite ? `<button class="btn blue" data-act="invite">${ICON.send}${esc(t('invite'))}</button>` : ''}`;
@@ -553,6 +579,7 @@ ${status(view)}
       case 'join': return joinTab(view);
       case 'players': return playersTab(view);
       case 'bags': return bagsTab(view);
+      case 'skin': return skinTab(view.skin);
       default: return hostTab(view);
     }
   }
@@ -822,6 +849,23 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
     return state.target;
   }
 
+  // ---------- skin ----------
+  // While the setting is on Ask nothing is picked yet, so no card is marked.
+  function skinTab(skin) {
+    const chosen = skin.asking ? null : skin.chosen;
+    const normal = { id: 0, name: t('skinNormal'), sub: t('skinNormalSub') };
+
+    return `${skin.asking ? `<div class="skin-ask">${ICON.shirt}<span>${esc(t('skinAsk'))}</span></div>` : ''}
+<div class="skins">${[normal].concat(skin.options).map((option) => skinCard(option, option.id === chosen)).join('')}</div>`;
+  }
+
+  function skinCard(option, isChosen) {
+    const url = state.skinPics[option.id];
+    const picture = url ? `<img src="${esc(url)}" alt="">` : option.id ? '' : ICON.user;
+
+    return `<button class="skin${isChosen ? ' on' : ''}" data-act="skin" data-id="${option.id}" data-mk="sk-${option.id}" title="${esc(option.sub || option.name)}"><div class="sk-img">${picture}</div><span class="sk-name">${esc(option.name)}</span>${isChosen ? `<span class="sk-tick">${ICON.check}</span>` : ''}</button>`;
+  }
+
   // ---------- small parts ----------
   function empty(icon, title, text) {
     return `<div class="empty"><div class="big-ico">${icon}</div><b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}</div>`;
@@ -979,6 +1023,7 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
     target: (el) => { state.target = el.dataset.owner; render(); },
     take: (el) => { if (state.target) send('take', el.dataset.item, state.target); },
     takeall: () => { if (state.target) send('takeall', state.target); },
+    skin: (el) => send('skin', el.dataset.id),
   };
 
   function showTab(tab) {
@@ -1161,6 +1206,12 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
     avatar(id, url) {
       state.avatars[id] = url;
       if (state.isOpen) render();
+    },
+    // All the pictures come in the same frame, so they draw once after the last one.
+    skinPic(id, url) {
+      state.skinPics[id] = url;
+      clearTimeout(timers.skinPics);
+      if (state.isOpen) timers.skinPics = setTimeout(render, 20);
     },
     pasted(text) {
       state.drafts.address = String(text || '').trim();

@@ -572,6 +572,31 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void A_skin_pick_goes_to_the_host_on_the_reliable_channel_once_playing()
+    {
+        var friend = Playing(Ask());
+        _link.Take();
+
+        friend.SendSkin(1004);
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(new SkinPick(1004), sent.Message);
+        Assert.True(sent.IsReliable);
+    }
+
+    [Fact]
+    public void A_skin_pick_before_the_world_is_ready_is_not_sent()
+    {
+        var friend = Ask();
+        Receive(friend, SaveBytes);
+        _link.Take();
+
+        friend.SendSkin(1004);
+
+        Assert.Empty(_link.Sent);
+    }
+
+    [Fact]
     public void The_host_sharing_its_screens_is_kept_even_when_it_says_so_while_the_save_loads()
     {
         var friend = Ask();
