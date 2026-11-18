@@ -116,6 +116,12 @@ dotnet test tests/Multiplayer.Tests
 
 The tests marked `GameBuild` also check the mod's list of furniture screens against the game's `HotUpdate.dll`. They look for it in a `game-ref\BepInEx\interop` folder above the repo, a copy of the game's `BepInEx\interop` folder. Without one, leave them out with `--filter Category!=GameBuild`.
 
+## Feedback and bug reports
+
+Found a bug or have an idea? Come say hi in the [unofficial modding Discord for Survival Log](https://discord.gg/pDrQtqbZgb). When reporting a bug, attach `BepInEx\LogOutput.log`.
+
+To reach me directly, message `exiled.dev` on Discord. You can find me in the [unofficial modding Discord](https://discord.gg/pDrQtqbZgb) and the [official Survival Log Discord](https://discord.gg/MZGg4gQAUe). I'm also on X as [@AnExiledDev](https://x.com/AnExiledDev).
+
 ## License
 
 MIT. Copyright (c) 2026 AnExiledDev. See [LICENSE](LICENSE).
