@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BepInEx.Unity.IL2CPP.Hook;
+using ExiledToolkit;
 using ExiledToolkit.Game;
 using GameCore.HotUpdate;
 using GameCore.HotUpdate.Battle.Logic;
@@ -759,6 +760,7 @@ internal sealed unsafe class HostBus : IBusListener
             }
 
             _runNodeDetour = INativeDetour.CreateAndApply(runNode, RunNodeHook, out _runNode);
+            Claims.Hooked(Plugin.Guid, typeof(BTEffectManager), nameof(BTEffectManager.RunBtNode));
             log("hooked BTEffectManager.RunBtNode");
 
             return true;

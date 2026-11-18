@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BepInEx.Unity.IL2CPP.Hook;
+using ExiledToolkit;
 using ExiledToolkit.Game;
 using ExiledToolkit.Kit;
 using GameCore.HotUpdate;
@@ -221,7 +222,8 @@ internal static unsafe class BusTap
     /// <summary>
     /// Hooks where the game adds a listener, so new ones are tapped too, and where it copies a key's listeners to call
     /// them, which happens once for each event raised. That one runs for every event in the game, so it is a native
-    /// hook: a Harmony hook there would make an object for the dispatcher on every event.
+    /// hook: a Harmony hook there would make an object for the dispatcher on every event. The native hook is reported
+    /// to Mod Manager, so its code check knows the hook is this mod's.
     /// </summary>
     private static bool HookDispatcher(Action<string> log)
     {
@@ -247,6 +249,7 @@ internal static unsafe class BusTap
             else
             {
                 _snapshotDetour = INativeDetour.CreateAndApply(snapshot, SnapshotHook, out _snapshotOf);
+                Claims.Hooked(Plugin.Guid, typeof(EventDispatcher), nameof(EventDispatcher.GetSnapshotByKey));
                 CountsRaises = true;
                 log("hooked EventDispatcher.GetSnapshotByKey");
             }

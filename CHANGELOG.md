@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.5
+
+- Mod Manager's Conflicts tab can now see what Multiplayer changes in the game, like the game code it hooks directly, so it can show when another mod hooks the same code.
+- Now needs Exiled's Toolkit 0.25.0 or newer.
+- Made for Survival Log 1.1.21271.
+
 ## 0.10.4
 
 - Everyone now shares the host's gold. Anyone's loan, reward or purchase changes it, and every player sees the same number. Bags are still each player's own.
