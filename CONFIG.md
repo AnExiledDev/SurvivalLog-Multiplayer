@@ -16,6 +16,8 @@ Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created t
 | `Name` | blank | The name the host sees for you. Blank uses your Steam name, or your Windows user name without Steam. The host keeps your character under this name, so joining again with the same name gets the same character back. Up to 32 letters. |
 | `ShareScreens` | `true` | Lets you use screens, storage and furniture in the host's game the way the host does, with each screen showing on your PC. The host has the setting too: when it's off on either side, a friend's screens stay closed and they get a message instead. A change applies right away. |
 | `Rejoin` | `true` | When the connection to the host drops while you play, your game joins again by itself for up to a minute. Leaving, a kick or the host closing their game never rejoins. A change applies right away. |
+| `NamePlates` | `true` | Shows a plate over each other player's character with their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping. Satiety, Morale, Stamina or Life turns red at 20% or less. The ping turns yellow at 120 ms and red at 250 ms. A change applies right away. |
+| `NamePlateSize` | `100` | How big the plates over other players' characters are, in percent of the normal size. A change applies right away. Any value from `50` to `200`. |
 
 ## Hosting
 
@@ -49,6 +51,8 @@ Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created t
 | `Name` | 空 | 主机看到的你的名字。留空则使用 Steam 名字，没有 Steam 时使用 Windows 用户名。主机按这个名字保留你的角色，用同一个名字再次加入会拿回同一个角色。最多 32 个字。 |
 | `ShareScreens` | `true` | 让你像主机一样使用主机游戏里的界面、储物和家具，界面显示在你自己的电脑上。主机也有这个设置：任何一方关闭后，朋友的界面不会打开，改为显示一条提示。修改会立刻生效。 |
 | `Rejoin` | `true` | 游戏中与主机的连接断开后，在一分钟内自动重新加入。自己离开、被踢出或主机关闭游戏时不会重新加入。修改会立刻生效。 |
+| `NamePlates` | `true` | 在其他玩家的角色头顶显示一块名牌，上面有名字、「饱腹」「心态」「精力」「生命」、背包里的物品数量和延迟。这四项降到 20% 或更低时会变红。延迟到 120 毫秒变黄，到 250 毫秒变红。修改会立刻生效。 |
+| `NamePlateSize` | `100` | 其他玩家头顶名牌的大小，为正常大小的百分比。修改会立刻生效。可以是 `50` 到 `200` 之间的任意值。 |
 
 ## 开主机
 

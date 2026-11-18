@@ -198,6 +198,9 @@ internal sealed class FriendGame : IFriendGame
     /// <summary>The world the host's save opened in here, or zero before it opened.</summary>
     public IntPtr World => _world;
 
+    /// <summary>The id this copy has for the host's agent <paramref name="host"/>, or null when it has none yet.</summary>
+    public long? LocalOf(long host) => _ids.Local(host);
+
     /// <summary>The host's save was handed to the game here and hasn't finished opening.</summary>
     public bool IsOpening => _isLoading;
 

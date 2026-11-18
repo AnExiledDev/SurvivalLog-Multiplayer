@@ -46,6 +46,7 @@ internal sealed partial class Session : IWindowOwner
     private readonly RecentHostsFile _recent;
     private readonly BagAccess _bags;
     private readonly MultiplayerWindow _window;
+    private readonly PlayerPlates _plates;
     private Hosted? _hosted;
     private Joined? _joined;
     private Following? _following;
@@ -69,6 +70,7 @@ internal sealed partial class Session : IWindowOwner
         _recent = new RecentHostsFile(log);
         _bags = new BagAccess(log);
         _window = new MultiplayerWindow(this, log);
+        _plates = new PlayerPlates(log);
         _launchHost = LaunchJoin.Find(Environment.GetCommandLineArgs());
 
         if (_launchHost is { } host) log($"Started from a Steam invite to {host}");
@@ -102,6 +104,10 @@ internal sealed partial class Session : IWindowOwner
             if (_hosted != null) _hosted.Session.Password = password.Trim();
         });
         LiveSettings.Watch(_settings.WindowKey, key => _window.Key = key);
+        LiveSettings.Watch(_settings.NamePlates, isOn =>
+        {
+            if (!isOn) _plates.Clear();
+        });
     }
 
     public void Frame(double now)
@@ -297,6 +303,7 @@ internal sealed partial class Session : IWindowOwner
     private void StartMoving(Hosted hosted, double now)
     {
         _players.StopHosting();
+        _plates.Clear();
         hosted.Game.Stop();
         hosted.Session.Move();
         hosted.MoveStarted = now;
@@ -370,23 +377,35 @@ internal sealed partial class Session : IWindowOwner
         if (taken.Count > 0) session.ToFriend(friend.Body, new ItemsTaken(taken));
     }
 
-    /// <summary>Who is in the game, for friends' Players tab: the host first, then each friend.</summary>
+    /// <summary>
+    /// Who is in the game, for friends' Players tab and the plates over each character: the host first, then each friend.
+    /// The host's own plates come from the same list.
+    /// </summary>
     private void SendRoster(Hosted hosted)
     {
         var session = hosted.Session;
+        var hostBody = Bodies.SavedPlayer;
         var players = new List<RosterEntry>(session.Friends.Count + 1)
         {
-            new(hosted.SteamId, PlayerName(), IsHost: true, -1, MapOf(Bodies.SavedPlayer)),
+            new(hosted.SteamId, PlayerName(), IsHost: true, -1, MapOf(hostBody), hostBody, PlateStats.Read(hostBody)),
         };
 
         foreach (var friend in session.Friends)
         {
             var steamId = BothLinks.IsLan(friend.Player) ? 0 : friend.Player;
+            var body = friend.HasSave ? friend.Body : 0;
 
-            players.Add(new RosterEntry(steamId, friend.Name, IsHost: false, PingMs(friend.RoundTripSeconds) ?? -1, friend.HasSave ? MapOf(friend.Body) : 0));
+            players.Add(new RosterEntry(steamId, friend.Name, IsHost: false, PingMs(friend.RoundTripSeconds) ?? -1, friend.HasSave ? MapOf(body) : 0, body, PlateStats.Read(body)));
         }
 
         session.ToEveryone(new Roster(players), isReliable: false);
+        ShowPlates(Plates.ForHost(players));
+    }
+
+    private void ShowPlates(IReadOnlyList<Plate> plates)
+    {
+        if (_settings.NamePlates.Value) _plates.Show(plates, _settings.NamePlateSize.Value);
+        else _plates.Clear();
     }
 
     private static int MapOf(long body) => body != 0 && Game.World?._AgentManager?.GetAgent(body) is { } agent ? Game.MapOf(agent) : -1;
@@ -399,6 +418,7 @@ internal sealed partial class Session : IWindowOwner
 
         _hosted = null;
         _players.StopHosting();
+        _plates.Clear();
 
         // Steam's link stays open: closing it would drop the goodbyes still waiting to go out.
         hosted.Run.Stop();
@@ -575,6 +595,7 @@ internal sealed partial class Session : IWindowOwner
         }
 
         RememberHost(joined, session);
+        ShowFriendPlates(joined, session);
 
         if (session.World.TakeItemsTaken() is { } taken) Tell(ToastKind.Warning, Text.T("The host took items from your bag", "主机从你的背包里拿走了物品"), ShownNames.Items(taken.Items));
     }
@@ -588,6 +609,15 @@ internal sealed partial class Session : IWindowOwner
 
         joined.SavedRecentName = name;
         _recent.Add(joined.Target.Recent(name));
+    }
+
+    /// <summary>Puts plates over the other players each time a new player list comes from the host, once a second.</summary>
+    private void ShowFriendPlates(Joined joined, FriendSession session)
+    {
+        if (session.Roster is not { } roster || ReferenceEquals(roster, joined.PlatesFrom)) return;
+
+        joined.PlatesFrom = roster;
+        ShowPlates(Plates.ForFriend(roster, session.Body, PingMs(session.RoundTripSeconds), joined.Game.LocalOf));
     }
 
     private void Leave()
@@ -609,6 +639,7 @@ internal sealed partial class Session : IWindowOwner
         _joined = null;
         _isForgetDue = true;
         _players.StopJoining();
+        _plates.Clear();
 
         var isOpening = joined.Game.IsOpening;
 
@@ -989,6 +1020,9 @@ internal sealed partial class Session : IWindowOwner
 
         /// <summary>When this join is a try at getting back in after a drop: the time to give up.</summary>
         public double? RejoinUntil { get; set; }
+
+        /// <summary>The player list the plates were last put up from.</summary>
+        public IReadOnlyList<RosterEntry>? PlatesFrom { get; set; }
     }
 
     private sealed class Following

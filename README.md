@@ -39,6 +39,7 @@ How it works:
 - Each player has their own bag, but everyone shares the host's gold. Anyone's loan, reward or purchase changes it, and everyone sees the same number. The vehicle's trunk is shared too, so anyone can put things in or take them out.
 - Friends see the host's furniture at work, like cooking bars, plant growth and the icons over a stove or a bed.
 - Everyone hears the sounds of each other's actions, louder the closer they are.
+- A plate over each other player's character shows their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping. Satiety, Morale, Stamina or Life turns red at 20% or less. The ping turns yellow at 120 ms and red at 250 ms. Over the host, the ping is your own ping to the host. The plates update once a second. `NamePlates` turns them off and `NamePlateSize` changes their size.
 - When the host's game unlocks something, like the map or power, it unlocks for everyone.
 - Toasts from other mods that use Exiled's Toolkit show on the screen of the player whose action made them.
 - Anyone can start a trip or head home, and everyone goes. When the host's run closes for a trip, the way home or another save, friends go back to the title and join again by themselves once the new run has loaded.
@@ -125,3 +126,5 @@ To reach me directly, message `exiled.dev` on Discord. You can find me in the [u
 ## License
 
 MIT. Copyright (c) 2026 AnExiledDev. See [LICENSE](LICENSE).
+
+The icons on the plates over each player are from Microsoft's [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), under the MIT license. See [src/Multiplayer/Icons/source/LICENSE](src/Multiplayer/Icons/source/LICENSE).

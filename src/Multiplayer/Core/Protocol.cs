@@ -113,8 +113,8 @@ public static class Protocol
     /// <summary>The fewest bytes one taken item takes: two numbers.</summary>
     private const int LeastTakenBytes = 2;
 
-    /// <summary>The fewest bytes one roster entry takes: a Steam id, an empty name, a flag and two numbers.</summary>
-    private const int LeastRosterBytes = 5;
+    /// <summary>The fewest bytes one roster entry takes: a Steam id, an empty name, a flag, three numbers and the no-stats flag.</summary>
+    private const int LeastRosterBytes = 7;
 
     public static byte[] Encode(Message message)
     {
@@ -479,7 +479,24 @@ public static class Protocol
             wire.Bool(player.IsHost);
             wire.VarInt(player.PingMs);
             wire.VarInt(player.Map);
+            wire.VarInt(player.Body);
+            WriteStats(wire, player.Stats);
         }
+    }
+
+    private static void WriteStats(WireWriter wire, PlayerStats? stats)
+    {
+        wire.Bool(stats is not null);
+
+        if (stats is null) return;
+
+        foreach (var bar in new[] { stats.Satiety, stats.Morale, stats.Stamina, stats.Vitality })
+        {
+            wire.VarInt(bar.Now);
+            wire.VarInt(bar.Max);
+        }
+
+        wire.VarInt(stats.BagItems);
     }
 
     private static List<RosterEntry> ReadRoster(WireReader wire)
@@ -487,9 +504,18 @@ public static class Protocol
         var count = wire.Items(LeastRosterBytes);
         var players = new List<RosterEntry>(count);
 
-        for (var i = 0; i < count; i++) players.Add(new RosterEntry(wire.VarUInt(), wire.String(), wire.Bool(), wire.Int(), wire.Int()));
+        for (var i = 0; i < count; i++) players.Add(new RosterEntry(wire.VarUInt(), wire.String(), wire.Bool(), wire.Int(), wire.Int(), wire.VarInt(), ReadStats(wire)));
 
         return players;
+    }
+
+    private static PlayerStats? ReadStats(WireReader wire)
+    {
+        if (!wire.Bool()) return null;
+
+        StatBar Bar() => new(wire.Int(), wire.Int());
+
+        return new PlayerStats(Bar(), Bar(), Bar(), Bar(), wire.Int());
     }
 
     private static void WriteDailyLog(WireWriter wire, DailyLog log)

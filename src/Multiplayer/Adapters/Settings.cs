@@ -24,6 +24,13 @@ internal sealed class Settings
         Rejoin = config.Bind("Player", "Rejoin", true,
             "When the connection to the host drops while you play, your game joins again by itself for up to a minute. Leaving, a kick or the host closing their game never rejoins. Applies right away.\n" +
             "游戏中与主机的连接断开后，在一分钟内自动重新加入。自己离开、被踢出或主机关闭游戏时不会重新加入。立即生效。");
+        NamePlates = config.Bind("Player", "NamePlates", true,
+            "Shows a plate over each other player's character with their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping. Satiety, Morale, Stamina or Life turns red when it is low, and the ping turns yellow at 120 ms and red at 250 ms. Applies right away.\n" +
+            "在其他玩家的角色头顶显示一块名牌，上面有名字、「饱腹」「心态」「精力」「生命」、背包里的物品数量和延迟。这四项偏低时会变红；延迟到 120 毫秒变黄，到 250 毫秒变红。立即生效。");
+        NamePlateSize = config.Bind("Player", "NamePlateSize", 100, new ConfigDescription(
+            "How big the plates over other players' characters are, in percent of the normal size. Applies right away.\n" +
+            "其他玩家头顶名牌的大小，为正常大小的百分比。立即生效。",
+            new AcceptableValueRange<int>(50, 200)));
         MostFriends = config.Bind("Hosting", "MostFriends", 3, new ConfigDescription(
             "How many friends can be in your game at once.\n最多可以同时进入你的游戏的朋友数量。",
             new AcceptableValueRange<int>(1, 7)));
@@ -47,6 +54,10 @@ internal sealed class Settings
     public ConfigEntry<bool> ShareScreens { get; }
 
     public ConfigEntry<bool> Rejoin { get; }
+
+    public ConfigEntry<bool> NamePlates { get; }
+
+    public ConfigEntry<int> NamePlateSize { get; }
 
     public ConfigEntry<int> MostFriends { get; }
 

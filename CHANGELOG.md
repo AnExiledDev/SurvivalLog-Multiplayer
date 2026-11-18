@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0
+
+- A plate over each other player's character now shows their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping.
+- On the plate, Satiety, Morale, Stamina or Life turns red when it is low, and the ping turns yellow at 120 ms and red at 250 ms.
+- New setting `NamePlates` turns the plates off. New setting `NamePlateSize` makes them bigger or smaller.
+- Made for Survival Log 1.1.21271.
+
 ## 0.10.5
 
 - Mod Manager's Conflicts tab can now see what Multiplayer changes in the game, like the game code it hooks directly, so it can show when another mod hooks the same code.

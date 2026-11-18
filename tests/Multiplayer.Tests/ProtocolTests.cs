@@ -97,6 +97,11 @@ public class ProtocolTests
         new ItemsTaken(new[] { new TakenItem(1001, 3), new TakenItem(20345, 1) }),
         new ItemsTaken(Array.Empty<TakenItem>()),
         new Roster(new[] { new RosterEntry(0, "Ann", IsHost: true, -1, 3), new RosterEntry(76561198000000001, "Bo", IsHost: false, 48, 0) }),
+        new Roster(new[]
+        {
+            new RosterEntry(0, "Ann", IsHost: true, -1, 3, 1_000_123_456_789, new PlayerStats(new StatBar(87, 100), new StatBar(0, 95), new StatBar(-3, 120), new StatBar(250, 250), 17)),
+            new RosterEntry(76561198000000001, "Bo", IsHost: false, 48, 0, 7, null),
+        }),
         new Roster(Array.Empty<RosterEntry>()),
     };
 
