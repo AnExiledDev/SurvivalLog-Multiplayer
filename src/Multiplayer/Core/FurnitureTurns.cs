@@ -63,6 +63,24 @@ public sealed class FurnitureTurns
     /// <summary>True while <paramref name="agent"/> waits for someone else to finish with some furniture.</summary>
     public bool IsWaiting(long agent) => _waitingFor.ContainsKey(agent);
 
+    /// <summary>
+    /// Call when <paramref name="agent"/>'s player leaves. Their character stays and is theirs again when they join back,
+    /// so it starts with no wait and holds no furniture.
+    /// </summary>
+    public void Left(long agent)
+    {
+        _waitingFor.Remove(agent);
+
+        var held = new List<long>();
+
+        foreach (var (furniture, user) in _lastUser)
+        {
+            if (user == agent) held.Add(furniture);
+        }
+
+        foreach (var furniture in held) _lastUser.Remove(furniture);
+    }
+
     private bool IsInUse(long agent, long furniture, IReadOnlyList<PlayerDoing> others)
     {
         foreach (var other in others)

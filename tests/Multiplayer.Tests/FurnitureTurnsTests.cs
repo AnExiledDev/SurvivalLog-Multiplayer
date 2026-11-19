@@ -167,6 +167,44 @@ public class FurnitureTurnsTests
     }
 
     [Fact]
+    public void A_friend_who_left_while_waiting_hears_about_the_wait_after_joining_back()
+    {
+        var turns = new FurnitureTurns();
+        var hostCooking = new[] { Doing(Host, Cooking) };
+
+        turns.Next(Friend, Oven, hostCooking);
+        turns.Left(Friend);
+
+        Assert.False(turns.IsWaiting(Friend));
+        Assert.Equal(Turn.StartWaiting, turns.Next(Friend, Oven, hostCooking));
+    }
+
+    [Fact]
+    public void A_friend_who_left_doesnt_keep_the_oven_they_used_last()
+    {
+        var turns = new FurnitureTurns();
+
+        Assert.Equal(Turn.Go, turns.Next(Friend, Oven, new[] { Doing(Host, null) }));
+
+        turns.Left(Friend);
+
+        // Back in, with the oven first in their queue but not started yet.
+        Assert.Equal(Turn.Go, turns.Next(Host, Oven, new[] { Doing(Friend, null, Cooking) }));
+    }
+
+    [Fact]
+    public void Someone_else_leaving_doesnt_end_a_wait()
+    {
+        var turns = new FurnitureTurns();
+        var hostCooking = new[] { Doing(Host, Cooking) };
+
+        turns.Next(Friend, Oven, hostCooking);
+        turns.Left(SecondFriend);
+
+        Assert.Equal(Turn.KeepWaiting, turns.Next(Friend, Oven, hostCooking));
+    }
+
+    [Fact]
     public void Each_player_waits_on_their_own()
     {
         var turns = new FurnitureTurns();

@@ -482,6 +482,8 @@ internal sealed class HostGame : IHostGame
     {
         _inUse.Remove(body);
         _players.Left(body);
+        // Clearing the queue doesn't go through the cancel hook, so the wait for furniture has to be dropped here.
+        _turns.Left(body);
         RunOrder(body, new ClearQueued());
     }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.2
+
+- Fixed: if a friend left while waiting for furniture someone else was using, then joined again, they didn't get the "Waiting for a turn" message the next time they waited for it.
+- Made for Survival Log 1.1.21271.
+
 ## 0.12.1
 
 - Fixed: joining over Steam could fail with "The host's save arrived broken." It happened most with big saves and slow connections.
