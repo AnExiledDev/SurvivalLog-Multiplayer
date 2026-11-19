@@ -1,5 +1,6 @@
 using System;
 using GameCore.HotUpdate;
+using Multiplayer.Core;
 using UnityEngine;
 
 namespace Multiplayer.Adapters;
@@ -7,11 +8,9 @@ namespace Multiplayer.Adapters;
 /// <summary>Runs the session once a frame.</summary>
 public sealed class Ticker : MonoBehaviour
 {
-    private const int LogEvery = 600;
-
     private static Session? _session;
     private static Action<string> _log = _ => { };
-    private static int _failures;
+    private static readonly Failures FrameFailures = new(line => _log(line));
 
     public Ticker(IntPtr pointer) : base(pointer)
     {
@@ -31,8 +30,7 @@ public sealed class Ticker : MonoBehaviour
         }
         catch (Exception ex)
         {
-            // The same failure would come every frame, so after the first only every 600th is logged.
-            if (_failures++ % LogEvery == 0) _log($"Multiplayer failed this frame ({_failures} times so far): {ex}");
+            FrameFailures.Note("run multiplayer this frame", ex);
         }
     }
 

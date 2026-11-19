@@ -23,6 +23,9 @@ internal static unsafe class SteamApi
 
     public const int ResultOk = 1;
 
+    /// <summary>Too much already waits to go to that player: Steam keeps about half a megabyte for each.</summary>
+    public const int ResultLimitExceeded = 25;
+
     /// <summary>Where Steam puts the parts of a received SteamNetworkingMessage_t this mod reads, in bytes.</summary>
     public const int MessageDataOffset = 0;
     public const int MessageSizeOffset = 8;

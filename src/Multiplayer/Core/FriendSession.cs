@@ -64,6 +64,7 @@ public sealed class FriendSession
     private readonly IFriendGame _game;
     private readonly ulong _host;
     private readonly Action<string> _log;
+    private readonly Failures _failures;
     private SaveAssembly? _save;
     private double _lastHeard;
     private double _lastPing;
@@ -79,6 +80,7 @@ public sealed class FriendSession
         _game = game;
         _host = host;
         _log = log ?? (_ => { });
+        _failures = new Failures(_log);
         _lastHeard = now;
         _lastPing = now;
 
@@ -115,6 +117,19 @@ public sealed class FriendSession
     public IReadOnlyList<RosterEntry>? Roster { get; private set; }
 
     public void Heard(ulong player, byte[] bytes, double now)
+    {
+        // A message that breaks something here is dropped on its own, so the ones after it and the rest of the frame still run.
+        try
+        {
+            Handle(player, bytes, now);
+        }
+        catch (Exception ex)
+        {
+            _failures.Note("handle a message from the host", ex);
+        }
+    }
+
+    private void Handle(ulong player, byte[] bytes, double now)
     {
         if (player != _host || State == FriendState.Ended) return;
 

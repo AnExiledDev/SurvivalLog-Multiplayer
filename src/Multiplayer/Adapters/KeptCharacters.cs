@@ -24,6 +24,7 @@ internal static class KeptCharacters
 {
     private const string FriendsExtension = ".friends";
     private const string TakenExtension = ".taken";
+    private const string BadExtension = ".bad";
 
     /// <summary>The chapter number used to save one character by itself. Any number works; the two calls only need the same one.</summary>
     private const int OnlyChapter = 0;
@@ -54,8 +55,9 @@ internal static class KeptCharacters
     }
 
     /// <summary>
-    /// Makes the character kept for <paramref name="name"/> in the host's run, bag and all, where its save put it. Null
-    /// when no character is kept for that name, so the friend gets a new one.
+    /// Makes the character kept for <paramref name="name"/> in the host's run, bag and all. It stands where its save put
+    /// it when that map is loaded now, and next to the host when it isn't. Null when no character is kept for that name,
+    /// so the friend gets a new one.
     /// </summary>
     public static LeadingRole? Restore(AgentManager agents, string name, int map, Vector3 birth, Quaternion facing, WorldStateType state)
     {
@@ -68,7 +70,18 @@ internal static class KeptCharacters
             return null;
         }
 
-        var made = Bodies.Create(agents, save._AgentConfigId_k__BackingField, map, birth, facing, state);
+        var saved = WhereSaved(save, map);
+
+        if (saved == null)
+        {
+            // With no spot in the save, the load below leaves the character where it was made, next to the host.
+            _log($"{name}'s character can't go back to where it was saved on map {save._MapConfigId_k__BackingField}, so it comes back next to the host");
+            save._MapConfigId_k__BackingField = map;
+            save._Position_k__BackingField = null;
+        }
+
+        // Made on the map it ends up on, since the game puts the model on the map it is made on.
+        var made = Bodies.Create(agents, save._AgentConfigId_k__BackingField, save._MapConfigId_k__BackingField, saved ?? birth, facing, state);
 
         if (made == null) return null;
 
@@ -79,6 +92,20 @@ internal static class KeptCharacters
         _log($"{name} gets back their character from the last save as {made.InstanceId}, with {count} items in the bag");
 
         return made;
+    }
+
+    /// <summary>
+    /// Where <paramref name="save"/> left its character, when that map is loaded now: the host's map, or another floor in
+    /// the same group as it. Null for any other map, or when the save has no spot.
+    /// </summary>
+    private static Vector3? WhereSaved(AgentSave save, int hostMap)
+    {
+        var map = save._MapConfigId_k__BackingField;
+
+        if (map <= 0 || save._Position_k__BackingField is not { Length: >= 3 } spot) return null;
+        if (GameSingleton.Existing<ConfigManager>()?.IsSameFloorScope(map, hostMap) != true) return null;
+
+        return new Vector3(spot[0], spot[1], spot[2]);
     }
 
     // ---- Kept bags ----
@@ -202,6 +229,7 @@ internal static class KeptCharacters
             if (TemporaryFile.IsFileExists(save)) return;
 
             File.Delete(save + FriendsExtension);
+            File.Delete(save + FriendsExtension + BadExtension);
             File.Delete(save + TakenExtension);
         }
         catch (Exception ex)
@@ -416,7 +444,34 @@ internal static class KeptCharacters
             item._Polluted_k__BackingField, item._IsMapPreset_k__BackingField, item._NoPackage_k__BackingField, false, item._InstanceWeight_k__BackingField);
     }
 
-    private static Kept? Read(string path) => File.Exists(path) ? KeptFriends.Decode(File.ReadAllBytes(path)) : null;
+    private static Kept? Read(string path)
+    {
+        if (!File.Exists(path)) return null;
+        if (KeptFriends.Decode(File.ReadAllBytes(path)) is { } kept) return kept;
+
+        KeepBadCopy(path);
+
+        return null;
+    }
+
+    /// <summary>
+    /// Copies a friends' file that can't be read to one beside it, since the next save writes a new one without the
+    /// characters kept in it.
+    /// </summary>
+    private static void KeepBadCopy(string path)
+    {
+        var name = Path.GetFileName(path);
+
+        try
+        {
+            File.Copy(path, path + BadExtension, overwrite: true);
+            _log($"Couldn't read {name}, so it was copied to {name}{BadExtension}. The next save writes a new one without the characters kept in it");
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't read {name}, and couldn't copy it either: {ex.Message}");
+        }
+    }
 
     private static void Write(string path, Kept kept) => WriteWhole(path, KeptFriends.Encode(kept));
 

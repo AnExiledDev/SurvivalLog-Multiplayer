@@ -18,16 +18,18 @@ namespace Multiplayer.Adapters;
 /// </summary>
 internal sealed class PlayerPlates
 {
-    private const int MostLoggedFailures = 5;
-
     private readonly Action<string> _log;
+    private readonly Failures _failures;
     private readonly Dictionary<long, View> _views = new();
     private readonly HashSet<long> _wanted = new();
     private readonly List<long> _gone = new();
     private Art? _art;
-    private int _failures;
 
-    public PlayerPlates(Action<string> log) => _log = log;
+    public PlayerPlates(Action<string> log)
+    {
+        _log = log;
+        _failures = new Failures(log);
+    }
 
     /// <summary>Puts each of <paramref name="plates"/> over its character, and takes away the ones no longer listed.</summary>
     public void Show(IReadOnlyList<Plate> plates, int sizePercent)
@@ -50,11 +52,13 @@ internal sealed class PlayerPlates
         foreach (var body in _gone) Remove(body);
     }
 
+    /// <summary>Takes away every plate. The next session logs its own failures.</summary>
     public void Clear()
     {
         foreach (var view in _views.Values) view.Destroy();
 
         _views.Clear();
+        _failures.Reset();
     }
 
     private void ShowOne(Plate plate, int sizePercent)
@@ -81,7 +85,7 @@ internal sealed class PlayerPlates
         {
             Remove(plate.Body);
 
-            if (_failures++ < MostLoggedFailures) _log($"Couldn't show the plate over {plate.Name}: {e}");
+            _failures.Note($"show the plate over {plate.Name}", e);
         }
     }
 
@@ -330,12 +334,22 @@ internal sealed class PlayerPlates
 
         private Art()
         {
-            var corner = RoundedBox.Size(CornerRadius);
+            try
+            {
+                var corner = RoundedBox.Size(CornerRadius);
 
-            Box = Picture(RoundedBox.Pixels(CornerRadius), corner, new Vector4(CornerRadius, CornerRadius, CornerRadius, CornerRadius), hasMips: false);
-            Bars = new[] { Icon("meat_on_bone"), Icon("brain"), Icon("high_voltage"), Icon("shield") };
-            Bag = Icon("backpack");
-            Ping = Icon("antenna_bars");
+                Box = Picture(RoundedBox.Pixels(CornerRadius), corner, new Vector4(CornerRadius, CornerRadius, CornerRadius, CornerRadius), hasMips: false);
+                Bars = new[] { Icon("meat_on_bone"), Icon("brain"), Icon("high_voltage"), Icon("shield") };
+                Bag = Icon("backpack");
+                Ping = Icon("antenna_bars");
+            }
+            catch
+            {
+                // The pictures made before the failure are marked to stay, so nothing else would ever free them.
+                Destroy();
+
+                throw;
+            }
         }
 
         public Sprite Box { get; }
@@ -350,6 +364,16 @@ internal sealed class PlayerPlates
         public bool IsAlive => _made.TrueForAll(made => made != null);
 
         public static Art Load() => new();
+
+        private void Destroy()
+        {
+            foreach (var made in _made)
+            {
+                if (made != null) Object.Destroy(made);
+            }
+
+            _made.Clear();
+        }
 
         private Sprite Icon(string name)
         {

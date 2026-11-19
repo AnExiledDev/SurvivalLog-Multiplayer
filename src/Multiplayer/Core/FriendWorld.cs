@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Multiplayer.Core;
@@ -8,7 +9,18 @@ namespace Multiplayer.Core;
 /// </summary>
 public sealed class FriendWorld
 {
+    /// <summary>
+    /// How long, in the host's seconds, poses for a character the host took away are ignored. A pose sent before it
+    /// went can arrive after the message that took it away, but never this late.
+    /// </summary>
+    public const double ForgetSeconds = 5;
+
     private readonly Dictionary<long, PoseTrack> _tracks = new();
+
+    /// <summary>Characters the host took away, with the host time until which poses for them are ignored.</summary>
+    private readonly Dictionary<long, double> _forgotten = new();
+
+    private readonly List<long> _expired = new();
     private readonly Queue<AgentBytes> _newBodies = new();
     private readonly Queue<Message> _changes = new();
     private readonly Queue<NoticeKind> _notices = new();
@@ -27,6 +39,9 @@ public sealed class FriendWorld
 
     private int _posesHeard;
     private int _posesLate;
+
+    /// <summary>The newest host time heard, in seconds.</summary>
+    private double _newestHost = double.NegativeInfinity;
 
     public HostClock Clock { get; } = new();
 
@@ -61,11 +76,14 @@ public sealed class FriendWorld
         var time = poses.HostMs / 1000.0;
 
         _posesHeard++;
+        _newestHost = Math.Max(_newestHost, time);
 
         if (time < _shownUpTo) _posesLate++;
 
         foreach (var agent in poses.Agents)
         {
+            if (IsForgotten(agent.Agent, time)) continue;
+
             if (!_tracks.TryGetValue(agent.Agent, out var track)) _tracks[agent.Agent] = track = new PoseTrack();
 
             track.Add(time, agent.Map, agent.Pose);
@@ -73,10 +91,18 @@ public sealed class FriendWorld
     }
 
     /// <summary>A friend's character from the host, waiting for the friend's copy to make it.</summary>
-    public void Heard(AgentBytes agent) => _newBodies.Enqueue(agent);
+    public void Heard(AgentBytes agent)
+    {
+        _forgotten.Remove(agent.Agent);
+        _newBodies.Enqueue(agent);
+    }
 
     /// <summary>Something the host's world made, waiting for the friend's copy to make it too.</summary>
-    public void Heard(AgentMade made) => _changes.Enqueue(made);
+    public void Heard(AgentMade made)
+    {
+        _forgotten.Remove(made.Agent);
+        _changes.Enqueue(made);
+    }
 
     /// <summary>Something the host's world took away, waiting for the friend's copy to take it away too.</summary>
     public void Heard(AgentGone gone) => _changes.Enqueue(gone);
@@ -124,7 +150,12 @@ public sealed class FriendWorld
         return needs;
     }
 
-    public void Heard(Zombies zombies) => _zombies = zombies;
+    public void Heard(Zombies zombies)
+    {
+        foreach (var zombie in zombies.Alive) _forgotten.Remove(zombie.Agent);
+
+        _zombies = zombies;
+    }
 
     /// <summary>The newest list of the host's zombies, once: null when none came since the last call.</summary>
     public Zombies? TakeZombies()
@@ -182,12 +213,21 @@ public sealed class FriendWorld
     /// <summary>Forgets what the host sent for the screens, for a copy that doesn't show them.</summary>
     public void DropBus() => _bus.Clear();
 
-    /// <summary>Forgets a character the host no longer has, so it no longer counts as one the host sends.</summary>
-    public void Forget(long agent) => _tracks.Remove(agent);
+    /// <summary>
+    /// Forgets a character the host no longer has, so it no longer counts as one the host sends. Poses for it that
+    /// were sent before it went are ignored, until the host makes it again.
+    /// </summary>
+    public void Forget(long agent)
+    {
+        _tracks.Remove(agent);
+        DropOldForgets();
+        _forgotten[agent] = _newestHost + ForgetSeconds;
+    }
 
     public void Heard(Shows shows, double now)
     {
         Clock.Heard(shows.HostMs, now);
+        _newestHost = Math.Max(_newestHost, shows.HostMs / 1000.0);
         Shows.Add(shows);
     }
 
@@ -195,5 +235,20 @@ public sealed class FriendWorld
     public void DropBefore(double showTime)
     {
         foreach (var track in _tracks.Values) track.DropBefore(showTime);
+    }
+
+    private bool IsForgotten(long agent, double time) => _forgotten.TryGetValue(agent, out var until) && time < until;
+
+    /// <summary>Lets go of the characters whose late poses can no longer come, so the list doesn't grow all session.</summary>
+    private void DropOldForgets()
+    {
+        foreach (var (agent, until) in _forgotten)
+        {
+            if (until <= _newestHost) _expired.Add(agent);
+        }
+
+        foreach (var agent in _expired) _forgotten.Remove(agent);
+
+        _expired.Clear();
     }
 }

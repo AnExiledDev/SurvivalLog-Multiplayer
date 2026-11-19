@@ -206,12 +206,13 @@ internal static class Bodies
 
             var removed = new List<BaseAgent>();
 
+            // Kept before any are taken out, so the ones taken out before a failure still go back after the save.
+            __state = new SaveSwap(removed, __instance._LeadingRoleId_k__BackingField);
+
             foreach (var id in Made)
             {
                 if (__instance.GetAgent(id) is { } body && list.Remove(body)) removed.Add(body);
             }
-
-            __state = new SaveSwap(removed, __instance._LeadingRoleId_k__BackingField);
 
             if (SavedPlayer != 0) __instance._LeadingRoleId_k__BackingField = SavedPlayer;
         }

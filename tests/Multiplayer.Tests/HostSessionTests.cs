@@ -612,6 +612,22 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void A_message_that_breaks_something_on_the_host_is_dropped_and_the_messages_after_it_still_run()
+    {
+        var host = Host();
+
+        Join(host, Ann, "Ann");
+        _game.ThrowingBodies.Add(_game.Bodies[Ann]);
+        _link.Take();
+
+        host.Heard(Ann, Bytes(new Orders(new Order[] { new StartQueued() })), now: 1001);
+        host.Heard(Ann, Bytes(new Ping(5)), now: 1001);
+
+        Assert.Equal(new Pong(5), Assert.Single(_link.To<Pong>(Ann)));
+        Assert.Contains(_log, line => line.Contains("Couldn't handle a message from"));
+    }
+
+    [Fact]
     public void Once_the_save_is_sent_a_friend_gets_their_own_character_since_saves_leave_it_out()
     {
         var host = Host();
@@ -859,6 +875,23 @@ public class HostSessionTests
         Assert.Empty(_link.To<TimeOfDay>(Ann));
         Assert.Empty(_link.To<Needs>(Ann));
         Assert.Equal(_game.Bodies[Bob], Assert.Single(_link.To<Needs>(Bob)).Agent);
+    }
+
+    [Fact]
+    public void One_friend_whose_update_breaks_does_not_stop_the_others_getting_theirs()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        Join(host, Bob, "Bob");
+        host.Tick(1000);
+        _link.Take();
+        _game.ThrowingBodies.Add(_game.Bodies[Ann]);
+
+        host.Tick(1000 + HostSession.StatusSeconds);
+
+        Assert.Equal(_game.Bodies[Bob], Assert.Single(_link.To<Needs>(Bob)).Agent);
+        Assert.Single(_link.To<TimeOfDay>(Bob));
+        Assert.Contains(_log, line => line.Contains("Couldn't send Ann their updates"));
     }
 
     private static readonly GameSpeed Fast = new(3, 2.5f, false);

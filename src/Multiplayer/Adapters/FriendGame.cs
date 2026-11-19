@@ -80,12 +80,16 @@ internal sealed class FriendGame : IFriendGame
     private long _mine;
     private UserComponent? _myUser;
     private double _nextDrop;
-    private int _showFailures;
-    private int _moveFailures;
-    private int _statusFailures;
-    private int _zombieFailures;
+    private readonly Failures _showFailures;
+    private readonly Failures _moveFailures;
+    private readonly Failures _statusFailures;
+    private readonly Failures _zombieFailures;
+    private readonly Failures _speedFailures;
+    private readonly Failures _seatFailures;
+    private readonly Failures _screenFailures;
+    private readonly Failures _noticeFailures;
+    private readonly Failures _fadeFailures;
     private int _zombiesMade;
-    private int _speedFailures;
     private int _unsentLogged;
     private bool _isMirroring;
 
@@ -107,6 +111,15 @@ internal sealed class FriendGame : IFriendGame
         _tell = tell;
         _localId = _ids.Local;
         _isMine = IsMine;
+        _showFailures = new Failures(log);
+        _moveFailures = new Failures(log);
+        _statusFailures = new Failures(log);
+        _zombieFailures = new Failures(log);
+        _speedFailures = new Failures(log);
+        _seatFailures = new Failures(log);
+        _screenFailures = new Failures(log);
+        _noticeFailures = new Failures(log);
+        _fadeFailures = new Failures(log);
     }
 
     /// <summary>True when this copy shows the host's screens, so the friend uses screens and furniture the way the host does.</summary>
@@ -278,6 +291,18 @@ internal sealed class FriendGame : IFriendGame
     /// </summary>
     private void ShowScreens(FriendSession session)
     {
+        try
+        {
+            KeepShowingScreens(session);
+        }
+        catch (Exception ex)
+        {
+            _screenFailures.Note("show the host's screens", ex);
+        }
+    }
+
+    private void KeepShowingScreens(FriendSession session)
+    {
         var shouldShow = SharesScreens && session.HostSharesScreens && _mine != 0 && session.State == FriendState.Playing;
 
         if (!shouldShow) StopShowingScreens();
@@ -298,7 +323,17 @@ internal sealed class FriendGame : IFriendGame
 
     private void StartShowingScreens(FriendSession session)
     {
-        _bus = FriendBus.Start(session, _ids, _isMine, _log);
+        try
+        {
+            _bus = FriendBus.Start(session, _ids, _isMine, _log);
+        }
+        catch (Exception ex)
+        {
+            // Trying again every frame would fail the same way.
+            _log($"Starting to show the host's screens failed: {ex}");
+            _bus = null;
+        }
+
         _isBusBroken = _bus == null;
 
         if (_isBusBroken)
@@ -316,8 +351,18 @@ internal sealed class FriendGame : IFriendGame
     {
         if (_bus is not { } bus) return;
 
-        bus.Stop();
+        // Gone either way, so a stop that fails isn't tried again every frame, and the end of a session still runs.
         _bus = null;
+
+        try
+        {
+            bus.Stop();
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't stop showing the host's screens: {ex}");
+        }
+
         ShowItemsHere();
     }
 
@@ -659,6 +704,19 @@ internal sealed class FriendGame : IFriendGame
     /// <summary>Once the friend's character is here, the friend plays it instead of the host's character.</summary>
     private void TakeSeat(FriendSession session, AgentManager agents)
     {
+        try
+        {
+            SitIn(session, agents);
+        }
+        catch (Exception ex)
+        {
+            // It is tried again next frame. Meanwhile everything else still runs, so the player can still leave.
+            _seatFailures.Note("hand the player their character", ex);
+        }
+    }
+
+    private void SitIn(FriendSession session, AgentManager agents)
+    {
         if (session.Body is not { } body || _ids.Local(body) is not { } local) return;
         if (agents.GetAgent(local)?.TryCast<LeadingRole>() is not { } mine || agents.GetLeadingRole() is not { } host) return;
 
@@ -685,9 +743,7 @@ internal sealed class FriendGame : IFriendGame
         }
         catch (Exception ex)
         {
-            _statusFailures++;
-
-            if (_statusFailures == 1) _log($"Couldn't follow the host's game: {ex}");
+            _statusFailures.Note("follow the host's time, weather and needs", ex);
         }
     }
 
@@ -710,9 +766,7 @@ internal sealed class FriendGame : IFriendGame
         }
         catch (Exception ex)
         {
-            _speedFailures++;
-
-            if (_speedFailures == 1) _log($"Couldn't match the host's speed: {ex}");
+            _speedFailures.Note("match the host's speed", ex);
         }
         finally
         {
@@ -785,34 +839,46 @@ internal sealed class FriendGame : IFriendGame
     {
         while (world.TakeNotice() is { } kind)
         {
-            switch (kind)
+            try
             {
-                case NoticeKind.ScreenNotShared:
-                    TellSometimes(Text.T("This screen isn't shared yet", "这个界面还不能共享"),
-                        Text.T("Screens like the oven's only open for the host for now, so your character moved on to the next thing.", "烤箱这类界面目前只会在主机上打开，所以你的角色接着做下一件事。"));
-                    break;
-
-                case NoticeKind.PopupNotShared:
-                    TellSometimes(Text.T("A story popup was skipped", "跳过了一个剧情弹窗"), Text.T("Story popups don't work for friends yet.", "剧情弹窗暂时不支持朋友。"));
-                    break;
-
-                case NoticeKind.WaitingForTurn:
-                    TellSometimes(Text.T("Waiting for a turn", "等待轮到你"), Text.T("Someone else is using that, so your character will start once they're done.", "有人正在用它，等对方用完你的角色就会开始。"));
-                    break;
-
-                case NoticeKind.CharacterDied:
-                    _tell(Text.T("Your character died", "你的角色死了"),
-                        Text.T("The game goes on for everyone else. Leave and join again to start with a new character.", "其他人的游戏会继续。退出后重新加入，就能用新角色开始。"));
-                    break;
-
-                case NoticeKind.RunOver:
-                    _tell(Text.T("The run is over", "本局已结束"),
-                        Text.T("The host's game ended the run, so the world stays still until the host leaves.", "主机的这一局结束了，主机离开前世界会一直停着。"));
-                    break;
-
-                default:
-                    throw new InvalidOperationException($"notice {kind} has no text");
+                TellNotice(kind);
             }
+            catch (Exception ex)
+            {
+                _noticeFailures.Note($"tell the player {kind}", ex);
+            }
+        }
+    }
+
+    private void TellNotice(NoticeKind kind)
+    {
+        switch (kind)
+        {
+            case NoticeKind.ScreenNotShared:
+                TellSometimes(Text.T("This screen isn't shared yet", "这个界面还不能共享"),
+                    Text.T("Screens like the oven's only open for the host for now, so your character moved on to the next thing.", "烤箱这类界面目前只会在主机上打开，所以你的角色接着做下一件事。"));
+                break;
+
+            case NoticeKind.PopupNotShared:
+                TellSometimes(Text.T("A story popup was skipped", "跳过了一个剧情弹窗"), Text.T("Story popups don't work for friends yet.", "剧情弹窗暂时不支持朋友。"));
+                break;
+
+            case NoticeKind.WaitingForTurn:
+                TellSometimes(Text.T("Waiting for a turn", "等待轮到你"), Text.T("Someone else is using that, so your character will start once they're done.", "有人正在用它，等对方用完你的角色就会开始。"));
+                break;
+
+            case NoticeKind.CharacterDied:
+                _tell(Text.T("Your character died", "你的角色死了"),
+                    Text.T("The game goes on for everyone else. Leave and join again to start with a new character.", "其他人的游戏会继续。退出后重新加入，就能用新角色开始。"));
+                break;
+
+            case NoticeKind.RunOver:
+                _tell(Text.T("The run is over", "本局已结束"),
+                    Text.T("The host's game ended the run, so the world stays still until the host leaves.", "主机的这一局结束了，主机离开前世界会一直停着。"));
+                break;
+
+            default:
+                throw new InvalidOperationException($"notice {kind} has no text");
         }
     }
 
@@ -889,7 +955,20 @@ internal sealed class FriendGame : IFriendGame
     /// <summary>Makes the host's zombies here, keeps their health bars matching the host's and removes the ones the host no longer has.</summary>
     private void FollowZombies(FriendWorld world, Zombies zombies, AgentManager agents, double now)
     {
-        var changes = _zombies.Heard(zombies, host => _ids.Local(host) is { } local && agents.GetAgent(local) != null);
+        ZombieChanges changes;
+
+        try
+        {
+            changes = _zombies.Heard(zombies, host => _ids.Local(host) is { } local && agents.GetAgent(local) != null);
+        }
+        catch (Exception ex)
+        {
+            // The host sends the whole list again within a second.
+            _zombieFailures.Note("read the host's list of zombies", ex);
+            _report.ZombieFailed();
+
+            return;
+        }
 
         foreach (var gone in changes.Gone) TryZombie(gone, () => LetGo(world, agents, gone, now));
         foreach (var zombie in changes.Make) TryZombie(zombie.Agent, () => MakeZombie(agents, zombie));
@@ -906,10 +985,8 @@ internal sealed class FriendGame : IFriendGame
         }
         catch (Exception ex)
         {
-            _zombieFailures++;
+            _zombieFailures.Note($"follow the host's zombie {host}", ex);
             _report.ZombieFailed();
-
-            if (_zombieFailures == 1) _log($"Couldn't follow the host's zombie {host}: {ex}");
         }
     }
 
@@ -992,8 +1069,30 @@ internal sealed class FriendGame : IFriendGame
         _leaving.Clear();
         _zombies.TakeDue(now, _fading, _leaving);
 
-        foreach (var show in _fading) EventDispatcherTools.NotifyGlobal<long, float>(EnumNotify_TowerDefense.ZombieCorpseFadeOut, show, (float)ZombieMirror.FadeSeconds);
-        foreach (var show in _leaving) EventDispatcherTools.NotifyGlobal<long>(EnumNotify_TowerDefense.ZombieModelDespawn, show);
+        // One at a time, so one body the game fails on doesn't leave the rest lying there.
+        foreach (var show in _fading)
+        {
+            try
+            {
+                EventDispatcherTools.NotifyGlobal<long, float>(EnumNotify_TowerDefense.ZombieCorpseFadeOut, show, (float)ZombieMirror.FadeSeconds);
+            }
+            catch (Exception ex)
+            {
+                _fadeFailures.Note($"fade out the body of zombie model {show}", ex);
+            }
+        }
+
+        foreach (var show in _leaving)
+        {
+            try
+            {
+                EventDispatcherTools.NotifyGlobal<long>(EnumNotify_TowerDefense.ZombieModelDespawn, show);
+            }
+            catch (Exception ex)
+            {
+                _fadeFailures.Note($"take away the body of zombie model {show}", ex);
+            }
+        }
     }
 
     private static Dictionary<int, int> LightByStartHour(CountUpTimer clock)
@@ -1020,10 +1119,8 @@ internal sealed class FriendGame : IFriendGame
             }
             catch (Exception ex)
             {
-                _moveFailures++;
+                _moveFailures.Note($"move character {hostId}", ex);
                 _report.MoveFailed();
-
-                if (_moveFailures == 1) _log($"Couldn't move character {hostId}: {ex}");
             }
         }
     }
@@ -1097,10 +1194,8 @@ internal sealed class FriendGame : IFriendGame
             }
             catch (Exception ex)
             {
-                _showFailures++;
+                _showFailures.Note($"show {shown}", ex);
                 _report.ShowFailed();
-
-                if (_showFailures == 1) _log($"Couldn't show {shown}: {ex}");
             }
         }
 

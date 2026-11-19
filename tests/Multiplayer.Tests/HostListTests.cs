@@ -36,6 +36,25 @@ public class HostListTests
     }
 
     [Fact]
+    public void A_read_that_fails_waits_five_seconds_like_one_that_works()
+    {
+        var list = new HostList(_steam, now: 0);
+        _steam.FriendsFail = new InvalidOperationException("Steam broke");
+
+        Assert.Throws<InvalidOperationException>(() => list.Frame(0));
+
+        for (var tenth = 1; tenth < 10 * HostList.ReadSeconds; tenth++) list.Frame(tenth / 10.0);
+
+        Assert.Equal(1, _steam.FriendReads);
+
+        _steam.FriendsFail = null;
+        Hosting(1, "Ann");
+
+        Assert.True(list.Frame(HostList.ReadSeconds));
+        Assert.Single(list.Joinable);
+    }
+
+    [Fact]
     public void A_friend_who_starts_hosting_shows_up_on_the_next_read()
     {
         var list = new HostList(_steam, now: 0);

@@ -35,7 +35,27 @@ internal sealed partial class Session
 
         var isChinese = GameLanguage.IsChinese();
 
-        return new WindowView(tab, Role, isChinese, hotkey, HostPanel(hasSteam), JoinPanel(hasSteam), Players(), Bags(), SkinPanel.For(_settings.Skin.Value, isChinese));
+        // These two read the game. One that fails shows empty, so the window still opens: it is how the player stops
+        // hosting or leaves.
+        var players = Part<IReadOnlyList<PlayerRow>>("show the players", Players, Array.Empty<PlayerRow>());
+        var bags = Part<BagsPanel?>("show friends' bags", Bags, null);
+
+        return new WindowView(tab, Role, isChinese, hotkey, HostPanel(hasSteam), JoinPanel(hasSteam), players, bags, SkinPanel.For(_settings.Skin.Value, isChinese));
+    }
+
+    /// <summary>What <paramref name="read"/> gives, or <paramref name="empty"/> when it fails.</summary>
+    private T Part<T>(string doing, Func<T> read, T empty)
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception ex)
+        {
+            _windowFailures.Note(doing, ex);
+
+            return empty;
+        }
     }
 
     public string? Avatar(ulong player) => _steam.Avatar(player, Clock.Now);

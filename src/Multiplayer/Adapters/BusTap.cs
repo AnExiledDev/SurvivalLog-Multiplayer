@@ -242,9 +242,9 @@ internal static unsafe class BusTap
             {
                 log("Couldn't find EventDispatcher.GetSnapshotByKey, so some screen updates reach friends twice");
             }
-            else if (CodeStart.IsHooked(new ReadOnlySpan<byte>((void*)snapshot, CodeStart.Length)))
+            else if (CodeStart.WhyCantHook(new ReadOnlySpan<byte>((void*)snapshot, CodeStart.Length)) is { } why)
             {
-                log($"{HookFailure.Prefix} EventDispatcher.GetSnapshotByKey, some screen updates reach friends twice: another mod already hooks it");
+                log($"{HookFailure.Prefix} EventDispatcher.GetSnapshotByKey, some screen updates reach friends twice: {why}");
             }
             else
             {
@@ -276,7 +276,19 @@ internal static unsafe class BusTap
         _log = log;
         _failures = 0;
 
-        TapRegistered(dispatcher);
+        try
+        {
+            TapRegistered(dispatcher);
+        }
+        catch (Exception ex)
+        {
+            // Half the listeners tapped would share half of every screen, so none are.
+            Stop();
+            log($"Couldn't read the game's event listeners, so screens aren't shared: {ex}");
+
+            return false;
+        }
+
         log($"Listening in on {SlotOfDelegate.Count} of the game's event listeners");
 
         return true;
@@ -620,14 +632,27 @@ internal static unsafe class BusTap
         {
             if (pair.Value is not { } ids) continue;
 
-            for (var i = 0; i < ids.Count; i++) Tap(DelegateOf(dispatcher, ids[i]), pair.Key, 0, true);
+            for (var i = 0; i < ids.Count; i++) TryTap(dispatcher, ids[i], pair.Key, 0, true);
         }
 
         foreach (var entity in dispatcher.source_1)
         {
             if (entity.Value is not { } keys) continue;
 
-            foreach (var pair in keys) Tap(DelegateOf(dispatcher, pair.Value), pair.Key, entity.Key, false);
+            foreach (var pair in keys) TryTap(dispatcher, pair.Value, pair.Key, entity.Key, false);
+        }
+    }
+
+    /// <summary>Taps one listener. One that can't be tapped is left as it was, and the rest are still tapped.</summary>
+    private static void TryTap(EventDispatcher dispatcher, long id, int key, long entity, bool isGlobal)
+    {
+        try
+        {
+            Tap(DelegateOf(dispatcher, id), key, entity, isGlobal);
+        }
+        catch (Exception ex)
+        {
+            Failed(TappingFailure, ex);
         }
     }
 
@@ -664,6 +689,10 @@ internal static unsafe class BusTap
         if (FreeSlots.Count == 0 && Slots.Count >= _pruneAt) Prune();
 
         if (FreeSlots.Count > 0) return FreeSlots.Pop();
+
+        // Slot 0 stays empty. A call that reaches the stub without going through the delegate comes with 0 where the
+        // slot would be, and has to land on no listener rather than on the first one tapped.
+        if (Slots.Count == 0) Slots.Add(null);
 
         Slots.Add(null);
 
@@ -804,16 +833,24 @@ internal static unsafe class BusTap
         return total;
     }
 
+    /// <summary>Logs a problem. It runs inside calls from the game's code, so no exception may leave it, not even one from the log itself.</summary>
     private static void Failed(string what, Exception? ex)
     {
-        _failures++;
+        try
+        {
+            _failures++;
 
-        if (_failures > MostLoggedFailures) return;
+            if (_failures > MostLoggedFailures) return;
 
-        if (ex != null && _hooks != null) _hooks.Fail(what, ex);
-        else _log?.Invoke(ex == null ? $"Screen sharing: {what}" : $"Screen sharing: {what}: {ex}");
+            if (ex != null && _hooks != null) _hooks.Fail(what, ex);
+            else _log?.Invoke(ex == null ? $"Screen sharing: {what}" : $"Screen sharing: {what}: {ex}");
 
-        if (_failures == MostLoggedFailures) _log?.Invoke($"Screen sharing: {MostLoggedFailures} problems logged, the rest aren't");
+            if (_failures == MostLoggedFailures) _log?.Invoke($"Screen sharing: {MostLoggedFailures} problems logged, the rest aren't");
+        }
+        catch
+        {
+            // Nowhere left to report it.
+        }
     }
 
     /// <summary>Where the game keeps a delegate's parts, read from the runtime by name so a new Unity build can't move them unseen.</summary>

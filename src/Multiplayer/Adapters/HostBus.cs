@@ -67,24 +67,20 @@ internal sealed unsafe class HostBus : IBusListener
     private readonly HashSet<(nint Method, nint Target)> _ran = new();
     private readonly HashSet<string> _missed = new();
     private readonly Dictionary<long, FriendQuestions> _questions = new();
-    private readonly GameValues.CallbackMaker _answers;
     private readonly WorldLooks _looks;
+    private readonly Failures _questionFailures;
+    private readonly Failures _callFailures;
     private int _queueListsMoved;
-
-    private AskedQuestion? _asking;
 
     // A trip or the way home a friend asked for. Either one closes the world, so it waits for the host's next frame.
     private Departure? _departure;
-    private BusOutbox? _answerTo;
 
     private HostBus(Action<string> log)
     {
         _log = log;
-        _looks = new WorldLooks(shown => Send(Route.ToEveryone, shown));
-
-        Action<BusValue[]> answered = Answered;
-
-        _answers = (delegateClass, _) => BusTap.MakeCallback(delegateClass, answered);
+        _looks = new WorldLooks(shown => Send(Route.ToEveryone, shown), log);
+        _questionFailures = new Failures(log);
+        _callFailures = new Failures(log);
     }
 
     private delegate void RunNode(nint manager, nint node, nint args, nint method);
@@ -189,31 +185,32 @@ internal sealed unsafe class HostBus : IBusListener
         {
             foreach (var asked in due) Answer(body, asked, outbox);
         }
-        catch (Exception ex)
-        {
-            _log($"Answering a friend's screen question failed: {ex.Message}");
-        }
         finally
         {
-            _asking = null;
-            _answerTo = null;
             Leave(opened);
         }
     }
 
-    /// <summary>Runs one question. The game answers it through the callback before the call returns, into <see cref="Answered"/>.</summary>
+    /// <summary>
+    /// Runs one question. The game answers it through the callback, which is made for this question alone, so an answer
+    /// the game sends later still goes with the question that asked for it.
+    /// </summary>
     private void Answer(long body, AskedQuestion asked, BusOutbox outbox)
     {
-        _asking = asked;
-        _answerTo = outbox;
-        RunCall(body, asked.Question, _answers);
+        try
+        {
+            RunCall(body, asked.Question, (delegateClass, _) => BusTap.MakeCallback(delegateClass, answer => Answered(asked, outbox, answer)));
+        }
+        catch (Exception ex)
+        {
+            // The rest of the questions are still answered.
+            _questionFailures.Note($"answer a friend's screen question to {asked.Question.Listener}", ex);
+        }
     }
 
-    private void Answered(BusValue[] answer)
+    private static void Answered(AskedQuestion asked, BusOutbox outbox, BusValue[] answer)
     {
-        if (_asking is not { } asked || _answerTo is not { } outbox || !asked.Remember(answer)) return;
-
-        outbox.Add(new BusAnswer(asked.Question, answer));
+        if (asked.Remember(answer)) outbox.Add(new BusAnswer(asked.Question, answer));
     }
 
     /// <summary>
@@ -360,16 +357,25 @@ internal sealed unsafe class HostBus : IBusListener
                     continue;
                 }
 
-                RunCall(body, call, callbacks);
+                TryRunCall(body, call, callbacks);
             }
-        }
-        catch (Exception ex)
-        {
-            _log($"A friend's screen call failed: {ex.Message}");
         }
         finally
         {
             Leave(opened);
+        }
+    }
+
+    /// <summary>Runs one call. One the game fails on is logged, and the friend's calls after it still run.</summary>
+    private void TryRunCall(long body, BusCall call, GameValues.CallbackMaker callbacks)
+    {
+        try
+        {
+            RunCall(body, call, callbacks);
+        }
+        catch (Exception ex)
+        {
+            _callFailures.Note($"run a friend's screen call to {call.Listener}", ex);
         }
     }
 
@@ -752,9 +758,9 @@ internal sealed unsafe class HostBus : IBusListener
                 return false;
             }
 
-            if (CodeStart.IsHooked(new ReadOnlySpan<byte>((void*)runNode, CodeStart.Length)))
+            if (CodeStart.WhyCantHook(new ReadOnlySpan<byte>((void*)runNode, CodeStart.Length)) is { } why)
             {
-                log($"{HookFailure.Prefix} BTEffectManager.RunBtNode, {NoWindow}: another mod already hooks it");
+                log($"{HookFailure.Prefix} BTEffectManager.RunBtNode, {NoWindow}: {why}");
 
                 return false;
             }

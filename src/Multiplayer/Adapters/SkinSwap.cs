@@ -27,8 +27,6 @@ internal static class SkinSwap
     private const string ModelFolder = "Assets/RuntimeAssets/Prefabs/Model/";
     private const string MovingPart = "Root";
     private const string HiddenPart = "Root (hidden)";
-    private const int MostLoggedFailures = 5;
-
     private static readonly Dictionary<long, int> Wanted = new();
     private static readonly Dictionary<long, Shown> ShownOn = new();
     private static readonly HashSet<(long Body, int Row)> Failed = new();
@@ -36,7 +34,10 @@ internal static class SkinSwap
     private static readonly List<long> Changed = new();
     private static PatchKit? _hooks;
     private static Action<string> _log = _ => { };
-    private static int _failures;
+    private static readonly Failures ShowFailures = new(line => _log(line));
+    private static readonly Failures PutBackFailures = new(line => _log(line));
+    private static readonly Failures UndoFailures = new(line => _log(line));
+    private static readonly Failures AnimatorFailures = new(line => _log(line));
 
     /// <summary>True when both hooks are in. Without the one that undoes a swap, a swapped model would go back to the game changed.</summary>
     public static bool IsReady { get; private set; }
@@ -80,7 +81,7 @@ internal static class SkinSwap
         }
     }
 
-    /// <summary>Puts every character's look back and forgets the picks.</summary>
+    /// <summary>Puts every character's look back and forgets the picks, so the next session starts fresh.</summary>
     public static void Clear()
     {
         Changed.Clear();
@@ -90,6 +91,10 @@ internal static class SkinSwap
 
         Wanted.Clear();
         Failed.Clear();
+        ShowFailures.Reset();
+        PutBackFailures.Reset();
+        UndoFailures.Reset();
+        AnimatorFailures.Reset();
     }
 
     private static bool IsSame(IReadOnlyDictionary<long, int> looks)
@@ -126,7 +131,7 @@ internal static class SkinSwap
         {
             Failed.Add((body, row));
 
-            if (_failures++ < MostLoggedFailures) _log($"Couldn't show skin {Skins.SettingFor(row)} on character {body}: {e}");
+            ShowFailures.Note($"show skin {Skins.SettingFor(row)} on character {body}", e);
         }
     }
 
@@ -140,7 +145,7 @@ internal static class SkinSwap
         }
         catch (Exception e)
         {
-            if (_failures++ < MostLoggedFailures) _log($"Couldn't put back the look of character {body}: {e}");
+            PutBackFailures.Note($"put back the look of character {body}", e);
         }
     }
 
@@ -162,12 +167,16 @@ internal static class SkinSwap
         return prefab;
     }
 
-    // The game made a character's model and set it up. Its look goes on now, so it never shows the old one.
+    // The game made a character's model and set it up. Its look goes on now, so it never shows the old one. A look that
+    // failed on the character's last model is tried again on this one.
     private static void ShowOnNewModel(LeadingRole __instance)
     {
         try
         {
-            if (Wanted.TryGetValue(__instance.InstanceId, out var row)) ShowOn(__instance.InstanceId, row);
+            if (!Wanted.TryGetValue(__instance.InstanceId, out var row)) return;
+
+            Failed.Remove((__instance.InstanceId, row));
+            ShowOn(__instance.InstanceId, row);
         }
         catch (Exception ex)
         {
@@ -255,6 +264,7 @@ internal static class SkinSwap
 
         public void Undo()
         {
+            // The game destroyed the moving part the model came with. The copy is what the model moves with now, so it stays.
             if (_own == null) return;
 
             _own.name = MovingPart;
@@ -290,7 +300,7 @@ internal static class SkinSwap
             }
             catch (Exception e)
             {
-                if (_failures++ < MostLoggedFailures) _log($"Couldn't take back a skin that failed: {e.Message}");
+                UndoFailures.Note("take back a skin that failed", e.Message);
             }
         }
 
@@ -437,7 +447,7 @@ internal static class SkinSwap
             catch (Exception e)
             {
                 // The new part still works without it: it starts from the controller's first state for a moment.
-                if (_failures++ < MostLoggedFailures) _log($"Couldn't copy what the animator was doing: {e.Message}");
+                AnimatorFailures.Note("copy what the animator was doing", e.Message);
             }
         }
 

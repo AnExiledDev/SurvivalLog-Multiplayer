@@ -123,6 +123,73 @@ public class FriendWorldTests
     }
 
     [Fact]
+    public void A_pose_sent_before_a_character_went_doesnt_bring_it_back()
+    {
+        var world = new FriendWorld();
+
+        world.Heard(new Poses(1000, new[] { new AgentPose(1, 0, At(0)) }), now: 50);
+        world.Forget(1);
+        world.Heard(new Poses(1200, new[] { new AgentPose(1, 0, At(1)), new AgentPose(2, 0, At(2)) }), now: 50.3);
+
+        Assert.Equal(new long[] { 2 }, world.Agents);
+        Assert.Null(world.Track(1));
+    }
+
+    [Fact]
+    public void A_character_the_host_still_sends_long_after_it_went_is_followed_again()
+    {
+        var world = new FriendWorld();
+        var later = 1000 + (int)(FriendWorld.ForgetSeconds * 1000);
+
+        world.Heard(new Poses(1000, new[] { new AgentPose(1, 0, At(0)) }), now: 50);
+        world.Forget(1);
+        world.Heard(new Poses(later, new[] { new AgentPose(1, 0, At(3)) }), now: 50 + FriendWorld.ForgetSeconds);
+
+        Assert.Equal(new Placed(0, At(3)), world.Track(1)?.At(later / 1000.0));
+    }
+
+    [Theory]
+    [InlineData("made")]
+    [InlineData("friend")]
+    [InlineData("zombie")]
+    public void A_character_the_host_has_again_is_followed_at_once(string how)
+    {
+        var world = new FriendWorld();
+
+        world.Heard(new Poses(1000, new[] { new AgentPose(1, 0, At(0)) }), now: 50);
+        world.Forget(1);
+
+        switch (how)
+        {
+            case "made":
+                world.Heard(new AgentMade(1, MadeKind.Robot, Array.Empty<byte>()));
+                break;
+            case "friend":
+                world.Heard(new AgentBytes(1, Array.Empty<byte>()));
+                break;
+            default:
+                world.Heard(new Zombies(new[] { new ZombieSeen(1, 9001, 0, Pose.Origin, 50, 100) }));
+                break;
+        }
+
+        world.Heard(new Poses(1100, new[] { new AgentPose(1, 0, At(1)) }), now: 50.1);
+
+        Assert.Equal(new Placed(0, At(1)), world.Track(1)?.At(1.1));
+    }
+
+    [Fact]
+    public void Only_the_character_taken_away_is_ignored()
+    {
+        var world = new FriendWorld();
+
+        world.Heard(new Poses(1000, new[] { new AgentPose(1, 0, At(0)), new AgentPose(2, 0, At(0)) }), now: 50);
+        world.Forget(1);
+        world.Heard(new Poses(1100, new[] { new AgentPose(2, 0, At(2)) }), now: 50.1);
+
+        Assert.Equal(new Placed(0, At(2)), world.Track(2)?.At(1.1));
+    }
+
+    [Fact]
     public void The_newest_speed_wins_and_stays_until_another_comes()
     {
         var world = new FriendWorld();

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.12.1
+
+- Fixed: joining over Steam could fail with "The host's save arrived broken." It happened most with big saves and slow connections.
+- Fixed: when the host stopped hosting on the local network or at an internet address, a friend could see "Lost the connection to the host" and spend a minute trying to join again, instead of being told the host stopped.
+- Fixed: if something in the mod kept failing while you hosted or played in a friend's world, the Multiplayer window could stop working, and you couldn't stop hosting or leave.
+- Fixed: if something in the mod kept failing for a friend, their character could stop responding to clicks, and they could stay in the world after the host left.
+- Fixed: when the host moved everyone somewhere else, like on a trip, a friend whose first try at joining again failed gave up right away. Friends now keep trying for up to five minutes while the next place loads.
+- Fixed: if a join ended while the host's save was still opening, you could join again before your game was back at the title, and the new join could break. The Multiplayer window now tells you to wait.
+- Fixed: a friend's character could come back on the wrong map or in the wrong spot when they joined again. It now comes back where they left it if the host is in the same place, and next to the host if not.
+- Fixed: if the file that keeps friends' characters couldn't be read, the next save wrote over it and those characters were lost. It's now copied to a file ending in `.friends.bad` first.
+- Fixed: over Steam, a zombie that was already gone could pop back up on a friend's screen.
+- Fixed: if sending the items on the ground to friends failed once, friends could keep seeing items that were already picked up, or miss ones that were dropped.
+- Fixed: if a skin failed to show on a character, it wasn't tried on that character again until you left or stopped hosting.
+- Made for Survival Log 1.1.21271.
+
 ## 0.12.0
 
 - New Skin tab in the Multiplayer window. Pick one of 16 people from the game, like the Veteran or the Police Officer, and everyone in the game sees your character as that person. Normal keeps the look your character has.

@@ -15,13 +15,12 @@ namespace Multiplayer.Adapters;
 internal static class WorldWatch
 {
     private const string Watching = "noticing furniture, packages and robots made or taken away, and parts of the game unlocked";
-    private const int MaxLoggedFailures = 5;
 
     private static readonly WorldChanges Changes = new();
+    private static readonly Failures SaveFailures = new(line => _log?.Invoke(line));
     private static PatchKit? _hooks;
     private static Action<string>? _log;
     private static IntPtr _world;
-    private static int _failures;
 
     public static void Apply(PatchKit hooks)
     {
@@ -57,7 +56,7 @@ internal static class WorldWatch
     {
         _log = log;
         _world = Game.WorldPointer;
-        _failures = 0;
+        SaveFailures.Reset();
         Changes.Clear();
     }
 
@@ -82,16 +81,22 @@ internal static class WorldWatch
             return;
         }
 
-        foreach (var switched in Changes.SwitchedSystems) session.WorldChanged(switched);
-
-        foreach (var gone in Changes.GoneThings) session.WorldChanged(new AgentGone(gone));
-
-        foreach (var made in Changes.MadeThings)
+        try
         {
-            if (Save(agents, made.Agent) is { } save) session.WorldChanged(new AgentMade(made.Agent, made.Kind, save));
-        }
+            foreach (var switched in Changes.SwitchedSystems) session.WorldChanged(switched);
 
-        Changes.Clear();
+            foreach (var gone in Changes.GoneThings) session.WorldChanged(new AgentGone(gone));
+
+            foreach (var made in Changes.MadeThings)
+            {
+                if (Save(agents, made.Agent) is { } save) session.WorldChanged(new AgentMade(made.Agent, made.Kind, save));
+            }
+        }
+        finally
+        {
+            // Cleared even when one fails, or the same one would fail again every frame.
+            Changes.Clear();
+        }
     }
 
     private static byte[]? Save(AgentManager agents, long id)
@@ -108,7 +113,7 @@ internal static class WorldWatch
         }
         catch (Exception ex)
         {
-            if (++_failures <= MaxLoggedFailures) _log?.Invoke($"Couldn't save {id} to send to friends: {ex}");
+            SaveFailures.Note($"save {id} to send to friends", ex);
 
             return null;
         }

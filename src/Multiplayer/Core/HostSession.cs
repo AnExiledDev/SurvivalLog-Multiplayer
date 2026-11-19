@@ -152,6 +152,8 @@ public sealed class HostSession
     // What each friend sent just before their Hello: the password they typed and their mods.
     private readonly Dictionary<ulong, JoinDetails> _details = new();
     private readonly List<ulong> _silent = new();
+    private readonly Failures _messageFailures;
+    private readonly Failures _updateFailures;
     private double _nextStatus;
     private Speed? _lastSpeed;
 
@@ -168,6 +170,8 @@ public sealed class HostSession
         _started = now;
         _nextStatus = now + StatusSeconds;
         _log = log ?? (_ => { });
+        _messageFailures = new Failures(_log);
+        _updateFailures = new Failures(_log);
     }
 
     public IReadOnlyCollection<Friend> Friends => _friends.Values;
@@ -219,6 +223,19 @@ public sealed class HostSession
     public int HostMs(double now) => (int)Math.Round((now - _started) * 1000);
 
     public void Heard(ulong player, byte[] bytes, double now)
+    {
+        // A message that breaks something here is dropped on its own, so the ones after it and the rest of the frame still run.
+        try
+        {
+            Handle(player, bytes, now);
+        }
+        catch (Exception ex)
+        {
+            _messageFailures.Note($"handle a message from {player}", ex);
+        }
+    }
+
+    private void Handle(ulong player, byte[] bytes, double now)
     {
         var decoded = Protocol.Decode(bytes);
 
@@ -341,27 +358,41 @@ public sealed class HostSession
 
         foreach (var friend in _ticking)
         {
-            if (now - friend.LastHeard > SilentSeconds)
+            // One friend whose update breaks can't stop the friends after them getting theirs.
+            try
             {
-                Remove(friend, "went silent");
-                continue;
+                TickFriend(friend, now, speed, time, ping);
             }
-
-            if (friend.Unsent.Count > 0)
+            catch (Exception ex)
             {
-                _link.Send(friend.Player, Protocol.Encode(friend.Unsent.Dequeue()), isReliable: true);
-                continue;
+                _updateFailures.Note($"send {friend.Name} their updates", ex);
             }
-
-            SendAfterSave(friend);
-            ShareBodies(friend);
-            TellSharing(friend);
-            Announce(friend);
-
-            if (speed.Bytes is not null) _link.Send(friend.Player, speed.Bytes, speed.IsReliable);
-
-            if (isStatusDue) SendStatus(friend, time, ping!);
         }
+    }
+
+    /// <summary>One friend's part of <see cref="Tick"/>. <paramref name="ping"/> is null when the status isn't due yet.</summary>
+    private void TickFriend(Friend friend, double now, (byte[]? Bytes, bool IsReliable) speed, byte[]? time, byte[]? ping)
+    {
+        if (now - friend.LastHeard > SilentSeconds)
+        {
+            Remove(friend, "went silent");
+            return;
+        }
+
+        if (friend.Unsent.Count > 0)
+        {
+            _link.Send(friend.Player, Protocol.Encode(friend.Unsent.Dequeue()), isReliable: true);
+            return;
+        }
+
+        SendAfterSave(friend);
+        ShareBodies(friend);
+        TellSharing(friend);
+        Announce(friend);
+
+        if (speed.Bytes is not null) _link.Send(friend.Player, speed.Bytes, speed.IsReliable);
+
+        if (ping is not null) SendStatus(friend, time, ping);
     }
 
     /// <summary>

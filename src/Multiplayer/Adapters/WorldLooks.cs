@@ -19,11 +19,16 @@ internal sealed class WorldLooks
     private static readonly long Every = Stopwatch.Frequency / 4;
 
     private readonly Action<BusEvent> _send;
+    private readonly Failures _failures;
     private readonly LookPacer<KeptLook> _pacer = new(Every, () => new KeptLook());
     private readonly Dictionary<long, long> _agentOfModel = new();
     private readonly List<KeptLook> _due = new();
 
-    public WorldLooks(Action<BusEvent> send) => _send = send;
+    public WorldLooks(Action<BusEvent> send, Action<string> log)
+    {
+        _send = send;
+        _failures = new Failures(log);
+    }
 
     /// <summary>Takes a look the host's game set on a model, for <see cref="Frame"/> to send.</summary>
     public void Heard(TappedListener listener, BusArgs args)
@@ -44,7 +49,18 @@ internal sealed class WorldLooks
     {
         _pacer.Frame(Stopwatch.GetTimestamp(), _due);
 
-        foreach (var kept in _due) _send(kept.Event());
+        // One at a time, so a look that can't be read doesn't keep the others from going.
+        foreach (var kept in _due)
+        {
+            try
+            {
+                _send(kept.Event());
+            }
+            catch (Exception ex)
+            {
+                _failures.Note("send friends a look from the host's models", ex);
+            }
+        }
     }
 
     /// <summary>Sends the looks the game sets again, like a stove's hidden bar, once more, for a friend who missed them.</summary>

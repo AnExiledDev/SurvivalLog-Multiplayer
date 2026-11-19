@@ -47,6 +47,10 @@ internal sealed partial class Session : IWindowOwner
     private readonly BagAccess _bags;
     private readonly MultiplayerWindow _window;
     private readonly PlayerPlates _plates;
+    private readonly FrameStep[] _steps;
+    private readonly Failures _hostGameFailures;
+    private readonly Failures _friendGameFailures;
+    private readonly Failures _windowFailures;
     private Hosted? _hosted;
     private Joined? _joined;
     private Following? _following;
@@ -73,6 +77,18 @@ internal sealed partial class Session : IWindowOwner
         _window = new MultiplayerWindow(this, log);
         _plates = new PlayerPlates(log);
         _launchHost = LaunchJoin.Find(Environment.GetCommandLineArgs());
+        _hostGameFailures = new Failures(log);
+        _friendGameFailures = new Failures(log);
+        _windowFailures = new Failures(log);
+        _steps = new[]
+        {
+            new FrameStep("point the camera at the player", Game.Tick, log),
+            new FrameStep("run the shared game", RunSide, log),
+            new FrameStep("join from a Steam invite", JoinFromLaunch, log),
+            new FrameStep("send what Steam held back", _ => _steam.SendHeld(), log),
+            new FrameStep("update the window", KeepWindowFed, log),
+            new FrameStep("run the window", _window.Frame, log),
+        };
 
         if (_launchHost is { } host) log($"Started from a Steam invite to {host}");
     }
@@ -128,11 +144,9 @@ internal sealed partial class Session : IWindowOwner
 
     public void Frame(double now)
     {
-        Game.Tick(now);
-        RunSide(now);
-        JoinFromLaunch(now);
-        KeepWindowFed(now);
-        _window.Frame(now);
+        // Each step is guarded on its own, so one that breaks every frame can't stop the ones after it. The window
+        // above all has to keep working, since it is how the player stops hosting or leaves.
+        foreach (var step in _steps) step.Run(now);
     }
 
     /// <summary>
@@ -243,6 +257,7 @@ internal sealed partial class Session : IWindowOwner
         _lanAddresses = null;
         _players.Host(run.Session);
         _toldFriends.Clear();
+        BagWindows.LogAgain();
         KeepRunningInBackground();
         _log($"Hosting {(lan == null ? "without the local network" : $"on port {lan.Port}")}, {(steam == null ? "without Steam" : "over Steam too")}");
 
@@ -301,7 +316,16 @@ internal sealed partial class Session : IWindowOwner
         if (hosted.Game.Depart()) return;
 
         hosted.Run.Frame(now);
-        hosted.Game.Frame(hosted.Session, now);
+
+        try
+        {
+            hosted.Game.Frame(hosted.Session, now);
+        }
+        catch (Exception ex)
+        {
+            // Friends still hear who joined and left below, and the next frame tries again.
+            _hostGameFailures.Note("send friends what changed in the host's game", ex);
+        }
 
         if (now < hosted.NextFriends) return;
 
@@ -485,6 +509,9 @@ internal sealed partial class Session : IWindowOwner
 
         if (!IsIdle) return Text.T("You're already in a game. Leave it first.", "你已经在一局游戏里了，请先离开。");
 
+        // The game doesn't count a save as open until it has finished loading, so this is the only sign of one opening.
+        if (_closingCopy != null) return Text.T("The host's save from your last join is still opening. Wait until your game is back at the title, then join.", "上次加入时主机的存档还在打开。请等游戏回到标题画面后再加入。");
+
         if (Game.IsInRun) return Text.T("Quit to the title to join a friend.", "退回标题画面后才能加入朋友。");
 
         return null;
@@ -534,6 +561,7 @@ internal sealed partial class Session : IWindowOwner
         _joinError = null;
         _isForgetDue = false;
         _closingCopy = null;
+        BagWindows.LogAgain();
         KeepRunningInBackground();
         _log($"Joining {target.Where} as {hello.Name}");
         Tell(ToastKind.Info, Text.T("Joining", "正在加入"), Text.T($"Connecting to {target.Where}.", $"正在连接 {target.Where}。"), JoinToast);
@@ -579,7 +607,16 @@ internal sealed partial class Session : IWindowOwner
         var session = joined.Visiting.Session;
 
         joined.Visiting.Frame(now);
-        joined.Game.Frame(now);
+
+        try
+        {
+            joined.Game.Frame(now);
+        }
+        catch (Exception ex)
+        {
+            // The checks below still run, so the player still leaves once the host ends the game.
+            _friendGameFailures.Note("show the host's game here", ex);
+        }
 
         if (session.State == FriendState.Ended)
         {
@@ -854,7 +891,7 @@ internal sealed partial class Session : IWindowOwner
         _following = null;
         _log("Following the host: joining again");
 
-        if (JoinTo(following.Target, following.Password, now, following.IsRejoin ? following.Deadline : null) is { } problem) StopFollowing(problem);
+        if (JoinTo(following.Target, following.Password, now, following.Deadline) is { } problem) StopFollowing(problem);
     }
 
     private void LeaveCopy(Following following)
@@ -1054,7 +1091,10 @@ internal sealed partial class Session : IWindowOwner
         /// <summary>The host's name as last put in the recent list, or null before it was.</summary>
         public string? SavedRecentName { get; set; }
 
-        /// <summary>When this join is a try at getting back in after a drop: the time to give up.</summary>
+        /// <summary>
+        /// When this join is a try at getting back in after a drop or a move: the time to give up. A try that fails
+        /// before then is tried again.
+        /// </summary>
         public double? RejoinUntil { get; set; }
 
         /// <summary>The player list the plates and skins were last shown from, or null to show them again on the next frame.</summary>
@@ -1088,7 +1128,7 @@ internal sealed partial class Session : IWindowOwner
 
         public double Deadline { get; }
 
-        /// <summary>Joining again after the link dropped, as opposed to after the host moved.</summary>
+        /// <summary>Joining again after the link dropped or a try failed, as opposed to after the host moved. It picks what the player is told on giving up.</summary>
         public bool IsRejoin { get; }
 
         /// <summary>The next try waits until then, so a host that is restarting isn't asked many times a second.</summary>
@@ -1106,6 +1146,33 @@ internal sealed partial class Session : IWindowOwner
             if (!AskedForTitle) return double.NegativeInfinity;
 
             return Saves.TitleOpenedAt >= AskedAt ? Saves.TitleOpenedAt : double.PositiveInfinity;
+        }
+    }
+
+    /// <summary>One part of <see cref="Frame"/>, with a guard of its own.</summary>
+    private sealed class FrameStep
+    {
+        private readonly string _doing;
+        private readonly Action<double> _run;
+        private readonly Failures _failures;
+
+        public FrameStep(string doing, Action<double> run, Action<string> log)
+        {
+            _doing = doing;
+            _run = run;
+            _failures = new Failures(log);
+        }
+
+        public void Run(double now)
+        {
+            try
+            {
+                _run(now);
+            }
+            catch (Exception ex)
+            {
+                _failures.Note(_doing, ex);
+            }
         }
     }
 }

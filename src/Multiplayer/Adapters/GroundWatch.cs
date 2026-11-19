@@ -15,16 +15,21 @@ namespace Multiplayer.Adapters;
 /// </summary>
 internal static class GroundWatch
 {
-    private const int MaxLoggedFailures = 5;
-
     private static readonly GroundDiff Diff = new();
+    private static readonly Failures SendFailures = new(line => _log?.Invoke(line));
+    private static readonly Failures ReadFailures = new(line => _log?.Invoke(line));
     private static Action<string>? _log;
     private static IntPtr _world;
-    private static int _failures;
     private static bool _isChanged;
 
     /// <summary>True once the diff holds the ground a friend got, so the changes after it are the ones every friend needs.</summary>
     private static bool _isFollowing;
+
+    /// <summary>
+    /// True after a send failed. The diff counts a frame's changes as sent before they go, so after a failure it can't
+    /// say what friends have, and the next change sends the whole ground instead.
+    /// </summary>
+    private static bool _isResending;
 
     public static void Apply(PatchKit hooks)
     {
@@ -52,7 +57,8 @@ internal static class GroundWatch
     {
         _log = log;
         _world = Game.WorldPointer;
-        _failures = 0;
+        SendFailures.Reset();
+        ReadFailures.Reset();
         Forget();
     }
 
@@ -80,11 +86,25 @@ internal static class GroundWatch
         {
             if (Game.World?._DropItemManager is not { } drops) return;
 
-            foreach (var changes in Diff.Since(Ground.Read(drops))) session.WorldChanged(changes with { Lying = Ground.WithSaves(drops, changes.Lying) });
+            var lying = Ground.Read(drops);
+
+            if (_isResending)
+            {
+                _isResending = false;
+                Diff.Clear();
+                Diff.Since(lying);
+
+                foreach (var all in GroundDiff.All(Ground.WithSaves(drops, lying))) session.WorldChanged(all);
+
+                return;
+            }
+
+            foreach (var changes in Diff.Since(lying)) session.WorldChanged(changes with { Lying = Ground.WithSaves(drops, changes.Lying) });
         }
         catch (Exception ex)
         {
-            Failed("Couldn't send the items on the ground to friends", ex);
+            _isResending = true;
+            SendFailures.Note("send the items on the ground to friends", ex);
         }
     }
 
@@ -111,7 +131,7 @@ internal static class GroundWatch
         }
         catch (Exception ex)
         {
-            Failed("Couldn't read the items on the ground for a friend who joined", ex);
+            ReadFailures.Note("read the items on the ground for a friend who joined", ex);
 
             return Array.Empty<Message>();
         }
@@ -129,10 +149,6 @@ internal static class GroundWatch
         Diff.Clear();
         _isChanged = false;
         _isFollowing = false;
-    }
-
-    private static void Failed(string what, Exception ex)
-    {
-        if (++_failures <= MaxLoggedFailures) _log?.Invoke($"{what}: {ex}");
+        _isResending = false;
     }
 }

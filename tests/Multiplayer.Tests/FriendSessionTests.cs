@@ -106,6 +106,21 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void A_message_that_breaks_something_is_dropped_and_the_messages_after_it_still_run()
+    {
+        var log = new List<string>();
+        var friend = new FriendSession(_link, _game, HostId, Hello, now: 1000, log.Add);
+        _game.OnLoad = () => throw new InvalidOperationException("the game broke");
+
+        Receive(friend, SaveBytes);
+        _link.Take();
+        friend.Heard(HostId, Bytes(new Ping(7)), now: 1001);
+
+        Assert.Equal(new Pong(7), Assert.Single(_link.To<Pong>(HostId)));
+        Assert.Contains(log, line => line.Contains("Couldn't handle a message from the host"));
+    }
+
+    [Fact]
     public void Loaded_before_any_save_does_nothing()
     {
         var friend = Ask();

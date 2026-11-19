@@ -20,7 +20,8 @@ internal sealed unsafe class SteamLink : IHostLink
     private readonly IntPtr _utils;
     private readonly Action<string> _log;
     private readonly IntPtr[] _received = new IntPtr[MostAtOnce];
-    private int _failedSends;
+    private readonly HeldSends _held;
+    private readonly Failures _failedSends;
 
     private SteamLink(IntPtr messages, IntPtr friends, IntPtr utils, ulong me, string myName, uint app, Action<string> log)
     {
@@ -31,6 +32,8 @@ internal sealed unsafe class SteamLink : IHostLink
         MyName = myName;
         App = app;
         _log = log;
+        _held = new HeldSends(TrySend, log);
+        _failedSends = new Failures(log);
     }
 
     public ulong Me { get; }
@@ -55,22 +58,21 @@ internal sealed unsafe class SteamLink : IHostLink
         }
     }
 
-    public void Send(ulong player, byte[] bytes, bool isReliable)
-    {
-        var to = Identity.For(player);
-        // Every message goes out at once instead of waiting a moment to share a packet, so moves and animations arrive on time.
-        var flags = (isReliable ? SendReliable : 0) | SendNoNagle | SendAutoRestartBrokenSession;
-        int result;
+    /// <summary>Seconds on this link's clock, for how long refused messages have waited.</summary>
+    private static double Now => Environment.TickCount64 / 1000.0;
 
-        fixed (byte* data = bytes) result = SteamAPI_ISteamNetworkingMessages_SendMessageToUser(_messages, ref to, data, (uint)bytes.Length, flags, Channel);
-
-        if (result != ResultOk) NoteFailedSend(player, result);
-    }
+    public void Send(ulong player, byte[] bytes, bool isReliable) => _held.Send(player, bytes, isReliable, Now);
 
     public void Receive(Action<ulong, byte[]> heard)
     {
         foreach (var (from, bytes) in TakeArrived()) heard(from, bytes);
     }
+
+    /// <summary>
+    /// Sends what Steam refused earlier because too much waited to go to that player. Runs every frame, in a game or
+    /// not, so the goodbyes sent as a game ends still go out.
+    /// </summary>
+    public void SendHeld() => _held.Frame(Now);
 
     /// <summary>
     /// Lets <paramref name="player"/>'s messages through. Steam holds back messages from a player who wrote first until
@@ -223,11 +225,21 @@ internal sealed unsafe class SteamLink : IHostLink
         }
     }
 
-    /// <summary>Logs the first few failed sends and then every hundredth, so a dead connection can't flood the log.</summary>
-    private void NoteFailedSend(ulong player, int result)
+    private SendResult TrySend(ulong player, byte[] bytes, bool isReliable)
     {
-        _failedSends++;
+        var to = Identity.For(player);
+        // Every message goes out at once instead of waiting a moment to share a packet, so moves and animations arrive on time.
+        var flags = (isReliable ? SendReliable : 0) | SendNoNagle | SendAutoRestartBrokenSession;
+        int result;
 
-        if (_failedSends <= 5 || _failedSends % 100 == 0) _log($"Steam refused a message to {player} (result {result}, {_failedSends} so far)");
+        fixed (byte* data = bytes) result = SteamAPI_ISteamNetworkingMessages_SendMessageToUser(_messages, ref to, data, (uint)bytes.Length, flags, Channel);
+
+        if (result == ResultOk) return SendResult.Sent;
+
+        if (result == ResultLimitExceeded) return SendResult.Full;
+
+        _failedSends.Note($"send a message to {player}", $"Steam answered with result {result}");
+
+        return SendResult.Failed;
     }
 }

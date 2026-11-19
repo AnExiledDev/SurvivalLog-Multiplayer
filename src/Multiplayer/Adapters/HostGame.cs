@@ -84,7 +84,11 @@ internal sealed class HostGame : IHostGame
     private bool _isRunOverTold;
     private HostBus? _bus;
     private bool _isBusBroken;
-    private int _statusFailures;
+    private readonly Failures _statusFailures;
+    private readonly Failures _screenFailures;
+    private readonly Failures _moverFailures;
+    private readonly Failures _zombieFailures;
+    private readonly Failures _poseFailures;
 
     private HostGame(Action<string> log, Action<string, string> tell, PlayerLink players, IntPtr world)
     {
@@ -93,6 +97,11 @@ internal sealed class HostGame : IHostGame
         _players = players;
         _world = world;
         _addShow = _shows.Add;
+        _statusFailures = new Failures(log);
+        _screenFailures = new Failures(log);
+        _moverFailures = new Failures(log);
+        _zombieFailures = new Failures(log);
+        _poseFailures = new Failures(log);
     }
 
     /// <summary>True when the host's screens are shared, so friends use screens and furniture the way the host does.</summary>
@@ -226,7 +235,7 @@ internal sealed class HostGame : IHostGame
         }
 
         session.SharesScreens = _bus != null;
-        _bus?.Frame(session);
+        SendScreens(session);
         SendNotices(session);
         SendDailyLog(session);
 
@@ -395,7 +404,17 @@ internal sealed class HostGame : IHostGame
 
         if (_bus != null || _isBusBroken) return;
 
-        _bus = HostBus.Start(_log);
+        try
+        {
+            _bus = HostBus.Start(_log);
+        }
+        catch (Exception ex)
+        {
+            // Trying again every frame would fail the same way.
+            _log($"Starting to share the host's screens failed: {ex}");
+            _bus = null;
+        }
+
         _isBusBroken = _bus == null;
 
         if (_isBusBroken) _log("Screens can't be shared, so friends' screens stay off the host as before");
@@ -403,8 +422,32 @@ internal sealed class HostGame : IHostGame
 
     private void StopSharingScreens()
     {
-        _bus?.Stop();
+        if (_bus is not { } bus) return;
+
+        // Gone either way, so a stop that fails isn't tried again every frame, and the end of hosting still runs.
         _bus = null;
+
+        try
+        {
+            bus.Stop();
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't stop sharing the host's screens: {ex}");
+        }
+    }
+
+    /// <summary>Sends each friend what the host's screens did. When that fails, the moves and shows after it still go.</summary>
+    private void SendScreens(HostSession session)
+    {
+        try
+        {
+            _bus?.Frame(session);
+        }
+        catch (Exception ex)
+        {
+            _screenFailures.Note("send friends what the host's screens did", ex);
+        }
     }
 
     public void RunOrder(long body, Order order)
@@ -502,13 +545,8 @@ internal sealed class HostGame : IHostGame
         if (hosts != null && friends != null) friends.SetMoney(hosts.Money);
     }
 
-    /// <summary>These are read every second, so only the first failure is logged.</summary>
-    private void StatusFailed(string what, Exception ex)
-    {
-        _statusFailures++;
-
-        if (_statusFailures == 1) _log($"Couldn't read {what} to send: {ex}");
-    }
+    /// <summary>These are read every second, so most failures are only counted.</summary>
+    private void StatusFailed(string what, Exception ex) => _statusFailures.Note($"read {what} to send", ex);
 
     /// <summary>Tells mods like Time Control how many friends are in, and whether any of them is doing something.</summary>
     private void ReportOthers(HostSession session, double now)
@@ -704,22 +742,15 @@ internal sealed class HostGame : IHostGame
 
         for (var i = 0; i < all.Count; i++)
         {
-            var agent = all[i];
-
-            if (agent == null) continue;
-
-            var id = agent.InstanceId;
-
-            if (_movers.ContainsKey(id))
+            try
             {
-                _seen.Add(id);
-                continue;
+                Find(all[i]);
             }
-
-            if (agent._transformComponent is not { } move || agent.TryCast<Furniture>() != null) continue;
-
-            _movers[id] = new Mover(move, agent.GetAgentComponent<UserComponent>(), agent.TryCast<Zombie>());
-            _seen.Add(id);
+            catch (Exception ex)
+            {
+                // The others are still found, and this one is tried again in a second.
+                _moverFailures.Note("read an agent to send how it moves", ex);
+            }
         }
 
         _gone.Clear();
@@ -730,6 +761,24 @@ internal sealed class HostGame : IHostGame
         }
 
         foreach (var id in _gone) _movers.Remove(id);
+    }
+
+    private void Find(BaseAgent? agent)
+    {
+        if (agent == null) return;
+
+        var id = agent.InstanceId;
+
+        if (_movers.ContainsKey(id))
+        {
+            _seen.Add(id);
+            return;
+        }
+
+        if (agent._transformComponent is not { } move || agent.TryCast<Furniture>() != null) return;
+
+        _movers[id] = new Mover(move, agent.GetAgentComponent<UserComponent>(), agent.TryCast<Zombie>());
+        _seen.Add(id);
     }
 
     /// <summary>
@@ -751,9 +800,10 @@ internal sealed class HostGame : IHostGame
 
                 _zombies.Add(new ZombieSeen(id, zombie._ZombieTypeId_k__BackingField, map, pose, zombie._CurrentHP_k__BackingField, zombie._MaxHP_k__BackingField));
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // A zombie removed since the last search; the next search drops it.
+                // Left out of this list. The next search drops a zombie that is gone.
+                _zombieFailures.Note($"read zombie {id} to send", ex);
             }
         }
 
@@ -772,9 +822,10 @@ internal sealed class HostGame : IHostGame
 
                 _poses.Add(new AgentPose(id, map, Game.PoseOf(mover.Move.Position, mover.Move.Rotation)));
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // An agent removed since the last search; the next search drops it.
+                // Left out this time. The next search drops an agent that is gone.
+                _poseFailures.Note($"read where agent {id} is to send", ex);
             }
         }
     }

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using Multiplayer.Adapters;
 using Multiplayer.Core;
 using Xunit;
@@ -219,5 +220,103 @@ public sealed class LanTests : IDisposable
         Assert.Equal(IPAddress.Parse("192.168.1.20"), LanFriend.Address(" 192.168.1.20 "));
         Assert.Equal(IPAddress.Loopback, LanFriend.Address("localhost"));
         Assert.Null(LanFriend.Address("my friend's pc"));
+    }
+
+    [Fact]
+    public void Closing_while_a_big_message_is_half_sent_still_delivers_it_whole_and_then_what_came_after()
+    {
+        var (connection, far) = SmallBufferPair();
+        var save = Enumerable.Range(0, 1 << 20).Select(i => (byte)(i * 7)).ToArray();
+
+        connection.Send(Protocol.Encode(new SaveChunk(0, save)));
+        connection.Send(Protocol.Encode(new Bye()));
+
+        var reading = ReadUntilClosed(far);
+
+        connection.Dispose();
+
+        var heard = Finished(reading);
+
+        Assert.Equal(2, heard.Count);
+        Assert.Equal(save, Assert.IsType<SaveChunk>(heard[0]).Bytes);
+        Assert.Equal(new Bye(), heard[1]);
+    }
+
+    [Fact]
+    public void Closing_with_what_the_other_side_sent_still_unread_still_delivers_the_goodbye()
+    {
+        var (connection, far) = SmallBufferPair();
+
+        far.Send(Frames.Frame(Protocol.Encode(new Ping(1))));
+
+        for (var i = 0; i < 64; i++) connection.Send(Protocol.Encode(new SaveChunk(i * 4096, new byte[4096])));
+
+        connection.Send(Protocol.Encode(new Bye()));
+
+        var reading = ReadUntilClosed(far);
+
+        connection.Dispose();
+
+        var heard = Finished(reading);
+
+        Assert.Equal(65, heard.Count);
+        Assert.Equal(new Bye(), heard[^1]);
+    }
+
+    /// <summary>
+    /// A connection and the socket on its other end, both with buffers so small that a big message can't be taken all
+    /// at once, the way a slow network or a busy friend leaves part of it waiting.
+    /// </summary>
+    private static (Connection Connection, Socket Far) SmallBufferPair()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+
+        listener.Start();
+
+        var far = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ReceiveBufferSize = 16 * 1024, ReceiveTimeout = 5000 };
+
+        far.Connect(listener.LocalEndpoint);
+
+        var near = listener.AcceptSocket();
+
+        listener.Stop();
+        near.SendBufferSize = 16 * 1024;
+
+        return (new Connection(near), far);
+    }
+
+    /// <summary>Reads whole messages off <paramref name="socket"/> until the other side closes, then closes it too, the way a friend's game does.</summary>
+    private static Task<List<byte[]>> ReadUntilClosed(Socket socket) => Task.Run(() =>
+    {
+        var heard = new List<byte[]>();
+        var frames = new FrameReader();
+        var buffer = new byte[64 * 1024];
+
+        try
+        {
+            while (frames.Problem is null)
+            {
+                var count = socket.Receive(buffer);
+
+                if (count == 0) break;
+
+                frames.Add(buffer.AsSpan(0, count), heard.Add);
+            }
+        }
+        catch (SocketException)
+        {
+            // Cut off or timed out: what arrived before that is the answer.
+        }
+
+        socket.Close();
+
+        return heard;
+    });
+
+    private static List<Message> Finished(Task<List<byte[]>> reading)
+    {
+        Assert.True(reading.Wait(TimeSpan.FromSeconds(10)), "the reading never finished");
+
+        return reading.Result.Select(Read).ToList();
     }
 }

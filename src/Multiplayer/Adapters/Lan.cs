@@ -16,12 +16,16 @@ internal sealed class Connection : IDisposable
     /// <summary>A friend this far behind on what the host sends has stopped reading, and is cut off.</summary>
     public const int MostWaitingBytes = 96 * 1024 * 1024;
 
+    /// <summary>How long closing waits, at most, to send what is left and for the other side to close.</summary>
+    public const int ClosingMs = 1000;
+
     private readonly Socket _socket;
     private readonly FrameReader _reader = new();
     private readonly Queue<byte[]> _waiting = new();
     private readonly byte[] _incoming = new byte[64 * 1024];
     private int _sentOfFirst;
     private long _waitingBytes;
+    private bool _isDoneSending;
 
     public Connection(Socket socket)
     {
@@ -55,29 +59,87 @@ internal sealed class Connection : IDisposable
         Read(heard);
     }
 
-    /// <summary>Sends what is still waiting, for up to a second, then closes.</summary>
-    public void Dispose()
+    public void Dispose() => CloseAll(new[] { this });
+
+    /// <summary>
+    /// Closes the connections all at once. Each sends what is still waiting, says it is done sending, then waits for
+    /// the other side to close first, for up to <see cref="ClosingMs"/> in all. Closing with what the other side sent
+    /// still unread makes the system cut the connection hard, which throws away the last messages that were still on
+    /// their way, the goodbye with them.
+    /// </summary>
+    public static void CloseAll(IReadOnlyList<Connection> connections)
     {
-        if (!IsClosed)
+        var deadline = Environment.TickCount64 + ClosingMs;
+        var closing = new List<Connection>(connections);
+        var sending = new List<Socket>();
+        var reading = new List<Socket>();
+
+        while (true)
         {
+            closing.RemoveAll(connection => !connection.KeepClosing());
+
+            var left = deadline - Environment.TickCount64;
+
+            if (closing.Count == 0 || left <= 0) break;
+
+            sending.Clear();
+            reading.Clear();
+
+            foreach (var connection in closing) (connection._waiting.Count > 0 ? sending : reading).Add(connection._socket);
+
             try
             {
-                _socket.Blocking = true;
-                _socket.SendTimeout = 1000;
-
-                while (_waiting.Count > 0) _socket.Send(_waiting.Dequeue());
-
-                _socket.Shutdown(SocketShutdown.Both);
+                Socket.Select(reading.Count > 0 ? reading : null, sending.Count > 0 ? sending : null, null, (int)(left * 1000));
             }
-            catch (Exception)
+            catch (SocketException)
             {
-                // Closing anyway: whoever was on the other end will notice it went quiet.
+                break;
             }
-
-            Problem = "closed";
         }
 
-        _socket.Close();
+        foreach (var connection in connections)
+        {
+            connection.Problem ??= "closed";
+            connection._socket.Close();
+        }
+    }
+
+    /// <summary>One step of closing: send what fits, then say sending is done, then drop what arrives until the other side closes. False once it is over.</summary>
+    private bool KeepClosing()
+    {
+        try
+        {
+            Flush();
+
+            if (IsClosed) return false;
+
+            if (_waiting.Count > 0) return true;
+
+            if (!_isDoneSending)
+            {
+                _socket.Shutdown(SocketShutdown.Send);
+                _isDoneSending = true;
+            }
+
+            return !TheOtherSideClosed();
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Reads and drops whatever arrives, since nothing more is wanted. True once the other side has closed too.</summary>
+    private bool TheOtherSideClosed()
+    {
+        while (true)
+        {
+            var count = _socket.Receive(_incoming, 0, _incoming.Length, SocketFlags.None, out var error);
+
+            if (error == SocketError.WouldBlock) return false;
+
+            if (error != SocketError.Success || count == 0) return true;
+        }
     }
 
     private void Flush()
@@ -212,8 +274,11 @@ internal sealed class LanHost : IPlayerLink, IDisposable
 
         _isClosed = true;
 
-        foreach (var player in _players.Values) player.Connection.Dispose();
+        var connections = new List<Connection>(_players.Count);
 
+        foreach (var player in _players.Values) connections.Add(player.Connection);
+
+        Connection.CloseAll(connections);
         _players.Clear();
         _listener.Stop();
     }

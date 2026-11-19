@@ -71,6 +71,9 @@ public sealed class FakeHostGame : IHostGame
     /// <summary>Bodies whose needs can't be read.</summary>
     public HashSet<long> UnreadableNeeds { get; } = new();
 
+    /// <summary>Bodies whose orders and needs throw, the way a bug in the game or the mod would.</summary>
+    public HashSet<long> ThrowingBodies { get; } = new();
+
     /// <summary>Each body's needs differ, so a friend getting someone else's shows up.</summary>
     public static Need[] NeedsOf(long body) => new[] { new Need(1, (int)body * 10, 5), new Need(101, 100_000, 0) };
 
@@ -103,7 +106,12 @@ public sealed class FakeHostGame : IHostGame
         foreach (var question in questions) Questions.Add((body, question));
     }
 
-    public void RunOrder(long body, Order order) => Ordered.Add((body, order));
+    public void RunOrder(long body, Order order)
+    {
+        if (ThrowingBodies.Contains(body)) throw new InvalidOperationException($"character {body} broke");
+
+        Ordered.Add((body, order));
+    }
 
     public void Left(long body) => LeftBodies.Add(body);
 
@@ -120,7 +128,12 @@ public sealed class FakeHostGame : IHostGame
         return TimeNow;
     }
 
-    public IReadOnlyList<Need>? Needs(long body) => UnreadableNeeds.Contains(body) ? null : NeedsOf(body);
+    public IReadOnlyList<Need>? Needs(long body)
+    {
+        if (ThrowingBodies.Contains(body)) throw new InvalidOperationException($"character {body} broke");
+
+        return UnreadableNeeds.Contains(body) ? null : NeedsOf(body);
+    }
 
     /// <summary>The game's speed, or null for a game that can't read it, which is how the older tests run.</summary>
     public GameSpeed? SpeedNow { get; set; }
@@ -159,6 +172,9 @@ public class FakeSteam : ISteamLink
 
     public int FriendReads { get; private set; }
 
+    /// <summary>When set, reading the friends list throws this, the way a Steam call that breaks would.</summary>
+    public Exception? FriendsFail { get; set; }
+
     public void Send(ulong player, byte[] bytes, bool isReliable) => Out.Send(player, bytes, isReliable);
 
     /// <summary>A message from <paramref name="player"/> reaching Steam, read once Steam lets it through.</summary>
@@ -176,6 +192,8 @@ public class FakeSteam : ISteamLink
     public List<SteamFriend> Friends()
     {
         FriendReads++;
+
+        if (FriendsFail is { } fail) throw fail;
 
         return SteamFriends.ToList();
     }

@@ -27,11 +27,13 @@ public sealed class HostList
     {
         if (now < _nextRead) return false;
 
+        // Set first, so a read that throws waits as long as one that works.
+        _nextRead = now + ReadSeconds;
+
         var joinable = Hosts.Joinable(_steam.Friends(), _steam.App);
         var isChanged = !joinable.SequenceEqual(Joinable);
 
         Joinable = joinable;
-        _nextRead = now + ReadSeconds;
 
         return isChanged;
     }

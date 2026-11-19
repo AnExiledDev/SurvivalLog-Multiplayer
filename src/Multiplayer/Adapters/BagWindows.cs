@@ -15,7 +15,7 @@ namespace Multiplayer.Adapters;
 /// </summary>
 internal static class BagWindows
 {
-    /// <summary>Lines about bags this run logs at most, so a bag that keeps failing can't fill the log.</summary>
+    /// <summary>Lines about bags a session logs at most, so a bag that keeps failing can't fill the log.</summary>
     private const int MostLogged = 30;
 
     /// <summary>The page that shows the player's bag next to the one they opened. The game opens no bag while it's up.</summary>
@@ -36,6 +36,9 @@ internal static class BagWindows
             prefix: nameof(FillMissingSizes), done: "hooked Reducer_Data_Item.RA_GetBagList",
             consequence: "a bag the screens don't know the size of doesn't open, and the log doesn't say why");
     }
+
+    /// <summary>Lets a new session log its own lines about bags, after an earlier one used them all up.</summary>
+    public static void LogAgain() => _logged = 0;
 
     /// <summary>
     /// Gives the screens the size of each bag being opened that they don't know. A bag with no size anywhere isn't

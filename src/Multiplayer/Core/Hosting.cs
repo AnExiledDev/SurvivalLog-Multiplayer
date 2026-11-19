@@ -43,8 +43,10 @@ public sealed class Hosting : IHosting
     {
         if (now >= _nextFriends)
         {
-            _inGame = Hosts.MightJoin(_link.Friends(), _link.App).ToList();
+            // Set first, so a read that throws is tried again in a few seconds, and the frames between still let
+            // friends in and hear them.
             _nextFriends = now + FriendsSeconds;
+            _inGame = Hosts.MightJoin(_link.Friends(), _link.App).ToList();
         }
 
         // Letting friends in before reading means a friend's first message is handled the frame it is let through.

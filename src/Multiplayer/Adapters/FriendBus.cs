@@ -17,8 +17,6 @@ internal sealed class FriendBus : IBusListener
     /// <summary>How many screen callbacks can wait for the host's answer at once. The host answers each within moments.</summary>
     private const int MostWaiting = 64;
 
-    private const int MostLoggedFailures = 5;
-
     private readonly Action<string> _log;
     private readonly Func<bool> _isMine;
     private readonly Func<long, long?> _toHost;
@@ -35,14 +33,21 @@ internal sealed class FriendBus : IBusListener
     private readonly Waiting[] _waiting = new Waiting[MostWaiting];
     private readonly List<nint> _found = new();
     private readonly List<long> _entities = new();
+    private readonly Failures _deliverFailures;
+    private readonly Failures _eventFailures;
+    private readonly Failures _questionFailures;
+    private readonly Failures _callbackFailures;
     private int _lastToken;
-    private int _failures;
     private bool _isAskedUpFront;
     private nint _questionCallback;
 
     private FriendBus(FriendSession session, IdTable ids, Func<bool> isMine, Action<string> log)
     {
         _log = log;
+        _deliverFailures = new Failures(log);
+        _eventFailures = new Failures(log);
+        _questionFailures = new Failures(log);
+        _callbackFailures = new Failures(log);
         _isMine = isMine;
         _toHost = ids.Host;
         _toLocal = ids.Local;
@@ -104,7 +109,18 @@ internal sealed class FriendBus : IBusListener
 
         _sent.Clear();
 
-        while (_world.TakeBus() is { } message) Deliver(message);
+        while (_world.TakeBus() is { } message)
+        {
+            try
+            {
+                Deliver(message);
+            }
+            catch (Exception ex)
+            {
+                // The messages after it are still handed on.
+                _deliverFailures.Note("hand a message from the host to the screens here", ex);
+            }
+        }
     }
 
     /// <summary>
@@ -196,11 +212,11 @@ internal sealed class FriendBus : IBusListener
         {
             if (BusTap.Call(callback, BusIds.Swap(answer, _toLocal), null)) return true;
 
-            Failed("A screen question couldn't take the host's answer");
+            _questionFailures.Note("give a screen question the host's answer", "the screen couldn't take it");
         }
         catch (Exception ex)
         {
-            Failed($"A screen question failed on the host's answer: {ex}");
+            _questionFailures.Note("give a screen question the host's answer", ex);
         }
 
         return false;
@@ -250,13 +266,14 @@ internal sealed class FriendBus : IBusListener
         }
     }
 
+    /// <summary>Hands one event to the listeners here. One that fails doesn't keep the rest of its batch from going.</summary>
     private void Show(BusEvent shown)
     {
-        // An event for an agent this copy can't match would reach another one that has the same number here.
-        if (ShownOn(shown) is not { } entity || BusIds.IsBagSizeForUnknownAgent(shown, _toLocal)) return;
-
         try
         {
+            // An event for an agent this copy can't match would reach another one that has the same number here.
+            if (ShownOn(shown) is not { } entity || BusIds.IsBagSizeForUnknownAgent(shown, _toLocal)) return;
+
             BusTap.FindListeners(shown.Key, entity, SideOf(shown.Side), _found);
 
             var args = BusIds.Swap(shown.Args, _toLocal);
@@ -266,7 +283,7 @@ internal sealed class FriendBus : IBusListener
         }
         catch (Exception ex)
         {
-            Failed($"Couldn't hand event {shown.Key} from the host to the listeners here: {ex}");
+            _eventFailures.Note($"hand event {shown.Key} from the host to the listeners here", ex);
         }
     }
 
@@ -304,11 +321,19 @@ internal sealed class FriendBus : IBusListener
     /// </summary>
     private void Answer(BusReply reply)
     {
+        // Tokens given out here start at 1. Anything less would land outside the list of callbacks.
+        if (reply.Token <= 0)
+        {
+            _callbackFailures.Note("give a screen callback the host's answer", $"the host sent token {reply.Token}, which this copy never gave out");
+
+            return;
+        }
+
         var waiting = _waiting[SlotOf(reply.Token)];
 
         if (waiting.Token != reply.Token || waiting.Handle == 0)
         {
-            Failed("The host answered a screen callback that stopped waiting");
+            _callbackFailures.Note("give a screen callback the host's answer", "it stopped waiting");
 
             return;
         }
@@ -317,12 +342,12 @@ internal sealed class FriendBus : IBusListener
         {
             if (!BusTap.Call(il2cpp_gchandle_get_target(waiting.Handle), BusIds.Swap(reply.Args, _toLocal), null))
             {
-                Failed("A screen callback couldn't take the host's answer");
+                _callbackFailures.Note("give a screen callback the host's answer", "the screen couldn't take it");
             }
         }
         catch (Exception ex)
         {
-            Failed($"A screen callback failed on the host's answer: {ex}");
+            _callbackFailures.Note("give a screen callback the host's answer", ex);
         }
     }
 
@@ -340,14 +365,6 @@ internal sealed class FriendBus : IBusListener
         if (_waiting[slot].Handle != 0) il2cpp_gchandle_free(_waiting[slot].Handle);
 
         _waiting[slot] = default;
-    }
-
-    private void Failed(string line)
-    {
-        _failures++;
-
-        if (_failures <= MostLoggedFailures) _log(line);
-        if (_failures == MostLoggedFailures) _log("More failures like these aren't logged");
     }
 
     private static ListenerSide SideOf(BusSide side) => side switch

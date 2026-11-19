@@ -88,6 +88,23 @@ public class HostingTests
     }
 
     [Fact]
+    public void A_friends_read_that_fails_waits_five_seconds_and_friends_are_still_let_in_meanwhile()
+    {
+        InGame(Ann, "Ann");
+        var host = Host();
+        host.Frame(0);
+
+        _link.FriendsFail = new InvalidOperationException("Steam broke");
+        Assert.Throws<InvalidOperationException>(() => host.Frame(5));
+
+        _link.Arrive(Ann, HelloFrom("Ann"));
+        Frames(host, 5.01, 6.5);
+
+        Assert.Equal(2, _link.FriendReads);
+        Assert.Single(_link.Out.To<Welcome>(Ann));
+    }
+
+    [Fact]
     public void A_friend_who_starts_the_game_after_hosting_started_can_still_join()
     {
         var host = Host();

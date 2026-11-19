@@ -52,7 +52,9 @@ internal sealed class PublicIp
     {
         if (done.IsCompletedSuccessfully && IPAddress.TryParse(done.Result.Trim(), out var address)) return new PublicAddress.Found(address.ToString());
 
-        var why = done.Exception?.GetBaseException().Message ?? $"the site answered \"{(done.IsCompletedSuccessfully ? done.Result : "")}\"";
+        var why = done.IsCanceled
+            ? $"no answer within {Http.Timeout.TotalSeconds:0} seconds"
+            : done.Exception?.GetBaseException().Message ?? $"the site answered \"{(done.IsCompletedSuccessfully ? done.Result : "")}\"";
 
         _log($"Couldn't look up the internet address: {why}");
 
