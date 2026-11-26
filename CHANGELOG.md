@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.3
+
+- On the Skin tab, the choice that keeps your own look is now called Default. If your `Skin` setting was `Normal`, it changes to `Default` and keeps your look.
+- Clearer wording in the Multiplayer window and in some messages.
+- Made for Survival Log 1.1.21671.
+
 ## 0.12.2
 
 - Fixed: if a friend left while waiting for furniture someone else was using, then joined again, they didn't get the "Waiting for a turn" message the next time they waited for it.
@@ -37,7 +43,7 @@
 
 ## 0.10.5
 
-- Mod Manager's Conflicts tab can now see what Multiplayer changes in the game, like the game code it hooks directly, so it can show when another mod hooks the same code.
+- Mod Manager's Conflicts tab can now see which parts of the game Multiplayer changes, so it can show when another mod changes the same part.
 - Now needs Exiled's Toolkit 0.25.0 or newer.
 - Made for Survival Log 1.1.21271.
 
@@ -100,10 +106,10 @@
 - Friends now see the host's furniture at work: cooking bars, plant growth, the icons over a stove or a bed, and talk bubbles.
 - Everyone now hears the sounds of each other's actions, like chopping wood or cooking, louder the closer they are.
 - When the host's game unlocks something, like the map or power, it now unlocks for every friend too, with the message on their screen.
-- A screen or popup on one player's PC no longer stops the world for everyone. The end of day log and the end of the run still do.
-- A friend's end of day log now opens once, and the new day shows when the host closes it.
+- A screen or popup on one player's PC no longer stops the world for everyone. The Daily Log and the end of the run still do.
+- A friend's Daily Log now opens once, and the new day shows when the host closes it.
 - Friends' characters and their bags are now kept with the host's save, in a file next to it, so a friend gets them back after the host loads the run again.
-- Hosting now stays on through trips, the way home and loading another save. Friends' games go back to the title and join again by themselves once the new run has loaded. Anyone can start a trip or head home, and everyone goes.
+- Hosting now stays on when you go on a trip, head home or load another save. Friends' games go back to the title and join again by themselves once the new run has loaded. Anyone can start a trip or head home, and everyone goes.
 - The title screen has new Stop hosting and Leave multiplayer buttons, for a host waiting for the next run or a friend waiting to follow.
 - A friend whose character dies is now told, and joining again starts them with a new character. When the run ends, every friend is told why the world stopped.
 - A second friend with a name already in the game is now turned away and asked to pick a different `Name`.
@@ -123,8 +129,8 @@
 ## 0.7.0
 
 - Friends can now use the speed buttons and the pause key, and the speed changes for everyone. The host can turn this off with the new `FriendsChangeSpeed` setting.
-- A friend's game now follows the host's speed all the time. Before, a friend could stay paused after the end of day log while the host played on.
-- The end of day log now shows for friends too. Only the host can close it, and it closes for everyone when the host does.
+- A friend's game now follows the host's speed all the time. Before, a friend could stay paused after the Daily Log while the host played on.
+- The Daily Log now shows for friends too. Only the host can close it, and it closes for everyone when the host does.
 - A friend who uses something that opens a screen, like the oven, no longer gets stuck. Before, the screen opened on the host's game and the friend's character kept waiting for it. Screens like that only open for the host for now, so the friend's character stops and the friend gets a message.
 - Needs Exiled's Toolkit 0.22.0 or newer. Time Control 0.11.0 uses it to stop pausing the game when a friend is playing.
 - Made for Survival Log 1.1.21271.
@@ -172,12 +178,12 @@
 - The friend gets a copy of the host's save and plays their own character, which starts next to the host's. The host's game runs everything. The friend's game shows where everyone is and what they're doing, and sends the friend's clicks to the host's game.
 - A second copy of the game on the same PC can join at 127.0.0.1, so you can try it by yourself. The README says how to set up the copy.
 - New settings: Address, Port, Name and MostFriends.
-- Still early. Trips and loading another save end hosting. A friend doesn't see zombies or anything else that appears after they joined, and their needs and clock don't move on their screen.
+- It's still early. Trips and loading another save end hosting. A friend doesn't see zombies or anything else that appears after they joined, and their needs and clock don't move on their screen.
 - Made for Survival Log 1.1.21271.
 
 ## 0.5.0
 
-- Still early. It can't connect to anyone yet and does nothing in game.
+- It's still early. It can't connect to anyone yet and does nothing in game.
 - Adds opening the host's save on a friend's game. The friend plays a copy kept apart from their saves, so it never shows in their save list or replaces their Continue. Nothing opens it yet.
 - Adds the list of friends who are hosting, and the friend's side of staying connected.
 - Now needs Exiled's Toolkit 0.21.0 or newer.
@@ -185,25 +191,25 @@
 
 ## 0.4.0
 
-- Still early. It can't connect to anyone yet and does nothing in game.
+- It's still early. It can't connect to anyone yet and does nothing in game.
 - Adds the host's side of connecting over Steam: friends see that you're hosting, and the ones playing Survival Log are let in. Nothing starts hosting yet.
 - Made for Survival Log 1.1.21271.
 
 ## 0.3.0
 
-- Still early. It can't connect to anyone yet and does nothing in game.
+- It's still early. It can't connect to anyone yet and does nothing in game.
 - Adds the Steam side: sending messages to other players through Steam, and finding friends who are hosting through their Steam status. Nothing uses it yet.
 - Made for Survival Log 1.1.21271.
 
 ## 0.2.0
 
-- Still early. It can't connect to anyone yet and does nothing in game.
+- It's still early. It can't connect to anyone yet and does nothing in game.
 - Adds how a friend joins: the host lets them in or tells them why not, then sends them the save one piece at a time.
 - Both sides notice when the other has gone quiet for 30 seconds, and the friend's side measures how long a message takes to get to the host and back.
 - Made for Survival Log 1.1.21271.
 
 ## 0.1.0
 
-- First version, early in development. It can't connect to anyone yet and does nothing in game.
+- This is the first version, and it's early in development. It can't connect to anyone yet and does nothing in game.
 - Has the messages the games will send each other: joining and the version check, the host's save in pieces, where characters are, and what they are doing.
 - Made for Survival Log 1.1.21271.

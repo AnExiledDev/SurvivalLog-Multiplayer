@@ -195,7 +195,7 @@ internal sealed partial class Session
 
         // The notice says it, so there is no "left" message on top.
         _toldFriends.Remove(player);
-        _window.Notice(Text.T($"{name} was removed.", $"{name} 已被移出。"));
+        _window.Notice(Text.T($"{name} was kicked.", $"{name} 已被踢出。"));
     }
 
     /// <summary>Moves items out of the open bag, and tells the friend: now if they are playing, else on their next join.</summary>

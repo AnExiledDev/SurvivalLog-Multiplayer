@@ -232,7 +232,7 @@ public sealed record SpeedRequest(int Level) : Message;
 public sealed record SkinPick(int Skin) : Message;
 
 /// <summary>
-/// The end of day log the host's game opened, with what the game showed in it, so a friend's copy can show the same
+/// The Daily Log the host's game opened, with what the game showed in it, so a friend's copy can show the same
 /// screen. Only the host can close it.
 /// </summary>
 public sealed record DailyLog(
@@ -248,7 +248,7 @@ public sealed record DailyLog(
     string CampContributors,
     string AllyContributors) : Message;
 
-/// <summary>The host closed the end of day log.</summary>
+/// <summary>The host closed the Daily Log.</summary>
 public sealed record DailyLogClosed : Message;
 
 /// <summary>Something the host's game did for a friend that the friend should hear about.</summary>
@@ -311,8 +311,7 @@ public enum NoticeKind : byte
 }
 
 /// <summary>
-/// One thing the host's logic told a character's model to show. These are the calls the Co-op Spike recorded and
-/// played back; a friend's copy makes the same calls on its own models.
+/// One thing the host's logic told a character's model to show. A friend's copy makes the same calls on its own models.
 /// </summary>
 public abstract record ShowEvent;
 

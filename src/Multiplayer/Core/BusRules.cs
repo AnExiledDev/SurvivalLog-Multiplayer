@@ -217,7 +217,7 @@ public static class BusKeys
     public const int ExploreGoResult = 30002;
 
     /// <summary>
-    /// The day tips after the end of day log send this when they close. On a friend's copy it only finishes the day on
+    /// The day tips after the Daily Log send this when they close. On a friend's copy it only finishes the day on
     /// that friend's screen; the host's game finishes the day when the host closes theirs.
     /// </summary>
     public const int DaySettlementCommitted = 10016;

@@ -5,7 +5,7 @@ namespace Multiplayer.Core;
 
 /// <summary>
 /// The host's world as a friend's copy has heard it: the host's clock, where each character is, the animations
-/// waiting for their moment, and the time of day, needs, zombies, speed, end of day log and notices to show.
+/// waiting for their moment, and the time of day, needs, zombies, speed, Daily Log and notices to show.
 /// </summary>
 public sealed class FriendWorld
 {
@@ -175,7 +175,7 @@ public sealed class FriendWorld
 
     public void Heard(Speed speed) => LastSpeed = speed;
 
-    /// <summary>The end of day log open on the host, which the friend's copy should show too, or null when none is.</summary>
+    /// <summary>The Daily Log open on the host, which the friend's copy should show too, or null when none is.</summary>
     public DailyLog? DailyLog { get; private set; }
 
     public void Heard(DailyLog log) => DailyLog = log;

@@ -1,5 +1,5 @@
 Name: Multiplayer
-Summary: Play Survival Log with friends over Steam or the local network. One player hosts, and friends join and each play their own character in the host's world, with their own bag and screens, sharing the host's gold. One window hosts, joins, shows who is playing, gets items back from friends' bags and picks your skin. Still early, so back up your save.
+Summary: Play Survival Log with friends over Steam or the local network. One player hosts, and friends join and each play their own character in the host's world, with their own bag and screens, sharing the host's gold. One window lets you host, join, see who is playing, get items back from friends' bags and pick a skin. It's still early, so back up your save.
 
 Description (BBCode):
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
@@ -29,8 +29,8 @@ Everything happens in the [b]Multiplayer[/b] window. Open it with the [b]Multipl
 [b]Players, bags and skins:[/b]
 [list]
 [*]The [b]Players[/b] tab shows everyone in the game, where they are and their ping. It also shows which mods differ between the host and each friend. The host can [b]Kick[/b] a friend there. There are no bans, so change the password to keep someone out.[/*]
-[*]The host's [b]Bags[/b] tab gets items back from a friend's bag, even when that friend isn't playing. Pick the friend and where the items go, then click an item or press [b]Take all[/b]. The friend sees what you took right away, or the next time they join.[/*]
-[*]The [b]Skin[/b] tab picks how everyone sees your character: one of 16 people from the game, like the Veteran or the Police Officer, or [b]Normal[/b] to keep the look your character has. It opens by itself the first time you join a friend after starting the game.[/*]
+[*]The host can get items back from a friend's bag on the [b]Bags[/b] tab, even when that friend isn't playing. Pick the friend and where the items go, then click an item or press [b]Take all[/b]. The friend sees what you took right away, or the next time they join.[/*]
+[*]On the [b]Skin[/b] tab you pick how everyone sees your character: one of 16 people from the game, like the Veteran or the Police Officer, or [b]Default[/b] to keep the look your character has. It opens by itself the first time you join a friend after starting the game.[/*]
 [/list]
 
 [size=5]How it works[/size]
@@ -41,7 +41,7 @@ Everything happens in the [b]Multiplayer[/b] window. Open it with the [b]Multipl
 [*][b]Same version for everyone[/b]: everyone needs the same version of Multiplayer and of the game. A friend on a different version is told which one the host has. Other mods can differ.[/*]
 [*][b]Taking turns[/b]: only one player can use a piece of furniture at a time. A player who goes to use furniture someone else is using gets a message, and their character waits until it's free.[/*]
 [*][b]Shared speed[/b]: anyone can use the speed buttons and the pause key, and the speed changes for everyone. The host can turn this off with [b]FriendsChangeSpeed[/b].[/*]
-[*][b]Shared end of day log[/b]: the end of day log shows for everyone. Only the host can close it.[/*]
+[*][b]Shared Daily Log[/b]: the Daily Log shows for everyone. Only the host can close it.[/*]
 [*][b]Your own screens[/b]: screens, storage and furniture work for friends the way they do for the host. A screen shows only on the PC of the player using it. Turn this off with [b]ShareScreens[/b].[/*]
 [*][b]Your own bag, shared gold[/b]: each player has their own bag, but everyone shares the host's gold. Anyone's loan, reward or purchase changes it, and everyone sees the same number. The vehicle's trunk is shared too, so anyone can put things in or take them out.[/*]
 [*][b]One house[/b]: friends see the host's furniture at work, like cooking bars, plant growth and the icons over a stove or a bed, and everyone hears the sounds of each other's actions.[/*]
@@ -49,7 +49,7 @@ Everything happens in the [b]Multiplayer[/b] window. Open it with the [b]Multipl
 [*][b]Skins[/b]: pick one of 16 people from the game on the Skin tab, and everyone sees your character as that person. You pick a whole character, so clothes and hair can't be changed on their own.[/*]
 [*][b]Shared unlocks[/b]: when the host's game unlocks something, like the map or power, it unlocks for everyone.[/*]
 [*][b]Your own toasts[/b]: toasts from other mods that use Exiled's Toolkit show on the screen of the player whose action made them.[/*]
-[*][b]Trips together[/b]: anyone can start a trip or head home, and everyone goes. When the host's run closes for a trip, the way home or another save, friends go back to the title and join again by themselves once the new run has loaded.[/*]
+[*][b]Trips together[/b]: anyone can start a trip or head home, and everyone goes. When the host goes on a trip, heads home or loads another save, friends go back to the title and join again by themselves once the new run has loaded.[/*]
 [*][b]Characters kept[/b]: a friend who joins again with the same [b]Name[/b] gets their character and bag back, even after the host loads the save again. A friend whose character dies is told, and joining again starts them with a new character.[/*]
 [*][b]Back in by itself[/b]: when the connection to the host drops, a friend's game joins again by itself for up to a minute. Turn this off with [b]Rejoin[/b].[/*]
 [/list]
@@ -68,7 +68,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 [size=5]What doesn't work yet[/size]
 [list]
 [*]A zombie that runs off stays on a friend's screen for a few seconds, then fades out.[/*]
-[*]The screens after the end of day log, like picking a plan, only show for the host.[/*]
+[*]The screens after the Daily Log, like Survival Planning, only show for the host.[/*]
 [*]The first time a friend opens a robot's screen, a few numbers on it can come from their copy of the world.[/*]
 [*]A friend's character stays in the host's world while they're away.[/*]
 [*]A friend who lost their connection and joins again by hand may have to wait a moment before their name is free. [b]Rejoin[/b] waits for it by itself.[/*]
@@ -78,7 +78,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 
 [size=5]Requirements[/size]
 [list]
-[*]Survival Log 1.1.21271. A game update can break it until the mod is updated.[/*]
+[*]Survival Log 1.1.21671. A game update can break it until the mod is updated.[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]. Install it first.[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.25.0 or newer. Multiplayer does not load without it.[/*]
 [/list]
@@ -105,7 +105,7 @@ To change settings, edit [font=Courier New]BepInEx\config\com.dev.survivallog.mu
 [*][b]Rejoin[/b] (default on): when the connection to the host drops, your game joins again by itself for up to a minute.[/*]
 [*][b]NamePlates[/b] (default on): shows a plate over each other player's character with their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping.[/*]
 [*][b]NamePlateSize[/b] (default [font=Courier New]100[/font]): how big the plates are, in percent of the normal size, from 50 to 200.[/*]
-[*][b]Skin[/b] (default Ask): how everyone sees your character. [font=Courier New]Normal[/font] keeps the look your character has. [font=Courier New]Ask[/font] keeps it too, and opens the Skin tab the first time you join a friend after starting the game. Picking one on the Skin tab changes this setting.[/*]
+[*][b]Skin[/b] (default Ask): how everyone sees your character. [font=Courier New]Default[/font] keeps the look your character has. [font=Courier New]Ask[/font] keeps it too, and opens the Skin tab the first time you join a friend after starting the game. Picking one on the Skin tab changes this setting.[/*]
 [*][b]MostFriends[/b] (default [font=Courier New]3[/font]): how many friends can be in your game at once, from 1 to 7.[/*]
 [*][b]FriendsChangeSpeed[/b] (default on): lets friends use the speed buttons and the pause key in your game. When it's off, only you can change the speed.[/*]
 [*][b]Password[/b] (default blank): the password friends type to join your game. Blank lets anyone who has your address join. It's kept as plain text, so don't use one you use anywhere else.[/*]
@@ -150,7 +150,7 @@ Open source under MIT. The icons on the plates over each player are from Microso
 [list]
 [*]「玩家」页显示游戏里的每个人、他们在哪里和延迟，还会显示主机和每个朋友之间有哪些模组不同。主机可以在这里「踢出」朋友。没有封禁功能，想让某人进不来就换一个密码。[/*]
 [*]主机的「背包」页可以从朋友的背包里取回物品，朋友不在线也可以。选择朋友和物品要放到哪里，然后点一件物品，或点「全部取出」。朋友会立刻看到你取走了什么，或在下次加入时看到。[/*]
-[*]「外观」页决定所有人看到的你的角色外观：从游戏里的 16 个人中选一个，例如退伍军人或警察，或选「原样」保持角色原来的外观。启动游戏后第一次加入朋友时，这一页会自动打开。[/*]
+[*]「外观」页决定所有人看到的你的角色外观：从游戏里的 16 个人中选一个，例如退伍军人或警察，或选「默认」保持角色原来的外观。启动游戏后第一次加入朋友时，这一页会自动打开。[/*]
 [/list]
 
 [size=5]运作方式[/size]
@@ -169,7 +169,7 @@ Open source under MIT. The icons on the plates over each player are from Microso
 [*][b]外观[/b]：在「外观」页从游戏里的 16 个人中选一个，所有人都会看到你的角色变成那个人。选的是整个角色，所以不能单独更换衣服或发型。[/*]
 [*][b]共享解锁[/b]：主机的游戏解锁了某样东西（比如地图或电力）时，所有人都会一起解锁。[/*]
 [*][b]各自的通知[/b]：其他使用 Exiled's Toolkit 的模组发出的通知，会显示在做出那个动作的玩家的屏幕上。[/*]
-[*][b]一起出行[/b]：任何人都可以开始探索或回家，所有人一起走。主机的这局游戏因为探索、回家或读取其他存档而关闭时，朋友会回到标题画面，等新的一局读取完后自动重新加入。[/*]
+[*][b]一起出行[/b]：任何人都可以开始探索或回家，所有人一起走。主机去探索、回家或读取其他存档时，朋友会回到标题画面，等新的一局读取完后自动重新加入。[/*]
 [*][b]保留角色[/b]：朋友用同一个 [b]Name[/b] 再次加入，会拿回自己的角色和背包，即使主机重新读取了存档也一样。朋友的角色死亡时会收到通知，再次加入会用一个新角色开始。[/*]
 [*][b]自动重新加入[/b]：与主机的连接断开后，朋友的游戏会在一分钟内自动重新加入。可以用 [b]Rejoin[/b] 关掉这个功能。[/*]
 [/list]
@@ -188,7 +188,7 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [size=5]还不能用的功能[/size]
 [list]
 [*]跑走的丧尸会在朋友的画面上多留几秒，然后才淡出。[/*]
-[*]每日记录之后的界面（比如选择计划）只会显示给主机。[/*]
+[*]每日记录之后的界面（比如「生存规划」）只会显示给主机。[/*]
 [*]朋友第一次打开某个机器人的界面时，上面少数几个数字可能来自他自己那份世界副本。[/*]
 [*]朋友不在的时候，他的角色会留在主机的世界里。[/*]
 [*]断线后自己手动重新加入的朋友，可能要等一会儿名字才会空出来。[b]Rejoin[/b] 会自己等。[/*]
@@ -198,7 +198,7 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 
 [size=5]需求[/size]
 [list]
-[*]《Survival Log》1.1.21271。游戏更新后，在模组更新之前可能无法使用。[/*]
+[*]《Survival Log》1.1.21671。游戏更新后，在模组更新之前可能无法使用。[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]，请先安装它。[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.25.0 或更新版本。没有它本模组不会加载。[/*]
 [/list]
@@ -225,7 +225,7 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [*][b]Rejoin[/b]（默认开启）：与主机的连接断开后，在一分钟内自动重新加入。[/*]
 [*][b]NamePlates[/b]（默认开启）：在其他玩家的角色头顶显示一块名牌，上面有名字、「饱腹」「心态」「精力」「生命」、背包里的物品数量和延迟。[/*]
 [*][b]NamePlateSize[/b]（默认 [font=Courier New]100[/font]）：名牌的大小，为正常大小的百分比，50 到 200。[/*]
-[*][b]Skin[/b]（默认 Ask）：所有人看到的你的角色外观。[font=Courier New]Normal[/font] 保持角色原来的外观。[font=Courier New]Ask[/font] 也保持原来的外观，并在启动游戏后第一次加入朋友时打开「外观」页。在「外观」页里选择会修改这个设置。[/*]
+[*][b]Skin[/b]（默认 Ask）：所有人看到的你的角色外观。[font=Courier New]Default[/font] 保持角色原来的外观。[font=Courier New]Ask[/font] 也保持原来的外观，并在启动游戏后第一次加入朋友时打开「外观」页。在「外观」页里选择会修改这个设置。[/*]
 [*][b]MostFriends[/b]（默认 [font=Courier New]3[/font]）：最多可以同时进入你游戏的朋友数量，1 到 7。[/*]
 [*][b]FriendsChangeSpeed[/b]（默认开启）：允许朋友在你的游戏里使用速度按钮和暂停键。关闭后只有你可以调整速度。[/*]
 [*][b]Password[/b]（默认留空）：朋友加入你的游戏时需要输入的密码。留空则任何知道你地址的人都可以加入。密码以明文保存，请不要使用你在别处用的密码。[/*]

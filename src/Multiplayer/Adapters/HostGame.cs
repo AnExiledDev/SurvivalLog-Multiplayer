@@ -40,9 +40,9 @@ internal sealed class HostGame : IHostGame
     private const string StartCheck = "TryRecalibrateCrossFloorOnDequeue";
 
     private const string WaitingForFurniture = "making a player wait for furniture another player is using";
-    private const string CancellingWait = "noting that a player cancelled a wait for furniture";
+    private const string CancelingWait = "noting that a player canceled a wait for furniture";
     private const string SkippingFriendScreens = "keeping screens a friend opens off the host's screen";
-    private const string SharingDailyLog = "sharing the end of day log with friends";
+    private const string SharingDailyLog = "sharing the Daily Log with friends";
     private const string QuietingMapChange = "keeping a friend's map change from moving the host's view";
     private const string HidingFloorEvents = "keeping a friend's floor change from moving the host's camera";
     private const string KeepingWorldGoing = "keeping the world running for friends while a screen is open";
@@ -51,7 +51,7 @@ internal sealed class HostGame : IHostGame
     private static PatchKit? _hooks;
     private static bool _isWatchingSteps;
 
-    // True while the end of day log opens, the one screen besides the end of the run that stops the world for everyone.
+    // True while the Daily Log opens, the one screen besides the end of the run that stops the world for everyone.
     private static bool _isDayEnding;
     private static readonly LastMarked Marked = new();
 
@@ -128,13 +128,13 @@ internal sealed class HostGame : IHostGame
         }
 
         hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState) },
-            postfix: nameof(ShareDailyLog), done: "hooked Reducer_Web_DailySettlement.RA_Open", consequence: "friends won't see the end of day log");
+            postfix: nameof(ShareDailyLog), done: "hooked Reducer_Web_DailySettlement.RA_Open", consequence: "friends won't see the Daily Log");
         hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Close), new[] { typeof(DailyLogClose), typeof(DailyLogState) },
-            prefix: nameof(ShareDailyLogClosed), done: "hooked Reducer_Web_DailySettlement.RA_Close", consequence: "the end of day log may stay open on friends' screens");
+            prefix: nameof(ShareDailyLogClosed), done: "hooked Reducer_Web_DailySettlement.RA_Close", consequence: "the Daily Log may stay open on friends' screens");
 
         hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState) },
-            prefix: nameof(StartDayEnd), finalizer: nameof(EndDayEnd), done: "marked the end of day log as a pause for everyone",
-            consequence: "with friends playing, the end of day log won't stop the world");
+            prefix: nameof(StartDayEnd), finalizer: nameof(EndDayEnd), done: "marked the Daily Log as a pause for everyone",
+            consequence: "with friends playing, the Daily Log won't stop the world");
         hooks.Patch(typeof(HostGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnPause), Type.EmptyTypes,
             prefix: nameof(KeepWorldGoing), done: "hooked BattleLogicWorld.OnPause",
             consequence: "a screen the host or a friend opens freezes every player until it closes");
@@ -861,7 +861,7 @@ internal sealed class HostGame : IHostGame
     /// it. When it was the order that waits, the wait is over, so a new wait for the same furniture is told again. Each
     /// one is logged, so a test shows whether a cancel reached the host.
     /// </summary>
-    private void Cancelled(ActionManager actions, long agent, long order)
+    private void Canceled(ActionManager actions, long agent, long order)
     {
         if (!_turns.IsWaiting(agent) || actions.GetActionSource(agent) is not { } source) return;
 
@@ -1003,11 +1003,11 @@ internal sealed class HostGame : IHostGame
 
         try
         {
-            hosting.Cancelled(__instance, __0, __1);
+            hosting.Canceled(__instance, __0, __1);
         }
         catch (Exception ex)
         {
-            _hooks?.Fail(CancellingWait, ex);
+            _hooks?.Fail(CancelingWait, ex);
         }
     }
 

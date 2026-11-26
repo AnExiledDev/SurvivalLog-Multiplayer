@@ -36,8 +36,8 @@ internal sealed class FriendGame : IFriendGame
     private const string FillingIds = "matching the host's ids to this copy's";
     private const string SendingInput = "sending the friend's click to the host";
     private const string AskingForSpeed = "sending the friend's speed change to the host";
-    private const string KeepingLog = "keeping the end of day log open until the host closes it";
-    private const string OpeningLogOnce = "opening the host's end of day log only once";
+    private const string KeepingLog = "keeping the Daily Log open until the host closes it";
+    private const string OpeningLogOnce = "opening the host's Daily Log only once";
     private const string PickingUp = "sending the friend's pick up to the host";
 
     /// <summary>The same message shows at most once in this many seconds, so pressing a key again and again shows it once.</summary>
@@ -153,11 +153,11 @@ internal sealed class FriendGame : IFriendGame
             new[] { typeof(long), typeof(WorldStateType), typeof(int), typeof(int), typeof(GameMode), typeof(int) },
             prefix: nameof(KeepScreensOnMine), done: "hooked LogicAdapter.OnSendInitialState", consequence: "after a map change a friend's bag button may open the host's bag");
         hooks.Patch(typeof(FriendGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Confirm), new[] { typeof(DailyLogConfirm), typeof(DailyLogState) },
-            prefix: nameof(KeepHostsLog), done: "hooked Reducer_Web_DailySettlement.RA_Confirm", consequence: "a friend can close the end of day log before the host does");
+            prefix: nameof(KeepHostsLog), done: "hooked Reducer_Web_DailySettlement.RA_Confirm", consequence: "a friend can close the Daily Log before the host does");
         hooks.Patch(typeof(FriendGame), typeof(LogicAdapter), nameof(LogicAdapter.OpenDaySettlementUI),
             new[] { typeof(int), typeof(int), typeof(int), typeof(int), typeof(string), typeof(Il2CppStructArray<int>), typeof(int), typeof(GameInts) },
             prefix: nameof(SkipLogFromDayChange), finalizer: nameof(PutBackLogSkip), done: "hooked LogicAdapter.OpenDaySettlementUI",
-            consequence: "a friend's end of day log may open twice");
+            consequence: "a friend's Daily Log may open twice");
 
         ApplyGround(hooks);
     }
@@ -469,7 +469,7 @@ internal sealed class FriendGame : IFriendGame
         if (Game.WorldPointer != _world || Game.World is not { } world || world._AgentManager is not { } agents)
         {
             _log("The host's world was closed here");
-            _tell(Text.T("Left the host's game", "已离开主机的游戏"), Text.T("This copy left the host's world.", "这个游戏离开了主机的世界。"));
+            _tell(Text.T("Left the host's game", "已离开主机的游戏"), Text.T("Your game left the host's world.", "你的游戏离开了主机的世界。"));
             session.Quit();
             return;
         }
@@ -783,7 +783,7 @@ internal sealed class FriendGame : IFriendGame
         else if (steps.IsWorldPaused == false) game.OnResume();
     }
 
-    /// <summary>Opens the host's end of day log here when the host's game opens it, and closes it when the host closes it.</summary>
+    /// <summary>Opens the host's Daily Log here when the host's game opens it, and closes it when the host closes it.</summary>
     private void FollowDailyLog(FriendWorld world)
     {
         if (ReferenceEquals(world.DailyLog, _shownLog)) return;
@@ -801,7 +801,7 @@ internal sealed class FriendGame : IFriendGame
         }
         catch (Exception ex)
         {
-            _log($"Couldn't {(log is null ? "close" : "show")} the host's end of day log: {ex}");
+            _log($"Couldn't {(log is null ? "close" : "show")} the host's Daily Log: {ex}");
         }
     }
 
@@ -1350,7 +1350,7 @@ internal sealed class FriendGame : IFriendGame
     }
 
     /// <summary>
-    /// Screens on a friend's copy, like the end of day log, pause and unpause it the way they do for the host. The
+    /// Screens on a friend's copy, like the Daily Log, pause and unpause it the way they do for the host. The
     /// host's pause is the one that counts, so here the pause only changes to match the host's.
     /// </summary>
     private static bool KeepHostsPause() => _joined is not { _isMirroring: false, _session: { State: FriendState.Playing } };
@@ -1458,7 +1458,7 @@ internal sealed class FriendGame : IFriendGame
         }
     }
 
-    /// <summary>The end of day log stays open on a friend's copy until the host closes it, since the host's game runs what comes after it.</summary>
+    /// <summary>The Daily Log stays open on a friend's copy until the host closes it, since the host's game runs what comes after it.</summary>
     private static bool KeepHostsLog(DailyLogState __1, ref DailyLogState __result)
     {
         if (_joined is not { _session: { State: FriendState.Playing } } game) return true;
@@ -1466,7 +1466,7 @@ internal sealed class FriendGame : IFriendGame
         try
         {
             __result = __1;
-            game.TellSometimes(Text.T("Only the host can close the day's log", "只有主机可以关闭每日记录"), Text.T("It closes here when the host closes it.", "主机关闭后，你这边也会关闭。"));
+            game.TellSometimes(Text.T("Only the host can close the Daily Log", "只有主机可以关闭每日记录"), Text.T("It closes here when the host closes it.", "主机关闭后，你这边也会关闭。"));
 
             return false;
         }

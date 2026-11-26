@@ -18,13 +18,13 @@ Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created t
 | `Rejoin` | `true` | When the connection to the host drops while you play, your game joins again by itself for up to a minute. Leaving, a kick or the host closing their game never rejoins. A change applies right away. |
 | `NamePlates` | `true` | Shows a plate over each other player's character with their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping. Satiety, Morale, Stamina or Life turns red at 20% or less. The ping turns yellow at 120 ms and red at 250 ms. A change applies right away. |
 | `NamePlateSize` | `100` | How big the plates over other players' characters are, in percent of the normal size. A change applies right away. Any value from `50` to `200`. |
-| `Skin` | `Ask` | How everyone sees your character while you host or play in a friend's world. `Normal` keeps the look your character has. `Ask` keeps it too, and opens the Skin tab of the Multiplayer window the first time you join a friend after starting the game. The other values are the 16 people on the Skin tab, like `Veteran` or `PoliceOfficer`. Picking one on the Skin tab changes this setting. A change applies right away. |
+| `Skin` | `Ask` | How everyone sees your character while you host or play in a friend's world. `Default` keeps the look your character has. `Ask` keeps it too, and opens the Skin tab of the Multiplayer window the first time you join a friend after starting the game. The other values are the 16 people on the Skin tab, like `Veteran` or `PoliceOfficer`. Picking one on the Skin tab changes this setting. A change applies right away. |
 
 ## Hosting
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `MostFriends` | `3` | How many friends can be in your game at once. A change while hosting applies at once to the next friend who joins. Any value from `1` to `7`. |
+| `MostFriends` | `3` | How many friends can be in your game at once. A change while hosting applies to the next friend who joins. Any value from `1` to `7`. |
 | `FriendsChangeSpeed` | `true` | Lets friends use the speed buttons and the pause key in your game, and the speed changes for everyone. When this is off, only you can change the speed, and a friend who tries gets a message. A change while hosting applies at once. |
 | `Password` | blank | The password friends type to join your game. Blank lets anyone who has your address join. A change applies to the next friend who joins. It's kept in the settings file as plain text, so don't use one you use anywhere else. Up to 64 letters. |
 
@@ -54,13 +54,13 @@ Settings live in `BepInEx\config\com.dev.survivallog.multiplayer.cfg`, created t
 | `Rejoin` | `true` | 游戏中与主机的连接断开后，在一分钟内自动重新加入。自己离开、被踢出或主机关闭游戏时不会重新加入。修改会立刻生效。 |
 | `NamePlates` | `true` | 在其他玩家的角色头顶显示一块名牌，上面有名字、「饱腹」「心态」「精力」「生命」、背包里的物品数量和延迟。这四项降到 20% 或更低时会变红。延迟到 120 毫秒变黄，到 250 毫秒变红。修改会立刻生效。 |
 | `NamePlateSize` | `100` | 其他玩家头顶名牌的大小，为正常大小的百分比。修改会立刻生效。可以是 `50` 到 `200` 之间的任意值。 |
-| `Skin` | `Ask` | 你开主机或在朋友的世界里玩时，所有人看到的你的角色外观。`Normal` 保持角色原来的外观。`Ask` 也保持原来的外观，并在启动游戏后第一次加入朋友时打开多人联机窗口的「外观」页。其他值是「外观」页上的 16 个人，例如 `Veteran` 或 `PoliceOfficer`。在「外观」页里选择会修改这个设置。修改会立刻生效。 |
+| `Skin` | `Ask` | 你开主机或在朋友的世界里玩时，所有人看到的你的角色外观。`Default` 保持角色原来的外观。`Ask` 也保持原来的外观，并在启动游戏后第一次加入朋友时打开多人联机窗口的「外观」页。其他值是「外观」页上的 16 个人，例如 `Veteran` 或 `PoliceOfficer`。在「外观」页里选择会修改这个设置。修改会立刻生效。 |
 
 ## 开主机
 
 | 设置 | 默认值 | 作用 |
 | --- | --- | --- |
-| `MostFriends` | `3` | 最多可以同时进入你的游戏的朋友数量。开主机时修改，会立刻对下一个加入的朋友生效。可以是 `1` 到 `7` 之间的任意值。 |
+| `MostFriends` | `3` | 最多可以同时进入你的游戏的朋友数量。开主机时修改，会对下一个加入的朋友生效。可以是 `1` 到 `7` 之间的任意值。 |
 | `FriendsChangeSpeed` | `true` | 允许朋友在你的游戏里使用速度按钮和暂停键，速度会对所有人一起改变。关闭后只有你可以调整速度，朋友尝试时会收到提示。开主机时修改会立刻生效。 |
 | `Password` | 空 | 朋友加入你的游戏时需要输入的密码。留空则任何知道你地址的人都可以加入。修改后对下一个加入的朋友生效。密码以明文保存在设置文件里，请不要使用你在别处用的密码。最多 64 个字。 |
 

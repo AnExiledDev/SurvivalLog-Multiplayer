@@ -65,7 +65,7 @@ public static class Plates
         return plates;
     }
 
-    /// <summary>A bar's numbers as the HUD writes them, now over the most.</summary>
+    /// <summary>A bar's numbers the way the HUD writes them: current over max.</summary>
     public static string BarText(StatBar bar) => $"{bar.Now}/{bar.Max}";
 
     public static bool IsLow(StatBar bar) => bar.Max > 0 && bar.Now <= bar.Max * LowShare;

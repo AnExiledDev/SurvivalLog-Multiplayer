@@ -12,7 +12,7 @@ namespace Multiplayer;
 public sealed class Plugin : BasePlugin
 {
     internal const string Guid = "com.dev.survivallog.multiplayer";
-    private const string Version = "0.12.2";
+    private const string Version = "0.12.3";
 
     /// <summary>Exiled's Toolkit: menu buttons, messages, hooks, the log and live settings come from it.</summary>
     private const string ToolkitGuid = "com.dev.survivallog.exiledtoolkit";

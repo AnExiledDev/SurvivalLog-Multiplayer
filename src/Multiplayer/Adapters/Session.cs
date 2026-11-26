@@ -296,7 +296,7 @@ internal sealed partial class Session : IWindowOwner
         return isOverSteam ? local + " " + steam : local;
     }
 
-    private static string PortProblem(int port) => Text.T($"Port {port} can't be used. Another program may have it; try another port in the Host tab.", $"端口 {port} 无法使用，可能被其他程序占用。请在「开主机」页换一个端口。");
+    private static string PortProblem(int port) => Text.T($"Port {port} can't be used. Another program may be using it. Try another port on the Host tab.", $"端口 {port} 无法使用，可能被其他程序占用。请在「开主机」页换一个端口。");
 
     private void Host(Hosted hosted, double now)
     {
@@ -817,7 +817,7 @@ internal sealed partial class Session : IWindowOwner
             case EndReason.HostLeft or EndReason.HostSilent when joined.LastState == FriendState.Asking:
                 return joined.Target is JoinTarget.Steam
                     ? Text.T($"{joined.Target.Where} didn't answer. Check they're still hosting.", $"{joined.Target.Where} 没有回应。请确认对方仍在开主机。")
-                    : Text.T($"Nobody answered at {joined.Target.Where}. Check the host is hosting, and that the address and port are right.", $"{joined.Target.Where} 没有回应。请确认主机已开主机，并且地址和端口正确。");
+                    : Text.T($"Nobody answered at {joined.Target.Where}. Check the host is hosting, and that the address and port are right.", $"{joined.Target.Where} 没有回应。请确认对方正在开主机，并且地址和端口正确。");
 
             case EndReason.HostLeft:
                 return Text.T("The host stopped hosting, or the connection closed.", "主机已停止开主机，或连接已断开。");

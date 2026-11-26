@@ -21,26 +21,37 @@ public class SkinsTests
 
     [Theory]
     [InlineData("Ask")]
-    [InlineData("Normal")]
+    [InlineData("Default")]
     [InlineData("")]
     [InlineData("Zombie")]
-    public void Ask_normal_and_anything_unknown_keep_the_character_s_look(string value)
+    public void Ask_default_and_anything_unknown_keep_the_character_s_look(string value)
     {
         Assert.Equal(Skins.Normal, Skins.FromSetting(value));
     }
 
     [Fact]
-    public void The_setting_lists_ask_first_then_normal_then_every_skin()
+    public void The_setting_lists_default_first_then_ask_then_every_skin()
     {
-        Assert.Equal(new[] { "Ask", "Normal" }, Skins.SettingValues.Take(2));
+        Assert.Equal(new[] { "Default", "Ask" }, Skins.SettingValues.Take(2));
         Assert.Equal(Skins.All.Select(skin => skin.Key), Skins.SettingValues.Skip(2));
+    }
+
+    [Fact]
+    public void A_saved_value_that_is_no_longer_on_the_list_keeps_the_look_without_asking()
+    {
+        // BepInEx sets a saved value that isn't on the list to the first one, so a Normal saved by 0.12.2 or earlier
+        // turns into it. It has to keep the look and not open the Skin tab again.
+        var first = Skins.SettingValues[0];
+
+        Assert.Equal(Skins.Normal, Skins.FromSetting(first));
+        Assert.False(Skins.IsAsking(first));
     }
 
     [Fact]
     public void Only_ask_is_asking()
     {
         Assert.True(Skins.IsAsking("Ask"));
-        Assert.False(Skins.IsAsking("Normal"));
+        Assert.False(Skins.IsAsking("Default"));
         Assert.False(Skins.IsAsking("Veteran"));
     }
 
@@ -50,7 +61,7 @@ public class SkinsTests
         Assert.Equal(Skins.All.Count, Skins.All.Select(skin => skin.Row).Distinct().Count());
         Assert.Equal(Skins.All.Count, Skins.All.Select(skin => skin.Key.ToLowerInvariant()).Distinct().Count());
         Assert.DoesNotContain(Skins.All, skin => skin.Row == Skins.Normal);
-        Assert.DoesNotContain(Skins.All, skin => skin.Key is Skins.AskKey or Skins.NormalKey);
+        Assert.DoesNotContain(Skins.All, skin => skin.Key is Skins.AskKey or Skins.DefaultKey);
     }
 
     [Theory]

@@ -18,7 +18,8 @@ public static class Skins
     /// <summary>The setting value that opens the Skin tab the first time the player joins a friend.</summary>
     public const string AskKey = "Ask";
 
-    public const string NormalKey = "Normal";
+    /// <summary>The setting value that keeps the look the character has.</summary>
+    public const string DefaultKey = "Default";
 
     /// <summary>
     /// The four player characters, then the people from town, named the way the game names them. Each is a row of
@@ -45,7 +46,7 @@ public static class Skins
         new Skin(33, "ReturnsCounterGirl", "Player/NPC12", "Returns Counter Girl", "回收专柜女店员"),
     };
 
-    /// <summary>Every value the setting takes: ask, normal, then one per look.</summary>
+    /// <summary>Every value the setting takes: Default, Ask, then one per look.</summary>
     public static IReadOnlyList<string> SettingValues { get; } = MakeSettingValues();
 
     /// <summary>The look for a row, or null for <see cref="Normal"/> and for a row that isn't a look.</summary>
@@ -70,8 +71,8 @@ public static class Skins
         return Normal;
     }
 
-    /// <summary>The setting value for a row. A row that isn't a look gives <see cref="NormalKey"/>.</summary>
-    public static string SettingFor(int row) => Of(row)?.Key ?? NormalKey;
+    /// <summary>The setting value for a row. A row that isn't a look gives <see cref="DefaultKey"/>.</summary>
+    public static string SettingFor(int row) => Of(row)?.Key ?? DefaultKey;
 
     public static bool IsAsking(string value) => string.Equals(value, AskKey, StringComparison.OrdinalIgnoreCase);
 
@@ -118,9 +119,11 @@ public static class Skins
 
     private static string[] MakeSettingValues()
     {
+        // Default comes first. BepInEx sets a saved value that isn't on the list to the first one, so a Normal saved
+        // by 0.12.2 or earlier keeps the character's look and doesn't open the Skin tab again.
         var values = new string[All.Count + 2];
-        values[0] = AskKey;
-        values[1] = NormalKey;
+        values[0] = DefaultKey;
+        values[1] = AskKey;
 
         for (var i = 0; i < All.Count; i++) values[i + 2] = All[i].Key;
 

@@ -180,7 +180,7 @@ internal sealed class BagAccess
         if (_hasLoggedIcons || !scan.IsCompleted) return;
 
         _hasLoggedIcons = true;
-        _log(scan.IsCompletedSuccessfully ? scan.Result.Note : "no web icons, items will show a box instead");
+        _log(scan.IsCompletedSuccessfully ? scan.Result.Note : "Couldn't load the item icons, so items show a box instead");
     }
 
     // ---- Where items go ----

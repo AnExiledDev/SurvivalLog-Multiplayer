@@ -52,7 +52,7 @@
       recent: 'Recent', forget: 'Remove',
       steamHosts: 'Steam friends hosting', listening: 'Looking for friends who are hosting...', listeningSub: 'A friend shows up here a few seconds after they start hosting.',
       noSteam: 'Steam isn\'t running. You can still join by address.',
-      sameVersion: 'Same version', hostHas: 'Host has {v}, you need the same',
+      sameVersion: 'Same version', hostHas: 'You need Multiplayer {v}',
       joiningHost: 'Joining {host}', stepAsk: 'Asking the host', stepSave: 'Getting the save', stepLoad: 'Loading the world',
       rejoining: 'Lost the connection. Joining again...', cancel: 'Cancel',
       joinedTitle: 'You\'re in {host}\'s world', joinedText: 'The host keeps your character for next time.', leave: 'Leave game',
@@ -68,7 +68,7 @@
       pickFriend: 'Pick a friend to see their bag.', emptyBag: 'Their bag is empty.',
       noteOnline: 'They see what you took right away.', noteAway: 'They see a list of what you took the next time they join.',
       skinAsk: 'Pick how your character looks. You can change it here any time.',
-      skinNormal: 'Normal', skinNormalSub: 'Your own character',
+      skinDefault: 'Default', skinDefaultSub: 'Your own character',
     },
     zh: {
       brand: '多人联机', brandSub: '一起玩',
@@ -102,7 +102,7 @@
       recent: '最近加入', forget: '移除',
       steamHosts: '正在开主机的 Steam 好友', listening: '正在寻找开主机的好友...', listeningSub: '好友开主机几秒后会出现在这里。',
       noSteam: 'Steam 未运行。你仍然可以通过地址加入。',
-      sameVersion: '版本相同', hostHas: '主机版本为 {v}，需要相同版本',
+      sameVersion: '版本相同', hostHas: '你需要多人联机 {v}',
       joiningHost: '正在加入 {host}', stepAsk: '请求主机', stepSave: '接收存档', stepLoad: '载入世界',
       rejoining: '与主机断开，正在重新加入...', cancel: '取消',
       joinedTitle: '你在 {host} 的世界中', joinedText: '主机会为你保留角色，下次接着玩。', leave: '离开游戏',
@@ -118,7 +118,7 @@
       pickFriend: '选择一位朋友查看背包。', emptyBag: '背包是空的。',
       noteOnline: '对方会立刻看到你取走了什么。', noteAway: '对方下次加入时会看到你取走的物品清单。',
       skinAsk: '选择你的角色外观。之后随时可以在这里更改。',
-      skinNormal: '原样', skinNormalSub: '你自己的角色',
+      skinDefault: '默认', skinDefaultSub: '你自己的角色',
     },
   };
 
@@ -853,7 +853,7 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
   // While the setting is on Ask nothing is picked yet, so no card is marked.
   function skinTab(skin) {
     const chosen = skin.asking ? null : skin.chosen;
-    const normal = { id: 0, name: t('skinNormal'), sub: t('skinNormalSub') };
+    const normal = { id: 0, name: t('skinDefault'), sub: t('skinDefaultSub') };
 
     return `${skin.asking ? `<div class="skin-ask">${ICON.shirt}<span>${esc(t('skinAsk'))}</span></div>` : ''}
 <div class="skins">${[normal].concat(skin.options).map((option) => skinCard(option, option.id === chosen)).join('')}</div>`;
