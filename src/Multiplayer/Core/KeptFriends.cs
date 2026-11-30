@@ -17,16 +17,110 @@ public abstract record InWorld
 }
 
 /// <summary>
-/// Friends' characters from one run of a save, by the name each friend joins with. The run is the save's count of
-/// restarts, so characters from an earlier run never come back in a new one. The stamp is a number put in the save
-/// each time this file is written, so a save the game rolled back to an older day, which has an older stamp, doesn't
-/// pick up characters saved on a later day.
+/// Which save of the host's a set of kept characters goes with. The run is the save's count of restarts, so characters
+/// from an earlier run never come back in a new one. The stamp is a number put in the save each time the friends' file
+/// is written, so a save the game rolled back to an older day finds the characters from that day.
 /// </summary>
+public readonly record struct KeptAt(int Run, int Stamp);
+
+/// <summary>Friends' characters, by the name each friend joins with, as they were at one save.</summary>
 public sealed record Kept(int Run, int Stamp, IReadOnlyDictionary<string, byte[]> Characters)
 {
-    /// <summary>The characters kept for <paramref name="run"/> and <paramref name="stamp"/>, or none when they belong to another save.</summary>
+    public KeptAt At => new(Run, Stamp);
+}
+
+/// <summary>
+/// A copy of the host's save the game keeps so it can load it again later. Each one holds the stamp the save had when
+/// the game made it, so the friends' file has to keep the characters for that stamp while the copy is still there.
+/// </summary>
+public abstract record GameSnapshot
+{
+    private GameSnapshot() { }
+
+    /// <summary>
+    /// The start of a day, for going back to it. The game keeps a few of these and puts each day in slot day mod slot
+    /// count, so a new day writes over the one that many days before it.
+    /// </summary>
+    public sealed record Day(int Slot) : GameSnapshot;
+
+    /// <summary>The save at an ending, which a new save can be made from later. One per ending, kept until the save is deleted.</summary>
+    public sealed record Ending(int Id) : GameSnapshot;
+}
+
+/// <summary>
+/// Everything in a friends' file: the characters at each stamp the host's save may still have, which stamp the last
+/// write gave the save, and which stamp each of the game's snapshots holds. A save that goes back to a snapshot gets
+/// the characters from when the snapshot was made, not nothing and not the ones from a later day.
+/// </summary>
+public sealed class KeptHistory
+{
+    private static readonly IReadOnlyDictionary<string, byte[]> NoCharacters = new Dictionary<string, byte[]>();
+
+    private readonly IReadOnlyDictionary<KeptAt, Kept> _entries;
+
+    private KeptHistory(KeptAt current, IReadOnlyDictionary<KeptAt, Kept> entries, IReadOnlyDictionary<GameSnapshot, KeptAt> pins)
+    {
+        Current = current;
+        _entries = entries;
+        Pins = pins;
+    }
+
+    /// <summary>The stamp the last write gave the host's save.</summary>
+    public KeptAt Current { get; }
+
+    public IEnumerable<Kept> Entries => _entries.Values;
+
+    /// <summary>The stamp each of the game's snapshots holds.</summary>
+    public IReadOnlyDictionary<GameSnapshot, KeptAt> Pins { get; }
+
+    /// <summary>A history with just <paramref name="only"/> in it, as the latest.</summary>
+    public static KeptHistory Of(Kept only) =>
+        new(only.At, new Dictionary<KeptAt, Kept> { [only.At] = only }, new Dictionary<GameSnapshot, KeptAt>());
+
+    /// <summary>The characters kept for a save at <paramref name="run"/> and <paramref name="stamp"/>, or none when no write gave a save that stamp.</summary>
     public IReadOnlyDictionary<string, byte[]> For(int run, int stamp) =>
-        run == Run && stamp == Stamp ? Characters : new Dictionary<string, byte[]>();
+        _entries.TryGetValue(new KeptAt(run, stamp), out var kept) ? kept.Characters : NoCharacters;
+
+    /// <summary>
+    /// After a save: <paramref name="next"/> is the latest. Kept with it are the characters at <paramref name="was"/>,
+    /// the stamp the save had before, and at every stamp a snapshot holds. The file is written before the game writes
+    /// its save, so until the game is done the save on disk still has the stamp it had before.
+    /// </summary>
+    public KeptHistory Saved(Kept next, KeptAt was)
+    {
+        var entries = new Dictionary<KeptAt, Kept>(_entries) { [next.At] = next };
+
+        return Pruned(next.At, entries, Pins, was);
+    }
+
+    /// <summary>
+    /// After the game made <paramref name="snapshot"/> from a save at <paramref name="at"/>. A snapshot written over
+    /// an older one in the same place no longer holds the older stamp, so characters only it needed are dropped.
+    /// </summary>
+    public KeptHistory Pinned(GameSnapshot snapshot, KeptAt at)
+    {
+        var pins = new Dictionary<GameSnapshot, KeptAt>(Pins) { [snapshot] = at };
+
+        return Pruned(Current, _entries, pins, Current);
+    }
+
+    /// <summary>
+    /// The file for a new save the game made from a save at <paramref name="at"/>: just those characters. The new save
+    /// has none of the old one's snapshots, so nothing else is kept. Null when nothing was kept for <paramref name="at"/>.
+    /// </summary>
+    public KeptHistory? Only(KeptAt at) => _entries.TryGetValue(at, out var kept) ? Of(kept) : null;
+
+    /// <summary>A history read back from a file, or null when it doesn't hold the characters for its latest stamp.</summary>
+    internal static KeptHistory? Read(KeptAt current, IReadOnlyDictionary<KeptAt, Kept> entries, IReadOnlyDictionary<GameSnapshot, KeptAt> pins) =>
+        entries.ContainsKey(current) ? new KeptHistory(current, entries, pins) : null;
+
+    private static KeptHistory Pruned(KeptAt current, IReadOnlyDictionary<KeptAt, Kept> entries, IReadOnlyDictionary<GameSnapshot, KeptAt> pins, KeptAt was)
+    {
+        var needed = new HashSet<KeptAt>(pins.Values) { current, was };
+        var kept = entries.Where(pair => needed.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
+
+        return new KeptHistory(current, kept, pins);
+    }
 }
 
 /// <summary>
@@ -36,9 +130,13 @@ public sealed record Kept(int Run, int Stamp, IReadOnlyDictionary<string, byte[]
 public static class KeptFriends
 {
     // Version 1 had no stamp. It reads as NoStamp, which is what a save that never had one gives, so files from before
-    // the stamp still match their save.
+    // the stamp still match their save. Version 2 kept only the characters from the last write.
     private const byte NoStampVersion = 1;
-    private const byte Version = 2;
+    private const byte OneStampVersion = 2;
+    private const byte Version = 3;
+
+    private const byte DayKind = 1;
+    private const byte EndingKind = 2;
 
     /// <summary>The stamp of a save this mod never stamped, and of a file written before stamps.</summary>
     public const int NoStamp = 0;
@@ -53,52 +151,55 @@ public static class KeptFriends
         return stamp;
     }
 
-    public static byte[] Encode(Kept kept)
+    public static byte[] Encode(KeptHistory history)
     {
-        var wire = new WireWriter(kept.Characters.Values.Sum(save => save.Length) + 16);
+        var entries = history.Entries.OrderBy(kept => kept.Run).ThenBy(kept => kept.Stamp).ToList();
+        var wire = new WireWriter(entries.Sum(kept => kept.Characters.Values.Sum(save => save.Length)) + 32);
 
         wire.Byte(Version);
-        wire.VarInt(kept.Run);
-        wire.VarInt(kept.Stamp);
-        wire.VarUInt((ulong)kept.Characters.Count);
+        wire.VarInt(history.Current.Run);
+        wire.VarInt(history.Current.Stamp);
+        wire.VarUInt((ulong)entries.Count);
 
-        // Sorted, so the same characters always give the same file.
-        foreach (var (name, save) in kept.Characters.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        // Sorted, so the same history always gives the same file.
+        foreach (var kept in entries)
         {
-            wire.String(name);
-            wire.Bytes(save);
+            wire.VarInt(kept.Run);
+            wire.VarInt(kept.Stamp);
+            WriteCharacters(wire, kept.Characters);
+        }
+
+        var pins = history.Pins.Select(pair => (Kind: KindOf(pair.Key), Number: NumberOf(pair.Key), At: pair.Value))
+            .OrderBy(pin => pin.Kind).ThenBy(pin => pin.Number).ToList();
+
+        wire.VarUInt((ulong)pins.Count);
+
+        foreach (var (kind, number, at) in pins)
+        {
+            wire.Byte(kind);
+            wire.VarInt(number);
+            wire.VarInt(at.Run);
+            wire.VarInt(at.Stamp);
         }
 
         return wire.ToArray();
     }
 
     /// <summary>What a file this mod wrote holds, or null when the bytes aren't one.</summary>
-    public static Kept? Decode(byte[] bytes)
+    public static KeptHistory? Decode(byte[] bytes)
     {
         try
         {
             var wire = new WireReader(bytes);
-
-            var version = wire.Byte();
-
-            if (version is not (NoStampVersion or Version)) return null;
-
-            var run = wire.VarInt();
-            var stamp = version == Version ? wire.VarInt() : NoStamp;
-
-            if (run is < int.MinValue or > int.MaxValue || stamp is < int.MinValue or > int.MaxValue) return null;
-
-            var count = wire.Items(leastBytes: 2);
-            var characters = new Dictionary<string, byte[]>(count, StringComparer.Ordinal);
-
-            for (var i = 0; i < count; i++)
+            var history = wire.Byte() switch
             {
-                var name = wire.String();
+                NoStampVersion => KeptHistory.Of(new Kept(Int(wire.VarInt()), NoStamp, ReadCharacters(wire))),
+                OneStampVersion => KeptHistory.Of(new Kept(Int(wire.VarInt()), Int(wire.VarInt()), ReadCharacters(wire))),
+                Version => ReadHistory(wire),
+                _ => null,
+            };
 
-                characters[name] = wire.Bytes();
-            }
-
-            return wire.IsAtEnd ? new Kept((int)run, (int)stamp, characters) : null;
+            return wire.IsAtEnd ? history : null;
         }
         catch (WireException)
         {
@@ -136,4 +237,79 @@ public static class KeptFriends
 
         return merged;
     }
+
+    private static KeptHistory? ReadHistory(WireReader wire)
+    {
+        var current = new KeptAt(Int(wire.VarInt()), Int(wire.VarInt()));
+        var count = wire.Items(leastBytes: 3);
+        var entries = new Dictionary<KeptAt, Kept>(WireReader.Presize(count));
+
+        for (var i = 0; i < count; i++)
+        {
+            var kept = new Kept(Int(wire.VarInt()), Int(wire.VarInt()), ReadCharacters(wire));
+
+            entries[kept.At] = kept;
+        }
+
+        var pinCount = wire.Items(leastBytes: 4);
+        var pins = new Dictionary<GameSnapshot, KeptAt>(WireReader.Presize(pinCount));
+
+        for (var i = 0; i < pinCount; i++)
+        {
+            var kind = wire.Byte();
+            var number = Int(wire.VarInt());
+            GameSnapshot snapshot = kind switch
+            {
+                DayKind => new GameSnapshot.Day(number),
+                EndingKind => new GameSnapshot.Ending(number),
+                _ => throw new WireException($"no snapshot kind {kind}"),
+            };
+
+            pins[snapshot] = new KeptAt(Int(wire.VarInt()), Int(wire.VarInt()));
+        }
+
+        return KeptHistory.Read(current, entries, pins);
+    }
+
+    private static void WriteCharacters(WireWriter wire, IReadOnlyDictionary<string, byte[]> characters)
+    {
+        wire.VarUInt((ulong)characters.Count);
+
+        foreach (var (name, save) in characters.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            wire.String(name);
+            wire.Bytes(save);
+        }
+    }
+
+    private static Dictionary<string, byte[]> ReadCharacters(WireReader wire)
+    {
+        var count = wire.Items(leastBytes: 2);
+        var characters = new Dictionary<string, byte[]>(WireReader.Presize(count), StringComparer.Ordinal);
+
+        for (var i = 0; i < count; i++)
+        {
+            var name = wire.String();
+
+            characters[name] = wire.Bytes();
+        }
+
+        return characters;
+    }
+
+    private static byte KindOf(GameSnapshot snapshot) => snapshot switch
+    {
+        GameSnapshot.Day => DayKind,
+        GameSnapshot.Ending => EndingKind,
+        _ => throw new InvalidOperationException($"no kind for {snapshot.GetType().Name}"),
+    };
+
+    private static int NumberOf(GameSnapshot snapshot) => snapshot switch
+    {
+        GameSnapshot.Day day => day.Slot,
+        GameSnapshot.Ending ending => ending.Id,
+        _ => throw new InvalidOperationException($"no number for {snapshot.GetType().Name}"),
+    };
+
+    private static int Int(long value) => value is >= int.MinValue and <= int.MaxValue ? (int)value : throw new WireException($"{value} is too big for a number here");
 }

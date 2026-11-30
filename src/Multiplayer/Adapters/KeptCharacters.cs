@@ -14,11 +14,8 @@ using GameCounters = Il2CppSystem.Collections.Generic.Dictionary<string, int>;
 
 namespace Multiplayer.Adapters;
 
-/// <summary>
-/// One take from a kept bag: <see cref="Moved"/> of the <see cref="Wanted"/> left of item <see cref="Config"/> went
-/// in. Fewer than wanted means the rest didn't fit.
-/// </summary>
-internal sealed record KeptTake(int Config, int Moved, int Wanted);
+/// <summary>One take of item <see cref="Config"/> from a kept bag, and how much of it went in.</summary>
+internal sealed record KeptTake(int Config, BagMove Move);
 
 /// <summary>
 /// Keeps friends' characters and their bags in a file next to the host's save, and brings one back when its friend
@@ -43,6 +40,8 @@ internal static class KeptCharacters
     private const string Deleting = "deleting the friends' file of a deleted save";
     private const string Telling = "reading what the host took from a friend's bag";
     private const string Forking = "copying the friends' file to a new save made from this one";
+    private const string Pinning = "noting which friends' characters a copy the game kept of the save needs";
+    private const string Prepping = "keeping friends' characters with the save the game keeps at the end of a countdown";
 
     private static PatchKit? _hooks;
     private static Action<string> _log = _ => { };
@@ -61,6 +60,21 @@ internal static class KeptCharacters
         hooks.Patch(typeof(KeptCharacters), typeof(GameSaveManager), nameof(GameSaveManager.ForkCore), new[] { typeof(GameSaveData), typeof(BattleResult), typeof(bool) },
             prefix: nameof(NoteForkSource), postfix: nameof(KeepWithFork), done: "hooked GameSaveManager.ForkCore",
             consequence: "a new save made from this one after an ending starts without friends' characters");
+
+        // Each copy the game keeps to go back to holds the stamp of the save it was made from. These note it, so the
+        // friends' file keeps those characters until the copy is written over.
+        hooks.Patch(typeof(KeptCharacters), typeof(GameSaveManager), nameof(GameSaveManager.CaptureDaySnapshotCore), new[] { typeof(int) },
+            postfix: nameof(PinDay), done: "hooked GameSaveManager.CaptureDaySnapshotCore",
+            consequence: "going back to an earlier day gives friends their characters from the last save instead of that day");
+        hooks.Patch(typeof(KeptCharacters), typeof(GameSaveManager), nameof(GameSaveManager.CaptureEndingSnapshot), new[] { typeof(BattleResult) },
+            postfix: nameof(PinEnding), done: "hooked GameSaveManager.CaptureEndingSnapshot",
+            consequence: "a new save made later from an ending may start without friends' characters");
+        hooks.Patch(typeof(KeptCharacters), typeof(GameSaveManager), nameof(GameSaveManager.CapturePrepRecord), Type.EmptyTypes,
+            postfix: nameof(KeepWithPrep), done: "hooked GameSaveManager.CapturePrepRecord",
+            consequence: "a new save made from the end of a countdown starts without friends' characters");
+        hooks.Patch(typeof(KeptCharacters), typeof(GameSaveManager), nameof(GameSaveManager.ForkFromPrepRecord), new[] { typeof(int), typeof(int), typeof(int) },
+            postfix: nameof(KeepWithPrepFork), done: "hooked GameSaveManager.ForkFromPrepRecord",
+            consequence: "a new save made from the end of a countdown starts without friends' characters");
 
         // A new world is also caught by its pointer and the title opening; this catches a restart that reuses the pointer.
         hooks.Patch(typeof(KeptCharacters), typeof(BattleLogicWorld), nameof(BattleLogicWorld.EndBattle), Type.EmptyTypes,
@@ -167,7 +181,13 @@ internal static class KeptCharacters
         // The game's add can put some in and still say none went in, so the bag is counted before and after.
         var before = CountIn(items, target, config);
         var isAdded = AddWherever(items, target, item, wanted);
-        var moved = BagTakes.Landed(isAdded, before, CountIn(items, target, config), wanted);
+        var move = BagMove.Into(isAdded, before, CountIn(items, target, config), wanted);
+        var moved = move switch
+        {
+            BagMove.All all => all.Moved,
+            BagMove.Part part => part.Moved,
+            _ => 0,
+        };
 
         if (moved > 0)
         {
@@ -175,7 +195,7 @@ internal static class KeptCharacters
             bags.Unsaved.Add(name, new[] { new TakenItem(config, moved) });
         }
 
-        return new KeptTake(config, moved, wanted);
+        return new KeptTake(config, move);
     }
 
     /// <summary>How many of item <paramref name="config"/> are in <paramref name="owner"/>'s bag.</summary>
@@ -252,16 +272,20 @@ internal static class KeptCharacters
                 if (Snapshot(agents, items, id) is { } character) inWorld[name] = character;
             }
 
-            var kept = new Dictionary<string, byte[]>(Read(file.Friends)?.For(file.Run, stamp) ?? new Dictionary<string, byte[]>(), StringComparer.Ordinal);
+            // Built from the characters at the stamp the save has now, and written as a new one. What is kept for older
+            // stamps never changes, so going back to an earlier day gives that day's bags, before anything was taken.
+            var history = Read(file.Friends);
+            var kept = new Dictionary<string, byte[]>(history?.For(file.Run, stamp) ?? new Dictionary<string, byte[]>(), StringComparer.Ordinal);
             var emptied = bags == null ? 0 : LeaveOutTaken(bags, kept, inWorld);
 
             if (inWorld.Count > 0 || emptied > 0)
             {
                 // The save is written after this hook, so the new stamp goes into it and both match. When the game goes
-                // back to an earlier day, that day's save has an older stamp, and this file no longer counts for it.
+                // back to an earlier day, that day's save has that day's stamp, and this file has its characters too.
                 var next = NewStamp(gameSave, stamp);
+                var saved = new Kept(file.Run, next, KeptFriends.Merge(kept, inWorld));
 
-                Write(file.Friends, new Kept(file.Run, next, KeptFriends.Merge(kept, inWorld)));
+                Write(file.Friends, history?.Saved(saved, new KeptAt(file.Run, stamp)) ?? KeptHistory.Of(saved));
 
                 if (bags != null) bags.Stamp = next;
             }
@@ -299,8 +323,9 @@ internal static class KeptCharacters
     private static void NoteForkSource(GameSaveData __0, out string? __state) => __state = __0?.FileName;
 
     /// <summary>
-    /// After the game made a new save from the host's one at an ending, gives the new save a copy of the friends' file
-    /// and the notes file, so friends find their characters there too. The stamp in the save is copied with it.
+    /// After the game made a new save from the host's one at an ending, or from the copy it kept of that ending, gives
+    /// the new save the characters kept for the stamp it was made with, and the notes file, so friends find their
+    /// characters there too.
     /// </summary>
     private static void KeepWithFork(GameSaveData __0, string? __state)
     {
@@ -308,7 +333,7 @@ internal static class KeptCharacters
         {
             var made = __0?.FileName;
 
-            if (string.IsNullOrEmpty(__state) || string.IsNullOrEmpty(made) || made == __state || __state == Saves.JoinedFile) return;
+            if (__0 == null || string.IsNullOrEmpty(__state) || string.IsNullOrEmpty(made) || made == __state || __state == Saves.JoinedFile) return;
 
             var from = TemporaryFile.GetFilePath(__state);
             var to = TemporaryFile.GetFilePath(made);
@@ -316,13 +341,144 @@ internal static class KeptCharacters
             // The game gives up without writing the new save in some cases, and then there is nothing to copy to.
             if (!TemporaryFile.IsFileExists(to)) return;
 
-            CopyIfThere(from + FriendsExtension, to + FriendsExtension);
-            CopyIfThere(from + TakenExtension, to + TakenExtension);
+            CopyFor(new KeptAt(__0._TurnIndex_k__BackingField, StampOf(__0)), from, to);
         }
         catch (Exception ex)
         {
             _hooks?.Fail(Forking, ex);
         }
+    }
+
+    /// <summary>
+    /// Writes the characters kept next to <paramref name="from"/> for a save at <paramref name="at"/> next to
+    /// <paramref name="to"/>, with the notes file. Anything already next to <paramref name="to"/> goes, so a file
+    /// left there from before never stands in for characters that weren't kept.
+    /// </summary>
+    private static void CopyFor(KeptAt at, string from, string to)
+    {
+        if (Read(from + FriendsExtension)?.Only(at) is { } only)
+        {
+            Write(to + FriendsExtension, only);
+            CopyIfThere(from + TakenExtension, to + TakenExtension);
+
+            return;
+        }
+
+        File.Delete(to + FriendsExtension);
+        File.Delete(to + TakenExtension);
+    }
+
+    /// <summary>
+    /// After the game kept the host's save at the end of the countdown, so it can start over from there later, puts
+    /// the friends' characters for that save next to the copy. The copy is not named after the save, and the save
+    /// may be gone by the time a new one is made from the copy.
+    /// </summary>
+    private static void KeepWithPrep(GameSaveManager __instance)
+    {
+        try
+        {
+            var save = __instance.GetGameSave();
+
+            if (save == null || HostFile(save) is not { } file || PrepFile(__instance, save) is not { } prep) return;
+
+            CopyFor(new KeptAt(file.Run, StampOf(save)), file.Save, prep);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(Prepping, ex);
+        }
+    }
+
+    /// <summary>
+    /// The file the game just kept <paramref name="save"/> in at the end of the countdown, or null when it didn't
+    /// keep one this time. The ids are evened out the way the game does before it looks the record up.
+    /// </summary>
+    private static string? PrepFile(GameSaveManager manager, GameSaveData save)
+    {
+        if (!save._IsPureEndless_k__BackingField || save._IsSubGame_k__BackingField) return null;
+
+        var entry = manager.FindPrepEntry(Math.Max(save._PlayerSelectId_k__BackingField, 1), Math.Max(save._ChallengeTargetId_k__BackingField, 0), 0);
+
+        // The game gives the save a new record id before it writes, and the record gets it only when the write worked.
+        if (entry == null || entry._RecordId_k__BackingField != save._PrepRecordId_k__BackingField || string.IsNullOrEmpty(entry._FileName_k__BackingField)) return null;
+
+        return TemporaryFile.GetFilePath(entry._FileName_k__BackingField);
+    }
+
+    /// <summary>After the game made a new save from what it kept at the end of a countdown, gives it the friends' characters kept with that.</summary>
+    private static void KeepWithPrepFork(GameSaveManager __instance, int __0, int __1, int __2, string? __result)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(__result) || __instance.FindPrepEntry(__0, __1, __2)?._FileName_k__BackingField is not { Length: > 0 } name) return;
+
+            var to = TemporaryFile.GetFilePath(__result);
+
+            if (!TemporaryFile.IsFileExists(to)) return;
+
+            var prep = TemporaryFile.GetFilePath(name);
+
+            CopyIfThere(prep + FriendsExtension, to + FriendsExtension);
+            CopyIfThere(prep + TakenExtension, to + TakenExtension);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(Forking, ex);
+        }
+    }
+
+    /// <summary>After the game kept a copy of the save at the start of a day, notes which characters that copy needs.</summary>
+    private static void PinDay(GameSaveManager __instance, int __0)
+    {
+        try
+        {
+            var save = __instance.GetGameSave();
+
+            if (save == null || save._IsSubGame_k__BackingField || save._DaySnapshotDays_k__BackingField is not { Length: > 0 } days || __0 < 0) return;
+
+            var slot = __0 % days.Length;
+
+            // The game notes the day in its slot only when the copy was written.
+            if (days[slot] != __0) return;
+
+            Pin(save, new GameSnapshot.Day(slot));
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(Pinning, ex);
+        }
+    }
+
+    /// <summary>After the game kept a copy of the save at an ending, notes which characters that copy needs.</summary>
+    private static void PinEnding(GameSaveManager __instance, BattleResult __0)
+    {
+        try
+        {
+            var save = __instance.GetGameSave();
+
+            if (save == null || save._EndlessActive_k__BackingField || HostFile(save) is not { } file) return;
+
+            var ending = (int)__0;
+
+            if (!File.Exists(GameSaveManager.BuildEndingSnapshotPath(file.Save, ending))) return;
+
+            Pin(save, new GameSnapshot.Ending(ending));
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(Pinning, ex);
+        }
+    }
+
+    /// <summary>
+    /// Notes in the friends' file that <paramref name="snapshot"/> holds the stamp <paramref name="save"/> has now, so
+    /// those characters stay. A save with no friends' file has nothing to keep.
+    /// </summary>
+    private static void Pin(GameSaveData save, GameSnapshot snapshot)
+    {
+        if (HostFile(save) is not { } file || Read(file.Friends) is not { } history) return;
+
+        Write(file.Friends, history.Pinned(snapshot, new KeptAt(file.Run, StampOf(save))));
     }
 
     private static void CopyIfThere(string from, string to)
@@ -588,7 +744,7 @@ internal static class KeptCharacters
             item._Polluted_k__BackingField, item._IsMapPreset_k__BackingField, item._NoPackage_k__BackingField, false, item._InstanceWeight_k__BackingField);
     }
 
-    private static Kept? Read(string path)
+    private static KeptHistory? Read(string path)
     {
         if (!File.Exists(path)) return null;
         if (KeptFriends.Decode(File.ReadAllBytes(path)) is { } kept) return kept;
@@ -617,7 +773,7 @@ internal static class KeptCharacters
         }
     }
 
-    private static void Write(string path, Kept kept) => WriteWhole(path, KeptFriends.Encode(kept));
+    private static void Write(string path, KeptHistory history) => WriteWhole(path, KeptFriends.Encode(history));
 
     /// <summary>Writes the whole file next to the old one first, so a crash part way never leaves half a file.</summary>
     private static void WriteWhole(string path, byte[] bytes)

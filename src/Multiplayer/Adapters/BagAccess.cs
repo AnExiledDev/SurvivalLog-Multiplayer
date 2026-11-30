@@ -99,20 +99,27 @@ internal sealed class BagAccess
 
         items.TryQuickMoveItem(itemId, body, target, true, false);
 
-        var moved = before - LeftIn(items, itemId, body);
-
-        if (moved > 0) return new BagTake(new[] { new TakenItem(config, moved) }, body, moved < before ? Problem((int)items._lastQuickMoveFail) : null);
-
-        return Missed(Problem((int)items._lastQuickMoveFail), body);
+        return BagMove.OutOf(before, LeftIn(items, itemId, body)) switch
+        {
+            BagMove.All all => new BagTake(new[] { new TakenItem(config, all.Moved) }, body, null),
+            BagMove.Part part => new BagTake(new[] { new TakenItem(config, part.Moved) }, body, Problem((int)items._lastQuickMoveFail)),
+            BagMove.None => Missed(Problem((int)items._lastQuickMoveFail), body),
+            var move => throw new InvalidOperationException($"no rule for {move.GetType().Name}"),
+        };
     }
 
     private static BagTake TakeKept(ItemManager items, string name, int index, long target)
     {
         if (KeptCharacters.TakeKept(items, name, index, target) is not { } take) return Missed(Gone);
-        if (take.Moved == 0) return Missed(Problem(NoRoom));
 
         // Only part fitting counts as a problem, so taking everything stops here.
-        return new BagTake(new[] { new TakenItem(take.Config, take.Moved) }, null, take.Moved < take.Wanted ? Problem(NoRoom) : null);
+        return take.Move switch
+        {
+            BagMove.All all => new BagTake(new[] { new TakenItem(take.Config, all.Moved) }, null, null),
+            BagMove.Part part => new BagTake(new[] { new TakenItem(take.Config, part.Moved) }, null, Problem(NoRoom)),
+            BagMove.None => Missed(Problem(NoRoom)),
+            var move => throw new InvalidOperationException($"no rule for {move.GetType().Name}"),
+        };
     }
 
     private static int LeftIn(ItemManager items, long itemId, long owner) =>
