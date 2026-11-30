@@ -567,6 +567,7 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
     private Connection? _connection;
     private bool _isGone;
     private bool _isDisposed;
+    private bool _hasHeard;
 
     public LanFriend(IPAddress address, int port)
         : this(new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp), socket => socket.ConnectAsync(address, port))
@@ -588,6 +589,8 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
         _connecting = connect(socket);
         _fromHost = bytes =>
         {
+            _hasHeard = true;
+
             if (bytes.AsSpan().SequenceEqual(ByeBytes)) HeardBye = true;
 
             _heard?.Invoke(Host, bytes);
@@ -602,6 +605,12 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
 
     /// <summary>The connection ended without the host saying goodbye: a crash, a lost network, or a host that never answered.</summary>
     public bool IsCutOff => Problem is not null && !HeardBye;
+
+    /// <summary>
+    /// The host took the connection, then closed it before sending anything. A host does that to an address that comes
+    /// back too soon after it closed one of its connections, or when too many are open.
+    /// </summary>
+    public bool WasClosedUnanswered => _connection is not null && Problem is not null && !_hasHeard;
 
     /// <summary>
     /// Reads "1.2.3.4", an IPv6 address or "localhost" into an address, or returns null when it is none of them. An

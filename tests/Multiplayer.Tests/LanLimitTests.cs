@@ -255,6 +255,63 @@ public sealed class LanLimitTests : IDisposable
         Until(host, () => host.Connections == 1);
     }
 
+    /// <summary>
+    /// A friend who joins again too soon after the host closed them gets a connection that shuts before any answer.
+    /// That has to read differently from nobody hosting at all, or the friend is told to check an address that is right.
+    /// </summary>
+    [Fact]
+    public void A_friend_back_too_soon_reads_as_closed_before_an_answer()
+    {
+        var host = Host();
+
+        LetInThenClose(host, 1);
+
+        var friend = new LanFriend(IPAddress.Loopback, host.Port);
+
+        _open.Add(friend);
+        Until(() => friend.Problem is not null, () =>
+        {
+            Receive(host);
+            friend.Receive((_, _) => { });
+        });
+
+        Assert.True(friend.WasClosedUnanswered);
+    }
+
+    [Fact]
+    public void A_friend_who_heard_from_the_host_or_never_reached_one_was_not_closed_unanswered()
+    {
+        var host = Host();
+        var friend = new LanFriend(IPAddress.Loopback, host.Port);
+
+        _open.Add(friend);
+        friend.Send(LanFriend.Host, Protocol.Encode(new Ping(1)), isReliable: false);
+        Until(() => _heard.Count == 1, () =>
+        {
+            Receive(host);
+            friend.Receive((_, _) => { });
+        });
+        var friendHeard = 0;
+
+        host.Send(1, Protocol.Encode(new Ping(2)), isReliable: true);
+        Until(() => friendHeard > 0, () =>
+        {
+            Receive(host);
+            friend.Receive((_, _) => friendHeard++);
+        });
+        host.Dispose();
+        Until(() => friend.Problem is not null, () => friend.Receive((_, _) => { }));
+
+        Assert.False(friend.WasClosedUnanswered);
+
+        var nobody = new LanFriend(IPAddress.Loopback, host.Port);
+
+        _open.Add(nobody);
+        Until(() => nobody.Problem is not null, () => nobody.Receive((_, _) => { }));
+
+        Assert.False(nobody.WasClosedUnanswered);
+    }
+
     [Fact]
     public void The_wait_stops_growing_at_a_minute()
     {

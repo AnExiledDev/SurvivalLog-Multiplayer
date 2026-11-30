@@ -898,6 +898,11 @@ internal sealed partial class Session : IWindowOwner
             case EndReason.BrokenWelcome or EndReason.BrokenSave:
                 return Text.T("The host's save arrived broken. Try joining again.", "主机的存档收到时已损坏。请重新加入。");
 
+            // Someone is hosting there, but they closed the connection before answering. "Nobody answered" would send
+            // the friend to check an address that is right.
+            case EndReason.HostLeft when joined.LastState == FriendState.Asking && joined.Lan is { WasClosedUnanswered: true }:
+                return Text.T("The host closed the connection before answering. Wait a minute, then join again.", "主机在回应之前关闭了连接。请等一分钟后再重新加入。");
+
             case EndReason.HostLeft or EndReason.HostSilent when joined.LastState == FriendState.Asking:
                 return joined.Target is JoinTarget.Steam
                     ? Text.T($"{joined.Target.Where} didn't answer. Check they're still hosting.", $"{joined.Target.Where} 没有回应。请确认对方仍在开主机。")

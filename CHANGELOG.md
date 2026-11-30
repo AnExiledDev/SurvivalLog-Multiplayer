@@ -21,6 +21,7 @@
 - Over Steam, a friend who falls too far behind is now dropped and can join again.
 - The host now closes the connection of anyone who sends broken messages, gives a wrong password, or doesn't finish joining within 10 seconds.
 - After 3 wrong passwords, a player has to wait before trying again. The wait starts at 30 seconds and doubles each time, up to 10 minutes.
+- On the local network, if you join again too soon after the host closed your connection, you're now told to wait a minute. Before, it said nobody answered.
 - A friend whose name is empty, longer than 32 characters, or has characters that can't be shown is now turned away and told why.
 - The host's mod list now goes only to friends who give the right password.
 - Friends who join at the same time now share one save, so the host's game pauses to save only once.
