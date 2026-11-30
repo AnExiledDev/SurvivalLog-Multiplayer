@@ -1687,6 +1687,41 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void Wrong_passwords_count_by_address_when_each_guess_comes_on_a_new_connection()
+    {
+        // On a local network every try is a new connection with a new number, so only the address ties them together.
+        var host = Host();
+        host.Password = "fox";
+        foreach (var player in new ulong[] { 1, 2, 3, 4 }) _link.Addresses[player] = "192.168.1.30";
+        TryPassword(host, 1, "wolf", 1000);
+        TryPassword(host, 2, "wolf", 1010);
+        TryPassword(host, 3, "wolf", 1020);
+        _link.Take();
+
+        TryPassword(host, 4, "fox", 1030);
+
+        Assert.Equal(new Refuse(RefuseReason.TooManyTries, "20"), Assert.Single(_link.To<Refuse>(4)));
+        Assert.Empty(_link.To<Welcome>(4));
+    }
+
+    [Fact]
+    public void Wrong_passwords_from_one_address_do_not_hold_up_another()
+    {
+        var host = Host();
+        host.Password = "fox";
+        foreach (var player in new ulong[] { 1, 2, 3 }) _link.Addresses[player] = "192.168.1.30";
+        _link.Addresses[4] = "192.168.1.31";
+        TryPassword(host, 1, "wolf", 1000);
+        TryPassword(host, 2, "wolf", 1010);
+        TryPassword(host, 3, "wolf", 1020);
+        _link.Take();
+
+        TryPassword(host, 4, "fox", 1030);
+
+        Assert.Single(_link.To<Welcome>(4));
+    }
+
+    [Fact]
     public void Each_wrong_password_after_the_wait_doubles_it_up_to_ten_minutes()
     {
         var host = Host();

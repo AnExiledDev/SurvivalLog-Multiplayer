@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Multiplayer.Core;
 
@@ -20,6 +21,12 @@ public interface ILink
     /// connection that can't shut out one player.
     /// </summary>
     void Close(ulong player) { }
+
+    /// <summary>
+    /// Where <paramref name="player"/> connects from, the same on every try: the Steam id over Steam, the address over a
+    /// local network. Wrong passwords are counted by it, since each try on a local network is a new player number.
+    /// </summary>
+    string AddressOf(ulong player) => player.ToString(CultureInfo.InvariantCulture);
 }
 
 /// <summary>A connection that can also be read from.</summary>

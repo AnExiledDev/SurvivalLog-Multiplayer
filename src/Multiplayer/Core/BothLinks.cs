@@ -37,6 +37,8 @@ public sealed class BothLinks : IHostLink
         else _steam.Close(player);
     }
 
+    public string AddressOf(ulong player) => IsLan(player) ? _lan.AddressOf(player) : _steam.AddressOf(player);
+
     public void Receive(Action<ulong, byte[]> heard)
     {
         _lan.Receive(heard);

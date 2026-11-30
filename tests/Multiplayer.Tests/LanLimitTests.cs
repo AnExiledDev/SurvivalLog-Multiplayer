@@ -103,6 +103,21 @@ public sealed class LanLimitTests : IDisposable
     }
 
     [Fact]
+    public void Two_connections_from_one_address_are_two_players_with_that_address()
+    {
+        var host = Host();
+
+        Say(Stranger(host), new Ping(1));
+        Say(Stranger(host), new Ping(2));
+        Until(host, () => _heard.Count == 2);
+
+        var players = _heard.Select(h => h.From).Distinct().ToList();
+
+        Assert.Equal(2, players.Count);
+        Assert.All(players, player => Assert.Equal("127.0.0.1", host.AddressOf(player)));
+    }
+
+    [Fact]
     public void No_more_than_32_connections_are_open_at_once()
     {
         var host = Host();

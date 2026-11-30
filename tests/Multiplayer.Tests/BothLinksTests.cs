@@ -40,6 +40,17 @@ public class BothLinksTests
     }
 
     [Fact]
+    public void A_player_has_the_address_of_the_connection_they_came_in_on()
+    {
+        var links = Links();
+        _lan.Out.Addresses[LanFriend] = "192.168.1.30";
+        _steam.Out.Addresses[SteamFriend] = "steam friend";
+
+        Assert.Equal("192.168.1.30", links.AddressOf(LanFriend));
+        Assert.Equal("steam friend", links.AddressOf(SteamFriend));
+    }
+
+    [Fact]
     public void Both_connections_are_read()
     {
         var links = Links();

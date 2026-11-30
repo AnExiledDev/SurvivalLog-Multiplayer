@@ -325,6 +325,10 @@ internal sealed class LanHost : IPlayerLink, IDisposable
         if (_players.TryGetValue(player, out var found) && !found.IsClosing) found.Connection.Send(bytes);
     }
 
+    /// <summary>The address the player connected from, or their number once their connection is gone.</summary>
+    public string AddressOf(ulong player) =>
+        _players.TryGetValue(player, out var found) ? found.Address.ToString() : player.ToString(CultureInfo.InvariantCulture);
+
     /// <summary>
     /// Sends what is already waiting for <paramref name="player"/>, then shuts their connection. It is read as their
     /// goodbye on the next <see cref="Receive"/>, and their address has to wait a while before it may connect again.

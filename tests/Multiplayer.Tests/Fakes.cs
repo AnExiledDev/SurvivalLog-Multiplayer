@@ -22,6 +22,11 @@ public sealed class FakeLink : ILink
 
     public void Close(ulong player) => Closed.Add(player);
 
+    /// <summary>Where each player connects from. A player not in here connects from their own number, as over Steam.</summary>
+    public Dictionary<ulong, string> Addresses { get; } = new();
+
+    public string AddressOf(ulong player) => Addresses.TryGetValue(player, out var address) ? address : player.ToString();
+
     public List<T> To<T>(ulong player) where T : Message => Sent.Where(s => s.To == player).Select(s => s.Message).OfType<T>().ToList();
 
     /// <summary>Takes everything sent so far, so the next check sees only what comes after.</summary>
@@ -195,6 +200,8 @@ public class FakeSteam : ISteamLink
     public void Send(ulong player, byte[] bytes, bool isReliable) => Out.Send(player, bytes, isReliable);
 
     public void Close(ulong player) => Out.Close(player);
+
+    public string AddressOf(ulong player) => Out.AddressOf(player);
 
     /// <summary>A message from <paramref name="player"/> reaching Steam, read once Steam lets it through.</summary>
     public void Arrive(ulong player, Message message) => _waiting.Add((player, Protocol.Encode(message)));

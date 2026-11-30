@@ -203,7 +203,10 @@ public sealed class HostSession
     private readonly Dictionary<ulong, double> _firstHeard = new();
     private readonly Dictionary<ulong, int> _unreadable = new();
     private readonly Dictionary<ulong, Quiet> _quiet = new();
-    private readonly Dictionary<ulong, Tries> _tries = new();
+
+    // Wrong passwords by where they came from, so a new connection for each guess still counts.
+    private readonly Dictionary<string, Tries> _tries = new();
+    private readonly List<string> _forgotten = new();
 
     // The save the last friend got, while the next ones may share it, and the changes to the world made since.
     private byte[]? _sharedSave;
@@ -740,19 +743,20 @@ public sealed class HostSession
     }
 
     /// <summary>
-    /// Checks the password, then answers the Hello. A wrong password counts toward a wait, and the connection is shut
-    /// soon after, so guessing takes a new connection each time.
+    /// Checks the password, then answers the Hello. A wrong password counts toward a wait for the address it came from,
+    /// and the connection is shut soon after, so each guess takes a new connection and still counts.
     /// </summary>
     private Refuse? Answer(ulong player, Hello hello, JoinDetails? details, double now)
     {
-        var secondsLockedOut = SecondsLockedOut(player, now);
+        var address = _link.AddressOf(player);
+        var secondsLockedOut = SecondsLockedOut(address, now);
         var isLockedOut = secondsLockedOut > 0;
 
         // A player who has to wait isn't checked at all, so a right guess during the wait tells them nothing.
         var isPasswordWrong = !isLockedOut && !Joining.IsPasswordRight(Password, details?.Password ?? "");
 
-        if (isPasswordWrong) NoteWrongPassword(player, now);
-        else if (!isLockedOut) _tries.Remove(player);
+        if (isPasswordWrong) NoteWrongPassword(address, now);
+        else if (!isLockedOut) _tries.Remove(address);
 
         if (isLockedOut || isPasswordWrong) CloseSoon(player);
 
@@ -796,12 +800,12 @@ public sealed class HostSession
     }
 
     /// <summary>How many seconds <paramref name="player"/> still has to wait before a password is checked again, or 0.</summary>
-    private int SecondsLockedOut(ulong player, double now) =>
-        _tries.TryGetValue(player, out var tries) && now < tries.LockedUntil ? (int)Math.Ceiling(tries.LockedUntil - now) : 0;
+    private int SecondsLockedOut(string address, double now) =>
+        _tries.TryGetValue(address, out var tries) && now < tries.LockedUntil ? (int)Math.Ceiling(tries.LockedUntil - now) : 0;
 
-    private void NoteWrongPassword(ulong player, double now)
+    private void NoteWrongPassword(string address, double now)
     {
-        if (!_tries.TryGetValue(player, out var tries)) _tries[player] = tries = new Tries();
+        if (!_tries.TryGetValue(address, out var tries)) _tries[address] = tries = new Tries();
 
         tries.Wrong++;
         tries.Last = now;
@@ -813,14 +817,14 @@ public sealed class HostSession
 
     private void ForgetOldTries(double now)
     {
-        _due.Clear();
+        _forgotten.Clear();
 
-        foreach (var (player, tries) in _tries)
+        foreach (var (address, tries) in _tries)
         {
-            if (now - Math.Max(tries.Last, tries.LockedUntil) > ForgetTriesSeconds) _due.Add(player);
+            if (now - Math.Max(tries.Last, tries.LockedUntil) > ForgetTriesSeconds) _forgotten.Add(address);
         }
 
-        foreach (var player in _due) _tries.Remove(player);
+        foreach (var address in _forgotten) _tries.Remove(address);
     }
 
     /// <summary>
