@@ -252,6 +252,26 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void A_friends_screens_are_filled_again_when_the_host_shares_its_screens_again()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        host.SharesScreens = true;
+        host.Tick(1001);
+        ShowsScreens(host, Ann);
+
+        // The friend heard off and on in one frame, so it never says again that it shows the host's screens.
+        host.SharesScreens = false;
+        host.Tick(1001.1);
+        Assert.Equal(new[] { _game.Bodies[Ann] }, _game.ScreensStarted);
+
+        host.SharesScreens = true;
+        host.Tick(1001.2);
+
+        Assert.Equal(new[] { _game.Bodies[Ann], _game.Bodies[Ann] }, _game.ScreensStarted);
+    }
+
+    [Fact]
     public void A_friend_still_getting_the_save_hears_about_shared_screens_only_once_it_has_it()
     {
         var host = Host();
@@ -422,9 +442,12 @@ public class HostSessionTests
 
         Assert.Empty(host.Friends);
         Assert.Equal(new[] { _game.Bodies[Ann] }, _game.LeftBodies);
-        Assert.Single(_link.To<Bye>(Ann));
 
-        // The connection is shut once the bye had time to get there, not before.
+        // A bye would tell Ann's copy the host left, and it would not join again.
+        Assert.Single(_link.To<Dropped>(Ann));
+        Assert.Empty(_link.To<Bye>(Ann));
+
+        // The connection is shut once the message had time to get there, not before.
         host.Tick(dropped + 1);
         Assert.Empty(_link.Closed);
         host.Tick(dropped + 1 + HostSession.CloseAfterSeconds);
@@ -1180,6 +1203,23 @@ public class HostSessionTests
         Assert.False(host.SendMod(_game.Bodies[Ann], big));
         Assert.False(host.SendModToEveryone(big));
         Assert.True(host.SendMod(_game.Bodies[Ann], new ModMessage("fits", new byte[ModMessage.MostBodyBytes])));
+        Assert.Single(_link.Sent);
+    }
+
+    [Fact]
+    public void A_mod_message_on_a_channel_too_long_to_read_is_not_sent()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        _link.Take();
+        var longChannel = new ModMessage(new string('c', ModMessage.MostChannelChars + 1), new byte[] { 1 });
+
+        // Ann's copy would find it unreadable, and enough of those make it look broken.
+        Assert.False(host.SendMod(_game.Bodies[Ann], longChannel));
+        Assert.False(host.SendModToEveryone(longChannel));
+        Assert.Empty(_link.Sent);
+
+        Assert.True(host.SendModToEveryone(new ModMessage(new string('c', ModMessage.MostChannelChars), new byte[] { 1 })));
         Assert.Single(_link.Sent);
     }
 

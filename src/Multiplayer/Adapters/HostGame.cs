@@ -46,6 +46,8 @@ internal sealed class HostGame : IHostGame
     private const string QuietingMapChange = "keeping a friend's map change from moving the host's view";
     private const string HidingFloorEvents = "keeping a friend's floor change from moving the host's camera";
     private const string KeepingWorldGoing = "keeping the world running for friends while a screen is open";
+    private const string ForgettingLooks = "forgetting the looks kept for a thing taken away";
+    private const string SharingGold = "sharing a player's gold";
 
     private static HostGame? _hosting;
     private static PatchKit? _hooks;
@@ -54,6 +56,7 @@ internal sealed class HostGame : IHostGame
     // True while the Daily Log opens, the one screen besides the end of the run that stops the world for everyone.
     private static bool _isDayEnding;
     private static readonly LastMarked Marked = new();
+    private static readonly SharedWallet Wallet = new();
 
     /// <summary>Which hooked steps only work for the host, by the hooked method, worked out on first use.</summary>
     private static readonly Dictionary<MethodBase, HostOnlyStep> StepsByMethod = new();
@@ -117,6 +120,24 @@ internal sealed class HostGame : IHostGame
         Bodies.FriendDied += TellDied;
         WorldWatch.Apply(hooks);
         GroundWatch.Apply(hooks);
+
+        // Everyone spends from one pot of gold, but the game keeps gold on each character, so when one character's gold
+        // changes the others get the same total. This goes in with hosting, not with shared screens, so turning
+        // ShareScreens off doesn't split the pot.
+        foreach (var gold in new[] { nameof(LeadingRole.AddGold), nameof(LeadingRole.SyncGold), nameof(LeadingRole.GmSetGold) })
+        {
+            hooks.Patch(typeof(HostGame), typeof(LeadingRole), gold, new[] { typeof(int) },
+                postfix: nameof(ShareGold), done: $"hooked LeadingRole.{gold}", consequence: "players may not share one pot of gold");
+        }
+
+        // After the game takes the thing away, so a look it sets on the way out is dropped with the rest.
+        foreach (var remove in new[] { nameof(AgentManager.RemoveFurniture), nameof(AgentManager.RemoveBagFurniture), nameof(AgentManager.RemoveDynamicNpc) })
+        {
+            hooks.Patch(typeof(HostGame), typeof(AgentManager), remove, new[] { typeof(long) },
+                postfix: nameof(ForgetLooks), done: $"hooked AgentManager.{remove} for looks",
+                consequence: "the looks kept for things taken away stay in memory until hosting stops");
+        }
+
         hooks.Patch(typeof(HostGame), typeof(UserComponent), nameof(UserComponent.SetMapConfigId), new[] { typeof(int), typeof(bool) },
             prefix: nameof(QuietFriendMapChange), done: "hooked UserComponent.SetMapConfigId", consequence: "a friend changing map may move the host's view");
 
@@ -493,13 +514,16 @@ internal sealed class HostGame : IHostGame
 
         Bodies.Use(agents);
 
-        if (Bodies.Named(name) is { } kept && IsFree(agents, kept))
-        {
-            _inUse.Add(kept);
-            GiveHostGold(agents, kept);
-            _log($"{name} gets back character {kept}");
+        var played = Bodies.Named(name) ?? 0;
+        var pick = CharacterPicks.For(hasPlayed: played != 0, isInUse: _inUse.Contains(played), isAlive: IsAlive(agents, played));
 
-            return kept;
+        if (pick == CharacterPick.Same)
+        {
+            _inUse.Add(played);
+            GiveHostGold(agents, played);
+            _log($"{name} gets back character {played}");
+
+            return played;
         }
 
         var you = agents.GetLeadingRole();
@@ -520,8 +544,7 @@ internal sealed class HostGame : IHostGame
         var spot = yourMove.Position;
         var facing = yourMove.Rotation;
         var birth = Game.Ground(spot + facing * new Vector3(FriendStartMeters, 0, 0)) ?? spot;
-        // A friend with no character since the host loaded the run gets back the one kept with the save, if there is one.
-        var restored = Bodies.Named(name) == null ? KeptCharacters.Restore(agents, name, map, birth, facing, time.WorldStateType) : null;
+        var restored = pick == CharacterPick.FromSave ? KeptCharacters.Restore(agents, name, map, birth, facing, time.WorldStateType) : null;
         var made = restored ?? Bodies.Create(agents, Characters.FriendFor(you.AgentConfigId), map, birth, facing, time.WorldStateType);
 
         if (made == null) return null;
@@ -695,8 +718,8 @@ internal sealed class HostGame : IHostGame
         return step;
     }
 
-    private bool IsFree(AgentManager agents, long id) =>
-        !_inUse.Contains(id) && agents.GetAgent(id)?.TryCast<LeadingRole>() is { } role && !role.IsDead;
+    private static bool IsAlive(AgentManager agents, long id) =>
+        id != 0 && agents.GetAgent(id)?.TryCast<LeadingRole>() is { } role && !role.IsDead;
 
     private void Give(LeadingRole role, Order order)
     {
@@ -1017,6 +1040,45 @@ internal sealed class HostGame : IHostGame
         if (_hosting is not { IsCurrent: true } || __0 == null) return;
 
         if (Marked.IsOtherThan(__0._AgentId_k__BackingField)) __1 = true;
+    }
+
+    /// <summary>Gives every other player the gold this character has now.</summary>
+    private static void ShareGold(LeadingRole __instance)
+    {
+        if (_hosting is not { IsCurrent: true }) return;
+
+        try
+        {
+            if (__instance.GetAgentComponent<UserComponent>() is not { } user) return;
+
+            var total = user.Money;
+
+            Wallet.Spread(__instance.InstanceId, [Bodies.SavedPlayer, .. Bodies.FriendCharacters], player => SetGold(player, total));
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(SharingGold, ex);
+        }
+    }
+
+    /// <summary>
+    /// GmSetGold tells a screen only when the total changed, and with screens shared its hook sends that to this player's
+    /// screen alone. It leaves the run's gold record alone, since the change being shared was already counted there.
+    /// </summary>
+    private static void SetGold(long player, int total) => Game.World?._AgentManager?.GetAgent(player)?.TryCast<LeadingRole>()?.GmSetGold(total);
+
+    private static void ForgetLooks(long __0)
+    {
+        if (_hosting is not { IsCurrent: true } hosting) return;
+
+        try
+        {
+            hosting._bus?.AgentGone(__0);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(ForgettingLooks, ex);
+        }
     }
 
     private static void ShareDailyLog(DailyLogOpen __0)

@@ -77,6 +77,7 @@ public class ProtocolTests
         new Pong(42),
         new Bye(),
         new Moving(),
+        new Dropped(),
         new Speed(new GameSpeed(3, 2.5f, false), true),
         new Speed(new GameSpeed(GameSpeed.Paused, 0.0001f, true), false),
         new SpeedRequest(GameSpeed.Normal),

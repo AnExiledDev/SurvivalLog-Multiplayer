@@ -71,6 +71,8 @@ Windows may ask whether to let the game through the firewall. Either answer work
 - A friend's character stays in the host's world while they're away.
 - A friend who lost their connection and joins again by hand may have to wait a moment before their name is free. `Rejoin` waits for it by itself.
 - With `ShareScreens` off, a friend who uses furniture with a screen gets a message and their character moves on. A few screens still open on the host's game then, and the friend's character gets stuck: the workbench drawer, a vehicle's trunk, the pawn shop, the live stream and a few others.
+- With `ShareScreens` off on the host or the friend, the friend doesn't see the host's furniture at work, like cooking bars and plant growth, and doesn't hear the sounds of other players' actions.
+- With `ShareScreens` off on the host, toasts from other mods for a friend's action show on the host's screen.
 - A Steam invite or Join Game only works when it starts the game. If your game is already running, it does nothing. Join from the Join tab instead.
 
 ## Requirements
@@ -97,7 +99,7 @@ Your mod can work in a shared game through Exiled's Toolkit 0.23.0 or newer. Its
 
 - `SendToHost`, `SendTo` and `SendToEveryone` go over Multiplayer's connection, in order, up to 64 KB a message. The host can send to a friend once that friend has the whole save. A friend can send once their copy is playing. Messages that reach a friend while their copy is still loading wait until it has loaded.
 - `Joined` fires on the host once a friend has the whole save. `Left` fires when they leave. When the host stops hosting, or the world closes for a trip or another save, your mod hears every friend leave, then join again once they're back in.
-- `ActingFor` is the friend's character while the host's game does that friend's action, runs a screen for them, or runs your `RunFor`. While `RunFor` runs, the game treats that friend's character as the player.
+- `ActingFor` is the friend's character while the host's game does that friend's action, runs a screen for them, or runs your `RunFor`. While `RunFor` runs, the game treats that friend's character as the player. With `ShareScreens` off on the host, it's set only while the host's game takes in a friend's order and while your `RunFor` runs, so it's `null` while the action itself happens.
 - `HostIdOf` and `LocalIdOf` know characters, furniture, robots, zombies and items on the ground. Items in a bag or in storage get new ids on a friend's copy and aren't paired, so for those they return `null`. The items a friend's screens list already have the host's ids.
 - Each player can run a different version of your mod. If that matters, put a version number in your messages.
 

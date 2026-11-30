@@ -97,10 +97,34 @@ public sealed class LookPacer<T>
         _holding.RemoveRange(kept, _holding.Count - kept);
     }
 
-    /// <summary>Forgets what friends got, so the next look on each model goes even when it sets the same.</summary>
-    public void Forget()
+    /// <summary>
+    /// Fills <paramref name="due"/> with the newest look of each kind friends got on every model, in the order they were
+    /// sent, for a friend who just came and missed them. Plays are over, so they don't go again. The values stay as they
+    /// are until the next <see cref="Frame"/>.
+    /// </summary>
+    public void Replay(List<T> due)
     {
-        foreach (var looks in _models.Values) looks.Sent.Clear();
+        due.Clear();
+
+        foreach (var looks in _models.Values)
+        {
+            foreach (var look in looks.Newest) due.Add(look.Values);
+        }
+    }
+
+    /// <summary>Forgets a model that is gone, with every look kept for it.</summary>
+    public void Drop(long model)
+    {
+        if (!_models.Remove(model, out var looks)) return;
+
+        foreach (var look in looks.Frame) _free.Push(look.Values);
+        foreach (var look in looks.Held) _free.Push(look.Values);
+        foreach (var look in looks.Newest) _free.Push(look.Values);
+
+        looks.Frame.Clear();
+        looks.Held.Clear();
+        _touched.Remove(looks);
+        _holding.Remove(looks);
     }
 
     public void Clear()
@@ -111,6 +135,7 @@ public sealed class LookPacer<T>
         {
             foreach (var look in looks.Frame) _free.Push(look.Values);
             foreach (var look in looks.Held) _free.Push(look.Values);
+            foreach (var look in looks.Newest) _free.Push(look.Values);
         }
 
         _lent.Clear();
@@ -157,15 +182,30 @@ public sealed class LookPacer<T>
 
         foreach (var look in looks.Held)
         {
+            var isPlay = look.Kind == LookKind.Play;
+
             due.Add(look.Values);
-            _lent.Add(look.Values);
-            looks.Sent.Add(new Sent(look.Key, look.Kind == LookKind.Play ? null : look.Print));
+            looks.Sent.Add(new Sent(look.Key, isPlay ? null : look.Print));
+
+            // A play is over once sent. Anything else stays set on the model, so it is kept for a friend who comes later.
+            if (isPlay) _lent.Add(look.Values);
+            else KeepNewest(looks, look);
         }
 
         looks.Held.Clear();
         looks.HasPlay = false;
         looks.HasSent = true;
         looks.SentAt = now;
+    }
+
+    /// <summary>Keeps <paramref name="look"/> as the newest of its kind on the model, last in the order sent.</summary>
+    private void KeepNewest(Model looks, Look look)
+    {
+        var older = Earlier(looks.Newest, look);
+
+        if (older >= 0) Free(looks.Newest, older);
+
+        looks.Newest.Add(look);
     }
 
     /// <summary>True when <paramref name="frame"/> sets exactly what friends got last time, each value known.</summary>
@@ -231,6 +271,9 @@ public sealed class LookPacer<T>
         public readonly List<Look> Frame = new();
         public readonly List<Look> Held = new();
         public readonly List<Sent> Sent = new();
+
+        // The newest look of each kind friends got, which a friend who comes later still needs.
+        public readonly List<Look> Newest = new();
         public bool HasPlay;
         public bool HasSent;
         public long SentAt;

@@ -73,6 +73,8 @@ Windows may ask whether to let the game through the firewall. Either answer work
 [*]A friend's character stays in the host's world while they're away.[/*]
 [*]A friend who lost their connection and joins again by hand may have to wait a moment before their name is free. [b]Rejoin[/b] waits for it by itself.[/*]
 [*]With [b]ShareScreens[/b] off, a friend who uses furniture with a screen gets a message and their character moves on. A few screens still open on the host's game then, and the friend's character gets stuck: the workbench drawer, a vehicle's trunk, the pawn shop, the live stream and a few others.[/*]
+[*]With [b]ShareScreens[/b] off on the host or the friend, the friend doesn't see the host's furniture at work, like cooking bars and plant growth, and doesn't hear the sounds of other players' actions.[/*]
+[*]With [b]ShareScreens[/b] off on the host, toasts from other mods for a friend's action show on the host's screen.[/*]
 [*]A Steam invite or Join Game only works when it starts the game. If your game is already running, it does nothing. Join from the Join tab instead.[/*]
 [/list]
 
@@ -193,6 +195,8 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [*]朋友不在的时候，他的角色会留在主机的世界里。[/*]
 [*]断线后自己手动重新加入的朋友，可能要等一会儿名字才会空出来。[b]Rejoin[/b] 会自己等。[/*]
 [*]关闭 [b]ShareScreens[/b] 后，朋友使用带界面的家具时会收到提示，他的角色会接着做下一件事。这时还有少数几个界面会在主机的游戏里打开，朋友的角色会卡住：工作台抽屉、后备箱、当铺、直播间等。[/*]
+[*]主机或朋友任何一方关闭 [b]ShareScreens[/b] 后，朋友看不到主机家里的家具在做什么，比如烹饪进度条和植物生长，也听不到其他玩家做事的声音。[/*]
+[*]主机关闭 [b]ShareScreens[/b] 后，其他模组为朋友的动作发出的通知会显示在主机的屏幕上。[/*]
 [*]Steam 邀请和「加入游戏」只在启动游戏时有用。游戏已经在运行时点它们没有反应，请改用「加入」页。[/*]
 [/list]
 

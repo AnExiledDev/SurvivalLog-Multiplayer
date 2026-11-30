@@ -28,7 +28,7 @@ internal sealed unsafe class HostBus : IBusListener
 
     private const string RunNodeInfo = "NativeMethodInfoPtr_RunBtNode_Public_Virtual_Void_BtNode_EffectBtArgs_0";
     private const string NoWindow = "screens can't be shared";
-    private const string GoldForEveryone = "players may not share one pot of gold, and a change to it can show on every player's screen";
+    private const string GoldOnOneScreen = "a change to one player's gold can show on every player's screen";
     private const string ActionSoundsForOne = "each player hears only their own character's actions, like chopping wood";
     private const string UnlockForOne = "an unlock can show twice on a friend's screen and not at all on the host's";
 
@@ -47,7 +47,6 @@ internal sealed unsafe class HostBus : IBusListener
     private static PatchKit? _hooks;
     private static bool? _isHooked;
     private static HostBus? _sharing;
-    private static readonly SharedWallet Wallet = new();
 
     // The character whose queued action the world's update is starting, open from the start until its list is synced.
     private static Opened _queueStep;
@@ -68,6 +67,7 @@ internal sealed unsafe class HostBus : IBusListener
     private readonly HashSet<string> _missed = new();
     private readonly Dictionary<long, FriendQuestions> _questions = new();
     private readonly WorldLooks _looks;
+    private readonly Answering _answering = new();
     private readonly Failures _questionFailures;
     private readonly Failures _callFailures;
     private int _queueListsMoved;
@@ -125,11 +125,7 @@ internal sealed unsafe class HostBus : IBusListener
 
         foreach (var body in _friends)
         {
-            if (_outboxes.ContainsKey(body)) continue;
-
-            // A friend who just came missed the looks sent so far, so the ones the game keeps setting go once more.
-            _outboxes[body] = new BusOutbox();
-            _looks.Forget();
+            if (!_outboxes.ContainsKey(body)) NewOutbox(body);
         }
 
         _looks.Frame();
@@ -159,6 +155,23 @@ internal sealed unsafe class HostBus : IBusListener
         _sentSides.Clear();
     }
 
+    /// <summary>
+    /// Starts sending to a friend whose copy just started showing the host's screens. They missed the looks sent so far,
+    /// and the game may never set some of them again, like a plant's growth, so the last of each goes to them first.
+    /// </summary>
+    private BusOutbox NewOutbox(long body)
+    {
+        var outbox = new BusOutbox();
+
+        _outboxes[body] = outbox;
+        _looks.SendLastTo(shown => outbox.Add(shown));
+
+        return outbox;
+    }
+
+    /// <summary>Forgets an agent the host's game took away, so the looks kept for it go too.</summary>
+    public void AgentGone(long agent) => _looks.Drop(agent);
+
     /// <summary>Keeps questions a friend's screens asked, for the host's game to answer on the next frame.</summary>
     public void Asked(long body, IReadOnlyList<BusCall> questions)
     {
@@ -181,12 +194,15 @@ internal sealed unsafe class HostBus : IBusListener
 
         var opened = OpenWindow(Window.Friend(body), body);
 
+        _answering.Start();
+
         try
         {
             foreach (var asked in due) Answer(body, asked, outbox);
         }
         finally
         {
+            _answering.End();
             Leave(opened);
         }
     }
@@ -221,7 +237,7 @@ internal sealed unsafe class HostBus : IBusListener
     /// </summary>
     public void FillScreens(long body)
     {
-        if (!_outboxes.TryGetValue(body, out var outbox)) _outboxes[body] = outbox = new BusOutbox();
+        if (!_outboxes.TryGetValue(body, out var outbox)) outbox = NewOutbox(body);
 
         // Their copy forgot the answers it had too, and asks again.
         if (_questions.TryGetValue(body, out var questions)) questions.Clear();
@@ -294,7 +310,7 @@ internal sealed unsafe class HostBus : IBusListener
 
         if (listener.Key == BusKeys.OpenBag) _log($"Bags {string.Join(", ", numbers[1..count].ToArray())} opened in {Inside.Current}, going {route}");
 
-        if (route.Kind != RouteKind.Host && IsFirstHearing(BusTap.RaiseOf(listener), side))
+        if (_answering.Sends(route.Kind) && IsFirstHearing(BusTap.RaiseOf(listener), side))
         {
             Send(route, new BusEvent(side, listener.Key, listener.Entity, args.ReadAll(null)));
         }
@@ -683,15 +699,14 @@ internal sealed unsafe class HostBus : IBusListener
             prefix: nameof(EnterAction), finalizer: nameof(LeaveHook), done: "hooked ActionComponent.PlayAction", consequence: NoWindow);
         var areEffectsHooked = HookEffects(hooks, log);
 
-        // Everyone spends from one pot of gold, but the game keeps gold on each character, so when one character's gold
-        // changes the others get the same total. A day's reward or a bill changes it outside that character's turn, and
-        // the game sends only the new total, not whose gold it is, so each change runs in that character's window.
-        hooks.Patch(typeof(HostBus), typeof(LeadingRole), nameof(LeadingRole.AddGold), new[] { typeof(int) },
-            prefix: nameof(EnterCharacter), postfix: nameof(ShareGold), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.AddGold", consequence: GoldForEveryone);
-        hooks.Patch(typeof(HostBus), typeof(LeadingRole), nameof(LeadingRole.SyncGold), new[] { typeof(int) },
-            prefix: nameof(EnterCharacter), postfix: nameof(ShareGold), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.SyncGold", consequence: GoldForEveryone);
-        hooks.Patch(typeof(HostBus), typeof(LeadingRole), nameof(LeadingRole.GmSetGold), new[] { typeof(int) },
-            prefix: nameof(EnterCharacter), postfix: nameof(ShareGold), finalizer: nameof(LeaveHook), done: "hooked LeadingRole.GmSetGold", consequence: GoldForEveryone);
+        // A day's reward or a bill changes a character's gold outside that character's turn, and the game sends only the
+        // new total, not whose gold it is, so each change runs in that character's window. HostGame copies the total to
+        // the other players, whether or not screens are shared.
+        foreach (var gold in new[] { nameof(LeadingRole.AddGold), nameof(LeadingRole.SyncGold), nameof(LeadingRole.GmSetGold) })
+        {
+            hooks.Patch(typeof(HostBus), typeof(LeadingRole), gold, new[] { typeof(int) },
+                prefix: nameof(EnterCharacter), finalizer: nameof(LeaveHook), done: $"hooked LeadingRole.{gold} for screens", consequence: GoldOnOneScreen);
+        }
 
         // An action starts its sound as it starts and stops it as it ends.
         hooks.Patch(typeof(HostBus), typeof(ActionComponent), nameof(ActionComponent.PlayAction),
@@ -813,31 +828,6 @@ internal sealed unsafe class HostBus : IBusListener
             _hooks?.Fail("opening a character's window", ex);
         }
     }
-
-    /// <summary>Gives every other player the gold this character has now.</summary>
-    private static void ShareGold(LeadingRole __instance)
-    {
-        if (_sharing == null) return;
-
-        try
-        {
-            if (__instance.GetAgentComponent<UserComponent>() is not { } user) return;
-
-            var total = user.Money;
-
-            Wallet.Spread(__instance.InstanceId, [Bodies.SavedPlayer, .. Bodies.FriendCharacters], player => SetGold(player, total));
-        }
-        catch (Exception ex)
-        {
-            _hooks?.Fail("sharing a player's gold", ex);
-        }
-    }
-
-    /// <summary>
-    /// GmSetGold tells a screen only when the total changed, and its hook sends that to this player's screen alone. It
-    /// leaves the run's gold record alone, since the change being shared was already counted there.
-    /// </summary>
-    private static void SetGold(long player, int total) => Game.World?._AgentManager?.GetAgent(player)?.TryCast<LeadingRole>()?.GmSetGold(total);
 
     private static void EnterAction(ActionComponent __instance, out Opened __state)
     {

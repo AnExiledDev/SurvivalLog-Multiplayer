@@ -232,6 +232,12 @@ public sealed record Pong(uint Stamp) : Message;
 public sealed record Bye : Message;
 
 /// <summary>
+/// The host stopped hearing this friend and let them go. The host is still there, so the friend treats it the way it
+/// treats a host that went quiet, and joins again when it may.
+/// </summary>
+public sealed record Dropped : Message;
+
+/// <summary>
 /// The host is loading a new world: a trip, the way home, or another save. The friend goes back to the title and
 /// joins again, and gets in once the host's new world is ready.
 /// </summary>

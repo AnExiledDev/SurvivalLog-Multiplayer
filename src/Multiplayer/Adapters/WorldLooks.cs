@@ -23,6 +23,7 @@ internal sealed class WorldLooks
     private readonly LookPacer<KeptLook> _pacer = new(Every, () => new KeptLook());
     private readonly Dictionary<long, long> _agentOfModel = new();
     private readonly List<KeptLook> _due = new();
+    private readonly List<long> _goneModels = new();
 
     public WorldLooks(Action<BusEvent> send, Action<string> log)
     {
@@ -48,29 +49,54 @@ internal sealed class WorldLooks
     public void Frame()
     {
         _pacer.Frame(Stopwatch.GetTimestamp(), _due);
-
-        // One at a time, so a look that can't be read doesn't keep the others from going.
-        foreach (var kept in _due)
-        {
-            try
-            {
-                _send(kept.Event());
-            }
-            catch (Exception ex)
-            {
-                _failures.Note("send friends a look from the host's models", ex);
-            }
-        }
+        Send(_send);
     }
 
-    /// <summary>Sends the looks the game sets again, like a stove's hidden bar, once more, for a friend who missed them.</summary>
-    public void Forget() => _pacer.Forget();
+    /// <summary>
+    /// Sends one friend who just came the last looks everyone else got, like a plant's growth set once while their save
+    /// loaded. The game may never set those again.
+    /// </summary>
+    public void SendLastTo(Action<BusEvent> send)
+    {
+        _pacer.Replay(_due);
+        Send(send);
+    }
+
+    /// <summary>Forgets an agent the host's game took away, so its looks aren't kept for the rest of the session.</summary>
+    public void Drop(long agent)
+    {
+        _pacer.Drop(agent);
+        _goneModels.Clear();
+
+        foreach (var (model, agentOf) in _agentOfModel)
+        {
+            if (agentOf == agent) _goneModels.Add(model);
+        }
+
+        foreach (var model in _goneModels) _agentOfModel.Remove(model);
+    }
 
     public void Clear()
     {
         _pacer.Clear();
         _agentOfModel.Clear();
         _due.Clear();
+    }
+
+    private void Send(Action<BusEvent> send)
+    {
+        // One at a time, so a look that can't be read doesn't keep the others from going.
+        foreach (var kept in _due)
+        {
+            try
+            {
+                send(kept.Event());
+            }
+            catch (Exception ex)
+            {
+                _failures.Note("send friends a look from the host's models", ex);
+            }
+        }
     }
 
     /// <summary>The logic id of the agent the host's model <paramref name="model"/> draws, or null when it draws none.</summary>

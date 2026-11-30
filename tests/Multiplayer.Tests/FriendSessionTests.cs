@@ -234,6 +234,18 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void The_host_dropping_a_friend_it_stopped_hearing_ends_the_session_as_one_to_rejoin()
+    {
+        var friend = Playing(Ask());
+
+        friend.Heard(HostId, Bytes(new Dropped()), now: 1001);
+
+        // The host shuts the connection after this, so the friend never says bye and can't know it was cut off.
+        Assert.Equal(EndReason.HostSilent, friend.Ended);
+        Assert.True(Rejoin.IsDrop(friend.Ended!.Value, wasPlaying: true, isCutOff: false));
+    }
+
+    [Fact]
     public void The_host_moving_to_another_place_ends_the_session_so_the_friend_joins_again()
     {
         var friend = Playing(Ask());
@@ -800,6 +812,20 @@ public class FriendSessionTests
 
         Assert.False(friend.SendMod("big", new byte[ModMessage.MostBodyBytes + 1]));
         Assert.Empty(_link.Sent);
+    }
+
+    [Fact]
+    public void A_mod_message_to_the_host_on_a_channel_too_long_to_read_is_not_sent()
+    {
+        var friend = Playing(Ask());
+        _link.Take();
+
+        // The host would find it unreadable, and enough of those get the friend sent away.
+        Assert.False(friend.SendMod(new string('c', ModMessage.MostChannelChars + 1), new byte[] { 1 }));
+        Assert.Empty(_link.Sent);
+
+        Assert.True(friend.SendMod(new string('c', ModMessage.MostChannelChars), new byte[] { 1 }));
+        Assert.Single(_link.Sent);
     }
 
     // ---- Password, mods, kicking and pings ----

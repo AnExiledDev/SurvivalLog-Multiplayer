@@ -149,27 +149,108 @@ public class LookPacerTests
     }
 
     [Fact]
-    public void A_friend_who_just_came_gets_the_looks_the_game_keeps_setting()
+    public void A_friend_who_just_came_gets_a_look_the_game_set_once_before_they_came()
+    {
+        // The plant grew a stage while the friend's save loaded. The game won't set it again until the next stage.
+        Hear(Plant, Cooking, 1, "stage 2");
+        End(0);
+        End(Wait);
+
+        Assert.Equal(new[] { "stage 2" }, Replay());
+    }
+
+    [Fact]
+    public void A_friend_who_just_came_gets_the_newest_look_of_each_kind_in_the_order_sent()
+    {
+        Hear(Stove, ShowBar, 1, "show");
+        Hear(Stove, Cooking, 2, "cook 1");
+        End(0);
+        Hear(Stove, Cooking, 3, "cook 2");
+        End(Wait);
+
+        Assert.Equal(new[] { "show", "cook 2" }, Replay());
+    }
+
+    [Fact]
+    public void A_bubble_already_said_is_not_said_again_for_a_friend_who_just_came()
+    {
+        Hear(Stove, Talk, 9, "bubble");
+        Hear(Stove, HideBar, 1, "hide");
+        End(0);
+        End(Wait);
+
+        Assert.Equal(new[] { "hide" }, Replay());
+    }
+
+    [Fact]
+    public void A_look_still_waiting_to_go_is_not_replayed_since_it_goes_to_everyone_soon()
+    {
+        Hear(Stove, Cooking, 1, "cook 1");
+        End(0);
+        Hear(Stove, Cooking, 2, "cook 2");
+        End(10);
+
+        Assert.Equal(new[] { "cook 1" }, Replay());
+        Assert.Equal(new[] { "cook 2" }, End(Wait));
+    }
+
+    [Fact]
+    public void A_thing_taken_away_takes_its_looks_with_it()
+    {
+        Hear(Stove, HideBar, 1, "hide");
+        End(0);
+        Hear(Stove, Cooking, 2, "cook");
+        Hear(Plant, Cooking, 1, "plant");
+
+        _pacer.Drop(Stove);
+
+        Assert.Equal(new[] { "plant" }, End(10));
+        Assert.Equal(new[] { "plant" }, Replay());
+    }
+
+    [Fact]
+    public void A_thing_taken_away_and_seen_again_starts_fresh()
     {
         Hear(Stove, HideBar, 1, "hide");
         End(0);
 
-        _pacer.Forget();
-        Hear(Stove, HideBar, 1, "hide for the new friend");
+        _pacer.Drop(Stove);
+        Hear(Stove, HideBar, 1, "hide again");
 
-        Assert.Equal(new[] { "hide for the new friend" }, End(Wait));
+        // Without the drop this would be a repeat of what friends got, and dropped.
+        Assert.Equal(new[] { "hide again" }, End(10));
     }
 
     [Fact]
-    public void Values_are_reused_once_sent_so_a_busy_frame_makes_nothing_new()
+    public void Values_are_reused_once_newer_ones_went_so_a_busy_frame_makes_nothing_new()
     {
         var first = Hear(Stove, Cooking, 1, "cook 1");
         End(0);
+        Hear(Stove, Cooking, 2, "cook 2");
         End(Wait);
 
-        var next = Hear(Stove, Cooking, 2, "cook 2");
+        var next = Hear(Stove, Cooking, 3, "cook 3");
 
         Assert.Same(first, next);
+    }
+
+    [Fact]
+    public void A_bubbles_values_are_reused_once_sent()
+    {
+        var first = Hear(Stove, Talk, 9, "bubble");
+        End(0);
+        End(Wait);
+
+        var next = Hear(Stove, Talk, 9, "bubble again");
+
+        Assert.Same(first, next);
+    }
+
+    private string[] Replay()
+    {
+        _pacer.Replay(_due);
+
+        return _due.Select(kept => kept.Name).ToArray();
     }
 
     private Kept Hear(long model, int key, long print, string name)

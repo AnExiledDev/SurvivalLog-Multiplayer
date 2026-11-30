@@ -62,6 +62,7 @@ public static class Protocol
         Roster = 42,
         SkinPick = 43,
         FurnitureMoved = 44,
+        Dropped = 45,
     }
 
     private enum ShowKind : byte
@@ -249,6 +250,10 @@ public static class Protocol
                 wire.Byte((byte)Kind.Bye);
                 break;
 
+            case Dropped:
+                wire.Byte((byte)Kind.Dropped);
+                break;
+
             case Moving:
                 wire.Byte((byte)Kind.Moving);
                 break;
@@ -400,6 +405,7 @@ public static class Protocol
             Kind.Pong => new Pong(wire.UInt()),
             Kind.Bye => new Bye(),
             Kind.Moving => new Moving(),
+            Kind.Dropped => new Dropped(),
             Kind.Speed => new Speed(new GameSpeed(wire.Int(), wire.Float(), wire.Bool()), wire.Bool()),
             Kind.SpeedRequest => new SpeedRequest(wire.Int()),
             Kind.SkinPick => new SkinPick(wire.Int()),

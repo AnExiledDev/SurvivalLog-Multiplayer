@@ -246,6 +246,10 @@ public sealed class FriendSession
             case Moving:
                 End(EndReason.HostMoved);
                 break;
+            case Dropped:
+                // The link broke one way: the host stopped hearing us. Ending as if the host went quiet lets us rejoin.
+                End(EndReason.HostSilent);
+                break;
         }
     }
 
@@ -315,11 +319,11 @@ public sealed class FriendSession
 
     /// <summary>
     /// Sends the host's copy of a mod a message from this copy. False before the world is ready, and for a body bigger
-    /// than <see cref="ModMessage.MostBodyBytes"/>.
+    /// than <see cref="ModMessage.MostBodyBytes"/> or a channel longer than <see cref="ModMessage.MostChannelChars"/>.
     /// </summary>
     public bool SendMod(string channel, byte[] body)
     {
-        if (State != FriendState.Playing || body.Length > ModMessage.MostBodyBytes) return false;
+        if (State != FriendState.Playing || !ModLimits.Fits(channel, body.Length)) return false;
 
         _link.Send(_host, Protocol.Encode(new ModMessage(channel, body)), isReliable: true);
 

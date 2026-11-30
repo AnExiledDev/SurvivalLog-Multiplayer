@@ -459,7 +459,8 @@ public sealed class HostSession
     {
         if (now - friend.LastHeard > SilentSeconds)
         {
-            SendAway(friend, new Bye(), "went silent");
+            // Not a Bye: a friend hearing Bye thinks the host left and stays out. This one should come back.
+            SendAway(friend, new Dropped(), "went silent");
             return;
         }
 
@@ -536,11 +537,11 @@ public sealed class HostSession
 
     /// <summary>
     /// Sends a mod's message to the friend who plays <paramref name="body"/>. False when no friend plays it, when the
-    /// save is still going out to them, and for a body bigger than <see cref="ModMessage.MostBodyBytes"/>.
+    /// save is still going out to them, and for a message too big to read (see <see cref="ModLimits"/>).
     /// </summary>
     public bool SendMod(long body, ModMessage message)
     {
-        if (message.Body.Length > ModMessage.MostBodyBytes) return false;
+        if (!ModLimits.Fits(message.Channel, message.Body.Length)) return false;
 
         foreach (var friend in _friends.Values)
         {
@@ -556,10 +557,10 @@ public sealed class HostSession
         return false;
     }
 
-    /// <summary>Sends a mod's message to every friend who has the whole save. False when nobody got it.</summary>
+    /// <summary>Sends a mod's message to every friend who has the whole save. False when nobody got it, or it is too big to read.</summary>
     public bool SendModToEveryone(ModMessage message)
     {
-        if (message.Body.Length > ModMessage.MostBodyBytes) return false;
+        if (!ModLimits.Fits(message.Channel, message.Body.Length)) return false;
 
         byte[]? bytes = null;
 
@@ -981,6 +982,10 @@ public sealed class HostSession
 
         friend.ToldSharing = SharesScreens;
         _link.Send(friend.Player, Protocol.Encode(new ScreenSharing(SharesScreens)), isReliable: true);
+
+        // The host's screens started again. A friend who heard off and on in one frame never says it shows screens again,
+        // so its screens would keep what they had before. Fill them now, the same as when a friend starts showing them.
+        if (SharesScreens && friend.HasSave && friend.ShowsScreens) _game.StartedShowingScreens(friend.Body);
     }
 
     /// <summary>
