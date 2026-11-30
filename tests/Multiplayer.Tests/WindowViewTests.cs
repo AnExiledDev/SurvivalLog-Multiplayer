@@ -102,4 +102,44 @@ public class WindowViewTests
         Assert.Equal(Skins.All.Select(s => s.English), options.Select(option => option.GetProperty("name").GetString()));
         Assert.Equal("退伍军人", veteran.GetProperty("name").GetString());
     }
+
+    [Fact]
+    public void A_name_with_a_script_tag_reaches_the_page_as_escaped_text()
+    {
+        // The JSON goes straight into the page's script as open(...) or update(...), so a raw '<' could close the
+        // script tag and a raw U+2028 could end the line in the middle of a string.
+        var raw = HostileView.Of(WindowTab.Players, WindowRole.Hosting).ToJson();
+
+        Assert.DoesNotContain("<", raw);
+        Assert.DoesNotContain("\u2028", raw);
+        Assert.DoesNotContain("\u2029", raw);
+
+        using var json = JsonDocument.Parse(raw);
+
+        Assert.Equal(HostileView.Text, json.RootElement.GetProperty("players")[0].GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public void A_panel_that_fails_to_read_shows_empty_and_the_rest_of_the_window_still_draws()
+    {
+        var logged = new List<string>();
+        var failures = new Failures(logged.Add);
+
+        var host = WindowView.Part<HostPanel>(failures, "show the host panel", () => throw new InvalidOperationException("no port"), HostPanel.Empty);
+        var join = WindowView.Part<JoinPanel>(failures, "show the join panel", () => throw new InvalidOperationException("no name"), JoinPanel.Empty);
+        var skin = WindowView.Part<SkinPanel>(failures, "show the skin panel", () => throw new InvalidOperationException("no skins"), SkinPanel.Empty);
+        var players = WindowView.Part<IReadOnlyList<PlayerRow>>(failures, "show the players", () => new[] { new PlayerRow(SteamFriend, "Bo", false, false, 48, "Home", PlayerState.Playing, 1, null, null) }, Array.Empty<PlayerRow>());
+
+        var view = new WindowView(WindowTab.Host, WindowRole.Hosting, false, "", host, join, players, null, skin);
+
+        using var json = JsonDocument.Parse(view.ToJson());
+
+        Assert.False(json.RootElement.GetProperty("host").GetProperty("canHost").GetBoolean());
+        Assert.Equal("", json.RootElement.GetProperty("join").GetProperty("name").GetString());
+        Assert.Equal(0, json.RootElement.GetProperty("skin").GetProperty("options").GetArrayLength());
+        Assert.Equal("Bo", json.RootElement.GetProperty("players")[0].GetProperty("name").GetString());
+        Assert.Equal("hosting", json.RootElement.GetProperty("role").GetString());
+        Assert.Equal(3, failures.Count);
+        Assert.StartsWith("Couldn't show the host panel: System.InvalidOperationException: no port", logged[0]);
+    }
 }

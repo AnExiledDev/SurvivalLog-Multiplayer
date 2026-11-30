@@ -1,4 +1,3 @@
-using System;
 using GameCore.HotUpdate;
 using GameCore.HotUpdate.Battle.Logic;
 using Multiplayer.Core;
@@ -17,19 +16,15 @@ internal static class PlateStats
 
         StatBar? Bar(AttrName need, AttrName max) =>
             attrs.ContainsKey(need) && attrs.ContainsKey(max)
-                ? new StatBar((int)Math.Ceiling(component.GetTotalValue_Float(need)), component.GetTotalValue_Int(max))
+                ? Plates.BarOf(component.GetTotalValue_Float(need), component.GetTotalValue_Int(max))
                 : null;
 
-        // The HUD's four bars, with the numbers it shows: the value rounded up, over the maximum.
-        if (Bar(AttrName.Satiety, AttrName.MaxSatiety) is not { } satiety
-            || Bar(AttrName.Morale, AttrName.MaxMorale) is not { } morale
-            || Bar(AttrName.Stamina, AttrName.MaxStamina) is not { } stamina
-            || Bar(AttrName.Vitality, AttrName.MaxVitality) is not { } vitality)
-        {
-            return null;
-        }
-
-        return new PlayerStats(satiety, morale, stamina, vitality, BagItems(world, body));
+        return Plates.StatsOf(
+            Bar(AttrName.Satiety, AttrName.MaxSatiety),
+            Bar(AttrName.Morale, AttrName.MaxMorale),
+            Bar(AttrName.Stamina, AttrName.MaxStamina),
+            Bar(AttrName.Vitality, AttrName.MaxVitality),
+            BagItems(world, body));
     }
 
     /// <summary>How many stacks are in the bag, counted the way the Bags window counts them.</summary>

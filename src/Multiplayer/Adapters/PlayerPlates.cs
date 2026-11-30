@@ -21,7 +21,6 @@ internal sealed class PlayerPlates
     private readonly Action<string> _log;
     private readonly Failures _failures;
     private readonly Dictionary<long, View> _views = new();
-    private readonly HashSet<long> _wanted = new();
     private readonly List<long> _gone = new();
     private Art? _art;
 
@@ -34,20 +33,9 @@ internal sealed class PlayerPlates
     /// <summary>Puts each of <paramref name="plates"/> over its character, and takes away the ones no longer listed.</summary>
     public void Show(IReadOnlyList<Plate> plates, int sizePercent)
     {
-        _wanted.Clear();
+        foreach (var plate in plates) ShowOne(plate, sizePercent);
 
-        foreach (var plate in plates)
-        {
-            _wanted.Add(plate.Body);
-            ShowOne(plate, sizePercent);
-        }
-
-        _gone.Clear();
-
-        foreach (var body in _views.Keys)
-        {
-            if (!_wanted.Contains(body)) _gone.Add(body);
-        }
+        Plates.Gone(plates, _views, _gone);
 
         foreach (var body in _gone) Remove(body);
     }
@@ -72,7 +60,7 @@ internal sealed class PlayerPlates
                 return;
             }
 
-            if (!_views.TryGetValue(plate.Body, out var view) || !view.IsOn(bar) || view.SizePercent != sizePercent)
+            if (!_views.TryGetValue(plate.Body, out var view) || Plates.NeedsNewView(view.IsOn(bar), view.SizePercent, sizePercent))
             {
                 view?.Destroy();
                 view = View.Make(bar, FontOf(headBar), ArtNow(), sizePercent);
@@ -215,12 +203,14 @@ internal sealed class PlayerPlates
         {
             if (plate == _filled) return;
 
+            var parts = Plates.PartsOf(plate);
+
             _filled = plate;
             _name.text = plate.Name;
-            _bars.SetActive(plate.Stats != null);
-            _bag.SetActive(plate.Stats != null);
-            _ping.SetActive(plate.PingMs != null);
-            _extras.SetActive(plate.Stats != null || plate.PingMs != null);
+            _bars.SetActive(parts.HasBars);
+            _bag.SetActive(parts.HasBars);
+            _ping.SetActive(parts.HasPing);
+            _extras.SetActive(parts.HasExtras);
 
             if (plate.Stats is { } stats)
             {

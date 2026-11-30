@@ -26,12 +26,15 @@ internal static unsafe class Il2CppApi
     public const int TypeR4 = 0x0c;
     public const int TypeR8 = 0x0d;
     public const int TypeString = 0x0e;
+    public const int TypePointer = 0x0f;
     public const int TypeValueType = 0x11;
     public const int TypeClass = 0x12;
     public const int TypeVar = 0x13;
+    public const int TypeMultiArray = 0x14;
     public const int TypeGenericInst = 0x15;
     public const int TypeI = 0x18;
     public const int TypeU = 0x19;
+    public const int TypeFunctionPointer = 0x1b;
     public const int TypeObject = 0x1c;
     public const int TypeArray = 0x1d;
     public const int TypeMethodVar = 0x1e;

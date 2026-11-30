@@ -18,7 +18,14 @@
     <Compile Include="..\..\src\Multiplayer\Adapters\Il2CppApi.cs" Link="Adapters\Il2CppApi.cs" />
   </ItemGroup>
 
+  <!-- The window's page as the plugin ships it, run in Jint on a fake game page. -->
   <ItemGroup>
+    <EmbeddedResource Include="..\..\src\Multiplayer\page.js" LogicalName="Multiplayer.page.js" Link="web\page.js" />
+    <EmbeddedResource Include="PageFake.js" LogicalName="Multiplayer.Tests.PageFake.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Jint" Version="4.17.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />

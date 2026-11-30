@@ -44,7 +44,11 @@ public sealed record HostPanel(
     string Password,
     bool HasSteam,
     int Friends,
-    int MostFriends);
+    int MostFriends)
+{
+    /// <summary>What the Host tab shows when reading it failed.</summary>
+    public static HostPanel Empty { get; } = new(false, null, 0, Array.Empty<string>(), new PublicAddress.Hidden(), "", false, 0, 0);
+}
 
 public sealed record SteamHostRow(ulong Id, string Name, string? Avatar, bool IsSameVersion, string Version);
 
@@ -68,7 +72,11 @@ public sealed record JoinPanel(
     bool HasSteam,
     IReadOnlyList<SteamHostRow> SteamHosts,
     JoinProgress? Progress,
-    string? Error);
+    string? Error)
+{
+    /// <summary>What the Join tab shows when reading it failed.</summary>
+    public static JoinPanel Empty { get; } = new("", "", Array.Empty<RecentHost>(), false, Array.Empty<SteamHostRow>(), null, null);
+}
 
 public enum PlayerState
 {
@@ -120,6 +128,9 @@ public sealed record SkinOption(int Row, string Name);
 /// </summary>
 public sealed record SkinPanel(int Chosen, bool IsAsking, IReadOnlyList<SkinOption> Options)
 {
+    /// <summary>What the Skin tab shows when reading it failed.</summary>
+    public static SkinPanel Empty { get; } = new(Skins.Normal, false, Array.Empty<SkinOption>());
+
     public static SkinPanel For(string setting, bool isChinese)
     {
         var options = new List<SkinOption>(Skins.All.Count);
@@ -142,6 +153,25 @@ public sealed record WindowView(
     BagsPanel? Bags,
     SkinPanel Skin)
 {
+    /// <summary>
+    /// What <paramref name="read"/> gives, or <paramref name="empty"/> when it throws. Each part of the view is read this
+    /// way, so one that fails shows empty and the window still opens and updates: it is how the player stops hosting or
+    /// leaves.
+    /// </summary>
+    public static T Part<T>(Failures failures, string doing, Func<T> read, T empty)
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception ex)
+        {
+            failures.Note(doing, ex);
+
+            return empty;
+        }
+    }
+
     /// <summary>The view as the JSON the page's open and update calls take.</summary>
     public string ToJson()
     {

@@ -35,27 +35,13 @@ internal sealed partial class Session
 
         var isChinese = GameLanguage.IsChinese();
 
-        // These two read the game. One that fails shows empty, so the window still opens: it is how the player stops
-        // hosting or leaves.
-        var players = Part<IReadOnlyList<PlayerRow>>("show the players", Players, Array.Empty<PlayerRow>());
-        var bags = Part<BagsPanel?>("show friends' bags", Bags, null);
+        var host = WindowView.Part(_windowFailures, "show the host panel", () => HostPanel(hasSteam), Core.HostPanel.Empty);
+        var join = WindowView.Part(_windowFailures, "show the join panel", () => JoinPanel(hasSteam), Core.JoinPanel.Empty);
+        var players = WindowView.Part<IReadOnlyList<PlayerRow>>(_windowFailures, "show the players", Players, Array.Empty<PlayerRow>());
+        var bags = WindowView.Part<BagsPanel?>(_windowFailures, "show friends' bags", Bags, null);
+        var skin = WindowView.Part(_windowFailures, "show the skin panel", () => SkinPanel.For(_settings.Skin.Value, isChinese), SkinPanel.Empty);
 
-        return new WindowView(tab, Role, isChinese, hotkey, HostPanel(hasSteam), JoinPanel(hasSteam), players, bags, SkinPanel.For(_settings.Skin.Value, isChinese));
-    }
-
-    /// <summary>What <paramref name="read"/> gives, or <paramref name="empty"/> when it fails.</summary>
-    private T Part<T>(string doing, Func<T> read, T empty)
-    {
-        try
-        {
-            return read();
-        }
-        catch (Exception ex)
-        {
-            _windowFailures.Note(doing, ex);
-
-            return empty;
-        }
+        return new WindowView(tab, Role, isChinese, hotkey, host, join, players, bags, skin);
     }
 
     public string? Avatar(ulong player) => _steam.Avatar(player, Clock.Now);

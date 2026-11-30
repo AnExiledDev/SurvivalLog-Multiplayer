@@ -119,5 +119,80 @@ public class PlatesTests
         Assert.Equal("48 ms", Plates.PingText(48));
     }
 
+    [Fact]
+    public void A_plate_comes_off_a_character_that_is_no_longer_listed()
+    {
+        var shown = new Dictionary<long, string> { [500] = "Ann", [600] = "Bo", [700] = "Cy" };
+        var gone = new List<long> { 999 };
+
+        Plates.Gone(Plates.ForHost(new[] { Host, Bo }), shown, gone);
+
+        Assert.Equal(new[] { 500L, 700L }, gone.OrderBy(body => body));
+    }
+
+    [Fact]
+    public void Every_plate_comes_off_when_nobody_is_listed()
+    {
+        var shown = new Dictionary<long, string> { [600] = "Bo" };
+        var gone = new List<long>();
+
+        Plates.Gone(new List<Plate>(), shown, gone);
+
+        Assert.Equal(new[] { 600L }, gone);
+    }
+
+    [Theory]
+    [InlineData(true, 100, 100, false)]
+    [InlineData(false, 100, 100, true)]
+    [InlineData(true, 100, 150, true)]
+    public void A_plate_is_built_again_on_a_new_head_bar_or_a_new_size(bool isOnHeadBar, int builtSize, int size, bool needsNew)
+    {
+        Assert.Equal(needsNew, Plates.NeedsNewView(isOnHeadBar, builtSize, size));
+    }
+
+    [Fact]
+    public void A_plate_without_stats_or_ping_shows_only_the_name()
+    {
+        var parts = Plates.PartsOf(new Plate(600, "Bo", null, null));
+
+        Assert.Equal((false, false, false), (parts.HasBars, parts.HasPing, parts.HasExtras));
+    }
+
+    [Fact]
+    public void A_plate_with_only_a_ping_shows_the_ping_row_without_bars()
+    {
+        var parts = Plates.PartsOf(new Plate(600, "Bo", null, 48));
+
+        Assert.Equal((false, true, true), (parts.HasBars, parts.HasPing, parts.HasExtras));
+    }
+
+    [Fact]
+    public void A_plate_with_stats_shows_the_bars_and_the_bag_row_before_the_ping_is_known()
+    {
+        var parts = Plates.PartsOf(new Plate(600, "Bo", Fed, null));
+
+        Assert.Equal((true, false, true), (parts.HasBars, parts.HasPing, parts.HasExtras));
+    }
+
+    [Theory]
+    [InlineData(86.2f, 87)]
+    [InlineData(87f, 87)]
+    [InlineData(0.1f, 1)]
+    [InlineData(0f, 0)]
+    public void A_bar_rounds_up_like_the_HUD_so_a_sliver_left_never_reads_as_zero(float now, int shown)
+    {
+        Assert.Equal(new StatBar(shown, 100), Plates.BarOf(now, 100));
+    }
+
+    [Fact]
+    public void Stats_go_on_the_plate_only_when_all_four_bars_are_there()
+    {
+        var bar = new StatBar(5, 10);
+
+        Assert.Equal(new PlayerStats(bar, bar, bar, bar, 3), Plates.StatsOf(bar, bar, bar, bar, 3));
+        Assert.Null(Plates.StatsOf(bar, null, bar, bar, 3));
+        Assert.Null(Plates.StatsOf(bar, bar, bar, null, 3));
+    }
+
     private static System.Func<long, long?> Local(Dictionary<long, long> ids) => host => ids.TryGetValue(host, out var local) ? local : null;
 }

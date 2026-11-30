@@ -9,6 +9,13 @@ namespace Multiplayer.Core;
 /// </summary>
 public sealed record Plate(long Body, string Name, PlayerStats? Stats, int? PingMs);
 
+/// <summary>Which rows a plate shows: the four bars and the bag come with the stats, and the ping when it is known.</summary>
+public readonly record struct PlateParts(bool HasBars, bool HasPing)
+{
+    /// <summary>The row under the name, which holds the bag and the ping. It hides when both are hidden.</summary>
+    public bool HasExtras => HasBars || HasPing;
+}
+
 public enum PingLevel
 {
     Good,
@@ -65,6 +72,35 @@ public static class Plates
         return plates;
     }
 
+    /// <summary>
+    /// Adds to <paramref name="gone"/> each character in <paramref name="shown"/> that has a plate but is no longer in
+    /// <paramref name="plates"/>, so its plate comes off.
+    /// </summary>
+    public static void Gone<T>(IReadOnlyList<Plate> plates, Dictionary<long, T> shown, List<long> gone)
+    {
+        gone.Clear();
+
+        foreach (var body in shown.Keys)
+        {
+            if (!IsListed(plates, body)) gone.Add(body);
+        }
+    }
+
+    /// <summary>
+    /// True when a plate has to be built again: the game gave the character a new head bar or destroyed the old one,
+    /// or the player changed the plate size, which is set when a plate is built.
+    /// </summary>
+    public static bool NeedsNewView(bool isOnHeadBar, int builtSizePercent, int sizePercent) => !isOnHeadBar || builtSizePercent != sizePercent;
+
+    public static PlateParts PartsOf(Plate plate) => new(HasBars: plate.Stats != null, HasPing: plate.PingMs != null);
+
+    /// <summary>A bar the way the HUD shows it: the value rounded up, over the maximum.</summary>
+    public static StatBar BarOf(float now, int max) => new((int)Math.Ceiling(now), max);
+
+    /// <summary>The plate's numbers, or null when any of the four bars is missing, since a plate shows all four or none.</summary>
+    public static PlayerStats? StatsOf(StatBar? satiety, StatBar? morale, StatBar? stamina, StatBar? vitality, int bagItems) =>
+        satiety is { } s && morale is { } m && stamina is { } st && vitality is { } v ? new PlayerStats(s, m, st, v, bagItems) : null;
+
     /// <summary>A bar's numbers the way the HUD writes them: current over max.</summary>
     public static string BarText(StatBar bar) => $"{bar.Now}/{bar.Max}";
 
@@ -75,4 +111,14 @@ public static class Plates
     public static PingLevel LevelOf(int pingMs) => pingMs < GoodPingMs ? PingLevel.Good : pingMs < FairPingMs ? PingLevel.Fair : PingLevel.Poor;
 
     private static int? Known(int pingMs) => pingMs >= 0 ? pingMs : null;
+
+    private static bool IsListed(IReadOnlyList<Plate> plates, long body)
+    {
+        foreach (var plate in plates)
+        {
+            if (plate.Body == body) return true;
+        }
+
+        return false;
+    }
 }

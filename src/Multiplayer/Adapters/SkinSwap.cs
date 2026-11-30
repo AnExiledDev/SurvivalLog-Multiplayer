@@ -27,9 +27,8 @@ internal static class SkinSwap
     private const string ModelFolder = "Assets/RuntimeAssets/Prefabs/Model/";
     private const string MovingPart = "Root";
     private const string HiddenPart = "Root (hidden)";
-    private static readonly Dictionary<long, int> Wanted = new();
+    private static readonly SkinLooks Looks = new();
     private static readonly Dictionary<long, Shown> ShownOn = new();
-    private static readonly HashSet<(long Body, int Row)> Failed = new();
     private static readonly Dictionary<int, GameObject> Prefabs = new();
     private static readonly List<long> Changed = new();
     private static PatchKit? _hooks;
@@ -61,24 +60,18 @@ internal static class SkinSwap
     /// </summary>
     public static void Show(IReadOnlyDictionary<long, int> looks)
     {
-        if (!IsReady || IsSame(looks)) return;
+        if (!IsReady || !Looks.Take(looks)) return;
 
         Changed.Clear();
 
         foreach (var (body, shown) in ShownOn)
         {
-            if (!looks.TryGetValue(body, out var row) || row != shown.Row) Changed.Add(body);
+            if (Looks.IsStale(body, shown.Row)) Changed.Add(body);
         }
 
         foreach (var body in Changed) PutBack(body);
 
-        Wanted.Clear();
-
-        foreach (var (body, row) in looks)
-        {
-            Wanted[body] = row;
-            ShowOn(body, row);
-        }
+        foreach (var (body, row) in looks) ShowOn(body, row);
     }
 
     /// <summary>Puts every character's look back and forgets the picks, so the next session starts fresh.</summary>
@@ -89,29 +82,16 @@ internal static class SkinSwap
 
         foreach (var body in Changed) PutBack(body);
 
-        Wanted.Clear();
-        Failed.Clear();
+        Looks.Clear();
         ShowFailures.Reset();
         PutBackFailures.Reset();
         UndoFailures.Reset();
         AnimatorFailures.Reset();
     }
 
-    private static bool IsSame(IReadOnlyDictionary<long, int> looks)
-    {
-        if (looks.Count != Wanted.Count) return false;
-
-        foreach (var (body, row) in looks)
-        {
-            if (!Wanted.TryGetValue(body, out var wanted) || wanted != row) return false;
-        }
-
-        return true;
-    }
-
     private static void ShowOn(long body, int row)
     {
-        if (Failed.Contains((body, row)) || ModelOf(body) is not { } model || model.Obj == null) return;
+        if (!Looks.ShouldTry(body, row) || ModelOf(body) is not { } model || model.Obj == null) return;
 
         if (ShownOn.TryGetValue(body, out var shown))
         {
@@ -129,7 +109,7 @@ internal static class SkinSwap
         }
         catch (Exception e)
         {
-            Failed.Add((body, row));
+            Looks.Failed(body, row);
 
             ShowFailures.Note($"show skin {Skins.SettingFor(row)} on character {body}", e);
         }
@@ -173,9 +153,8 @@ internal static class SkinSwap
     {
         try
         {
-            if (!Wanted.TryGetValue(__instance.InstanceId, out var row)) return;
+            if (Looks.ForNewModel(__instance.InstanceId) is not { } row) return;
 
-            Failed.Remove((__instance.InstanceId, row));
             ShowOn(__instance.InstanceId, row);
         }
         catch (Exception ex)

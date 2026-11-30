@@ -401,13 +401,21 @@ internal static unsafe class GameValues
         _ => 0,
     };
 
-    private static bool IsValueType(nint type) => il2cpp_type_get_type(type) switch
+    /// <summary>
+    /// False for a raw pointer, a function pointer or a kind the mod doesn't know. Such a value is held as an empty
+    /// pointer and reads as nothing, so check this before tapping a method that takes one.
+    /// </summary>
+    public static bool CanPass(nint type) => HoldingOf(type) != ValueHolding.Refused;
+
+    private static bool IsValueType(nint type) => HoldingOf(type) == ValueHolding.Inline;
+
+    private static ValueHolding HoldingOf(nint type)
     {
-        TypeValueType => true,
-        TypeGenericInst => il2cpp_class_is_valuetype(il2cpp_class_from_type(type)),
-        TypeString or TypeClass or TypeObject or TypeArray => false,
-        _ => !il2cpp_type_is_byref(type),
-    };
+        var kind = il2cpp_type_get_type(type);
+        var isValueClass = kind == TypeGenericInst && il2cpp_class_is_valuetype(il2cpp_class_from_type(type));
+
+        return TypeKinds.HoldingOf(kind, il2cpp_type_is_byref(type), isValueClass);
+    }
 
     private static int ValueSize(nint klass)
     {

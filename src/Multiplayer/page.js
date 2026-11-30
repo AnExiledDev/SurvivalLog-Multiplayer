@@ -915,12 +915,17 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
     return row ? row.id : '';
   }
 
-  // A box shows what the player typed until the plugin's view catches up, then the view again.
+  // A box shows what the player typed until the plugin's view catches up, then the view again. The plugin keeps a
+  // kept field without spaces at the ends, so the box drops them too once the player leaves it.
   function draft(field, fromView) {
     const typed = state.drafts[field];
 
     if (typed == null) return fromView;
-    if (KEPT[field] && String(fromView) === typed && !isFocused(field)) delete state.drafts[field];
+
+    if (KEPT[field] && String(fromView) === typed.trim() && !isFocused(field)) {
+      delete state.drafts[field];
+      return fromView;
+    }
 
     return typed;
   }
@@ -1092,8 +1097,9 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
     }
 
     const current = field === 'name' ? state.view.join.name : state.view.host.password;
+    const kept = typed.trim();
 
-    if (typed !== current) send(field, typed);
+    if (kept !== current) send(field, kept);
   }
 
   function notice(text, kind) {
