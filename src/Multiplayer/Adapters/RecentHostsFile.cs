@@ -15,13 +15,19 @@ internal sealed class RecentHostsFile
 
     public RecentHostsFile(Action<string> log) => _log = log;
 
-    public IReadOnlyList<RecentHost> Hosts => _hosts ??= Read();
+    public IReadOnlyList<RecentHost> Hosts => _hosts ??= Read() ?? new List<RecentHost>();
 
-    public void Add(RecentHost host) => Write(RecentHosts.Add(Hosts, host));
+    public void Add(RecentHost host) => Write(RecentHosts.Add(Latest(), host));
 
-    public void Forget(string address) => Write(RecentHosts.Remove(Hosts, address));
+    public void Forget(string address) => Write(RecentHosts.Remove(Latest(), address));
 
-    private List<RecentHost> Read()
+    // A second copy of the game on the same PC may have written the file since this one read it, and changing the
+    // list read back then would undo that. When the file can't be read now, the list from before is still better than
+    // an empty one.
+    private IReadOnlyList<RecentHost> Latest() => Read() ?? Hosts;
+
+    /// <summary>The hosts in the file, or null when it can't be read.</summary>
+    private List<RecentHost>? Read()
     {
         try
         {
@@ -31,7 +37,7 @@ internal sealed class RecentHostsFile
         {
             _log($"Couldn't read the recent hosts in {_path}: {e.Message}");
 
-            return new List<RecentHost>();
+            return null;
         }
     }
 
@@ -40,9 +46,13 @@ internal sealed class RecentHostsFile
     {
         _hosts = hosts;
 
+        // Written to a new file that then takes the old one's place, so a crash halfway leaves the old list whole.
+        var next = _path + ".new";
+
         try
         {
-            File.WriteAllText(_path, RecentHosts.Encode(hosts));
+            File.WriteAllText(next, RecentHosts.Encode(hosts));
+            File.Move(next, _path, overwrite: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

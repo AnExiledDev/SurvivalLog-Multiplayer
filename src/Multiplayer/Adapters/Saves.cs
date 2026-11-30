@@ -73,8 +73,8 @@ internal static class Saves
     }
 
     /// <summary>
-    /// The host's run saved now, as bytes, or null when no run is loaded. It saves the host's file too, the same way
-    /// quitting to the menu does.
+    /// The host's run saved now, as bytes, or null when no run is loaded or the game isn't saving right now. It saves
+    /// the host's file too, the same way quitting to the menu does.
     /// </summary>
     public static byte[]? HostSave(Action<string> log)
     {
@@ -88,6 +88,15 @@ internal static class Saves
 
         try
         {
+            // When the host dies or a round starts over, the game saves the day it goes back to, but the world stays as
+            // it was until that day loads. It turns saving off for that stretch, so a save here would write the old
+            // world over the one it goes back to. Quitting to the menu asks the game the same thing first.
+            if (!manager.IsWorldSafeToPersist("Multiplayer"))
+            {
+                log("Can't send the save: the game isn't saving right now, since it's going back to an earlier day");
+                return null;
+            }
+
             manager.SaveGame();
 
             var save = manager.GetGameSave();
@@ -151,13 +160,13 @@ internal static class Saves
         {
             var path = TemporaryFile.GetFilePath(JoinedFile);
 
-            if (!TemporaryFile.IsFileExists(path)) return null;
-
             if (IsOnSaveList(manager)) return DeleteListed(manager);
 
             // The game's delete also writes the whole save list file, which holds the codex, endings and unlocks too.
             // A second copy of the game on the same PC shares that file and only reads it at startup, so writing it here
-            // would undo what the host's copy saved since then. Deleting the files alone writes nothing else.
+            // would undo what the host's copy saved since then. Deleting the files alone writes nothing else. This runs
+            // even when the copy itself is gone, since its backup, snapshots and round files can still be there, and
+            // the game's file delete skips the copy when it's missing and deletes those anyway.
             TemporaryFile.DeleteFile(path);
 
             return null;

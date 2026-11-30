@@ -10,8 +10,15 @@ using Multiplayer.Core;
 using UnityEngine;
 using AgentSaves = Il2CppSystem.Collections.Generic.List<GameCore.HotUpdate.AgentSave>;
 using AgentSavesByChapter = Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppSystem.Collections.Generic.List<GameCore.HotUpdate.AgentSave>>;
+using GameCounters = Il2CppSystem.Collections.Generic.Dictionary<string, int>;
 
 namespace Multiplayer.Adapters;
+
+/// <summary>
+/// One take from a kept bag: <see cref="Moved"/> of the <see cref="Wanted"/> left of item <see cref="Config"/> went
+/// in. Fewer than wanted means the rest didn't fit.
+/// </summary>
+internal sealed record KeptTake(int Config, int Moved, int Wanted);
 
 /// <summary>
 /// Keeps friends' characters and their bags in a file next to the host's save, and brings one back when its friend
@@ -26,12 +33,16 @@ internal static class KeptCharacters
     private const string TakenExtension = ".taken";
     private const string BadExtension = ".bad";
 
+    /// <summary>The key of the stamp in the save's counters. The game only looks up the counter names it knows, so it ignores this one.</summary>
+    private const string StampKey = "multiplayer.kept";
+
     /// <summary>The chapter number used to save one character by itself. Any number works; the two calls only need the same one.</summary>
     private const int OnlyChapter = 0;
 
     private const string Keeping = "keeping friends' characters with the host's save";
     private const string Deleting = "deleting the friends' file of a deleted save";
     private const string Telling = "reading what the host took from a friend's bag";
+    private const string Forking = "copying the friends' file to a new save made from this one";
 
     private static PatchKit? _hooks;
     private static Action<string> _log = _ => { };
@@ -47,6 +58,9 @@ internal static class KeptCharacters
             consequence: "friends' characters and bags won't be there after the host loads the run again");
         hooks.Patch(typeof(KeptCharacters), typeof(GameSaveManager), nameof(GameSaveManager.DeleteGameSave), new[] { typeof(string) },
             postfix: nameof(DeleteWithSave), done: "hooked GameSaveManager.DeleteGameSave", consequence: "deleting a save leaves its friends' file behind");
+        hooks.Patch(typeof(KeptCharacters), typeof(GameSaveManager), nameof(GameSaveManager.ForkCore), new[] { typeof(GameSaveData), typeof(BattleResult), typeof(bool) },
+            prefix: nameof(NoteForkSource), postfix: nameof(KeepWithFork), done: "hooked GameSaveManager.ForkCore",
+            consequence: "a new save made from this one after an ending starts without friends' characters");
 
         // A new world is also caught by its pointer and the title opening; this catches a restart that reuses the pointer.
         hooks.Patch(typeof(KeptCharacters), typeof(BattleLogicWorld), nameof(BattleLogicWorld.EndBattle), Type.EmptyTypes,
@@ -87,7 +101,7 @@ internal static class KeptCharacters
 
         Game.LoadOnto(made, save);
 
-        var count = AddBag(items, made.InstanceId, save, bags.Takes.Taken(name));
+        var count = AddBag(items, made.InstanceId, save, bags.Takes, name);
 
         _log($"{name} gets back their character from the last save as {made.InstanceId}, with {count} items in the bag");
 
@@ -113,37 +127,69 @@ internal static class KeptCharacters
     /// <summary>The friends with a character kept in the host's save, in the world or not.</summary>
     public static IReadOnlyCollection<string> KeptNames => CurrentBags()?.Originals.Keys.ToList() ?? new List<string>();
 
-    /// <summary>What is left in <paramref name="name"/>'s kept bag, each item with its place in the kept character.</summary>
-    public static IReadOnlyList<(int Index, ItemSave Item)> KeptBag(string name)
+    /// <summary>
+    /// What is left in <paramref name="name"/>'s kept bag: each item with its place in the kept character and how many
+    /// of it are still there.
+    /// </summary>
+    public static IReadOnlyList<(int Index, ItemSave Item, int Count)> KeptBag(string name)
     {
-        var left = new List<(int, ItemSave)>();
+        var left = new List<(int, ItemSave, int)>();
 
         if (CurrentBags() is not { } bags || bags.Character(name)?._ItemList_k__BackingField is not { } bag) return left;
 
         for (var i = 0; i < bag.Count; i++)
         {
-            if (bag[i] is { _ItemCount_k__BackingField: > 0 } item && !bags.Takes.IsTaken(name, i)) left.Add((i, item));
+            if (bag[i] is not { } item) continue;
+
+            var count = bags.Takes.Left(name, i, item._ItemCount_k__BackingField);
+
+            if (count > 0) left.Add((i, item, count));
         }
 
         return left;
     }
 
     /// <summary>
-    /// Moves the item at <paramref name="index"/> in <paramref name="name"/>'s kept bag into <paramref name="target"/>'s
-    /// bag, all of it or none. Null when it isn't there any more or doesn't fit.
+    /// Moves what is left of the item at <paramref name="index"/> in <paramref name="name"/>'s kept bag into
+    /// <paramref name="target"/>'s bag, as much as fits. Null when the item isn't there any more.
     /// </summary>
-    public static TakenItem? TakeKept(ItemManager items, string name, int index, long target)
+    public static KeptTake? TakeKept(ItemManager items, string name, int index, long target)
     {
-        if (CurrentBags() is not { } bags || bags.Takes.IsTaken(name, index)) return null;
+        if (CurrentBags() is not { } bags) return null;
         if (bags.Character(name)?._ItemList_k__BackingField is not { } bag || index < 0 || index >= bag.Count) return null;
-        if (bag[index] is not { _ItemCount_k__BackingField: > 0 } item || !AddWherever(items, target, item)) return null;
+        if (bag[index] is not { } item) return null;
 
-        var taken = new TakenItem(item._ItemConfigId_k__BackingField, item._ItemCount_k__BackingField);
+        var config = item._ItemConfigId_k__BackingField;
+        var wanted = bags.Takes.Left(name, index, item._ItemCount_k__BackingField);
 
-        bags.Takes.Take(name, index);
-        bags.Unsaved.Add(name, new[] { taken });
+        if (wanted <= 0) return null;
 
-        return taken;
+        // The game's add can put some in and still say none went in, so the bag is counted before and after.
+        var before = CountIn(items, target, config);
+        var isAdded = AddWherever(items, target, item, wanted);
+        var moved = BagTakes.Landed(isAdded, before, CountIn(items, target, config), wanted);
+
+        if (moved > 0)
+        {
+            bags.Takes.Take(name, index, moved);
+            bags.Unsaved.Add(name, new[] { new TakenItem(config, moved) });
+        }
+
+        return new KeptTake(config, moved, wanted);
+    }
+
+    /// <summary>How many of item <paramref name="config"/> are in <paramref name="owner"/>'s bag.</summary>
+    private static int CountIn(ItemManager items, long owner, int config)
+    {
+        var count = 0;
+        var list = items.GetItemDataList(owner);
+
+        for (var i = 0; list != null && i < list.Count; i++)
+        {
+            if (list[i] is { } item && item.ItemConfigId == config) count += item.ItemCount;
+        }
+
+        return count;
     }
 
     /// <summary>Notes items taken from <paramref name="name"/> while they weren't playing, for the next time they join.</summary>
@@ -192,8 +238,9 @@ internal static class KeptCharacters
         {
             if (HostFile(gameSave) is not { } file) return;
 
+            var stamp = StampOf(gameSave);
             var names = Bodies.Names;
-            var bags = _bags is { } current && current.IsFor(Game.WorldPointer, Saves.TitleOpenedAt, file) ? current : null;
+            var bags = _bags is { } current && current.IsFor(Game.WorldPointer, Saves.TitleOpenedAt, file, stamp) ? current : null;
 
             if (names.Count == 0 && bags == null) return;
             if (__instance._AgentManager is not { } agents || __instance._ItemManager is not { } items) return;
@@ -205,10 +252,20 @@ internal static class KeptCharacters
                 if (Snapshot(agents, items, id) is { } character) inWorld[name] = character;
             }
 
-            var kept = new Dictionary<string, byte[]>(Read(file.Friends)?.For(file.Run) ?? new Dictionary<string, byte[]>(), StringComparer.Ordinal);
+            var kept = new Dictionary<string, byte[]>(Read(file.Friends)?.For(file.Run, stamp) ?? new Dictionary<string, byte[]>(), StringComparer.Ordinal);
             var emptied = bags == null ? 0 : LeaveOutTaken(bags, kept, inWorld);
 
-            if (inWorld.Count > 0 || emptied > 0) Write(file.Friends, new Kept(file.Run, KeptFriends.Merge(kept, inWorld)));
+            if (inWorld.Count > 0 || emptied > 0)
+            {
+                // The save is written after this hook, so the new stamp goes into it and both match. When the game goes
+                // back to an earlier day, that day's save has an older stamp, and this file no longer counts for it.
+                var next = NewStamp(gameSave, stamp);
+
+                Write(file.Friends, new Kept(file.Run, next, KeptFriends.Merge(kept, inWorld)));
+
+                if (bags != null) bags.Stamp = next;
+            }
+
             if (bags != null) SaveNotes(bags);
         }
         catch (Exception ex)
@@ -238,6 +295,41 @@ internal static class KeptCharacters
         }
     }
 
+    /// <summary>Notes the source save's file name, since the game renames the save it is given to the new one's.</summary>
+    private static void NoteForkSource(GameSaveData __0, out string? __state) => __state = __0?.FileName;
+
+    /// <summary>
+    /// After the game made a new save from the host's one at an ending, gives the new save a copy of the friends' file
+    /// and the notes file, so friends find their characters there too. The stamp in the save is copied with it.
+    /// </summary>
+    private static void KeepWithFork(GameSaveData __0, string? __state)
+    {
+        try
+        {
+            var made = __0?.FileName;
+
+            if (string.IsNullOrEmpty(__state) || string.IsNullOrEmpty(made) || made == __state || __state == Saves.JoinedFile) return;
+
+            var from = TemporaryFile.GetFilePath(__state);
+            var to = TemporaryFile.GetFilePath(made);
+
+            // The game gives up without writing the new save in some cases, and then there is nothing to copy to.
+            if (!TemporaryFile.IsFileExists(to)) return;
+
+            CopyIfThere(from + FriendsExtension, to + FriendsExtension);
+            CopyIfThere(from + TakenExtension, to + TakenExtension);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(Forking, ex);
+        }
+    }
+
+    private static void CopyIfThere(string from, string to)
+    {
+        if (File.Exists(from)) File.Copy(from, to, overwrite: true);
+    }
+
     private static void ForgetBags() => _bags = null;
 
     // ---- Helpers ----
@@ -259,19 +351,26 @@ internal static class KeptCharacters
         private readonly double _titleOpenedAt;
         private readonly Dictionary<string, AgentSave> _characters = new(StringComparer.Ordinal);
 
-        public WorldBags(IntPtr world, double titleOpenedAt, SaveFile file)
+        public WorldBags(IntPtr world, double titleOpenedAt, SaveFile file, int stamp)
         {
             _world = world;
             _titleOpenedAt = titleOpenedAt;
             File = file;
+            Stamp = stamp;
             Unsaved = new TakenNotes(file.Run);
 
             // Read once, before anything is taken: every take counts places in these copies, and every save takes the
             // same places out of them again, so the file changing under them never moves an item.
-            Originals = Read(file.Friends)?.For(file.Run) ?? new Dictionary<string, byte[]>();
+            Originals = Read(file.Friends)?.For(file.Run, stamp) ?? new Dictionary<string, byte[]>();
         }
 
         public SaveFile File { get; }
+
+        /// <summary>
+        /// The stamp the loaded save has now. A save here moves it on. When the game goes back to an earlier day in the
+        /// same world, the stamp goes back too, so these bags no longer count.
+        /// </summary>
+        public int Stamp { get; set; }
 
         public IReadOnlyDictionary<string, byte[]> Originals { get; }
 
@@ -279,7 +378,8 @@ internal static class KeptCharacters
 
         public TakenNotes Unsaved { get; }
 
-        public bool IsFor(IntPtr world, double titleOpenedAt, SaveFile file) => world == _world && titleOpenedAt == _titleOpenedAt && file == File;
+        public bool IsFor(IntPtr world, double titleOpenedAt, SaveFile file, int stamp) =>
+            world == _world && titleOpenedAt == _titleOpenedAt && file == File && stamp == Stamp;
 
         /// <summary>The kept character for <paramref name="name"/> as the file had it, read the first time it is asked for.</summary>
         public AgentSave? Character(string name)
@@ -295,11 +395,35 @@ internal static class KeptCharacters
     private static WorldBags? CurrentBags()
     {
         var world = Game.WorldPointer;
+        var save = GameSingleton.Existing<GameSaveManager>()?.GetGameSave();
 
-        if (world == IntPtr.Zero || HostFile(GameSingleton.Existing<GameSaveManager>()?.GetGameSave()) is not { } file) return null;
-        if (_bags is { } bags && bags.IsFor(world, Saves.TitleOpenedAt, file)) return bags;
+        if (world == IntPtr.Zero || HostFile(save) is not { } file) return null;
 
-        return _bags = new WorldBags(world, Saves.TitleOpenedAt, file);
+        var stamp = StampOf(save);
+
+        if (_bags is { } bags && bags.IsFor(world, Saves.TitleOpenedAt, file, stamp)) return bags;
+
+        return _bags = new WorldBags(world, Saves.TitleOpenedAt, file, stamp);
+    }
+
+    /// <summary>
+    /// The stamp in <paramref name="save"/>, which matches the stamp in the friends' file written with it. A save from
+    /// before stamps, or one without its run data, has none.
+    /// </summary>
+    private static int StampOf(GameSaveData? save) =>
+        save?.CurSave?.GameCounterDict is { } counters && counters.ContainsKey(StampKey) ? counters[StampKey] : KeptFriends.NoStamp;
+
+    /// <summary>Puts a new stamp in <paramref name="save"/>, different from <paramref name="last"/>, and gives it.</summary>
+    private static int NewStamp(GameSaveData save, int last)
+    {
+        if (save.CurSave is not { } run) return KeptFriends.NoStamp;
+
+        var counters = run.GameCounterDict ??= new GameCounters();
+        var stamp = KeptFriends.NextStamp(last, () => System.Random.Shared.Next());
+
+        counters[StampKey] = stamp;
+
+        return stamp;
     }
 
     /// <summary>
@@ -312,9 +436,7 @@ internal static class KeptCharacters
 
         foreach (var (name, original) in bags.Originals)
         {
-            var taken = bags.Takes.Taken(name);
-
-            if (taken.Count == 0 || inWorld.ContainsKey(name) || Without(original, taken) is not { } left) continue;
+            if (!bags.Takes.HasTaken(name) || inWorld.ContainsKey(name) || Without(original, bags.Takes, name) is not { } left) continue;
 
             kept[name] = left;
             emptied++;
@@ -323,12 +445,26 @@ internal static class KeptCharacters
         return emptied;
     }
 
-    /// <summary>A copy of a kept character with the items at <paramref name="taken"/> gone from its bag.</summary>
-    private static byte[]? Without(byte[] original, IReadOnlySet<int> taken)
+    /// <summary>
+    /// A copy of a kept character with what was taken gone from its bag: an item taken whole is removed, and one taken
+    /// in part keeps what is left.
+    /// </summary>
+    private static byte[]? Without(byte[] original, BagTakes takes, string name)
     {
         if (Deserialize(original) is not { _ItemList_k__BackingField: { } bag } save) return null;
 
-        foreach (var index in taken.Where(index => index < bag.Count).OrderByDescending(index => index)) bag.RemoveAt(index);
+        // From the end, so removing an item doesn't move the ones still to check.
+        for (var i = bag.Count - 1; i >= 0; i--)
+        {
+            if (bag[i] is not { } item) continue;
+
+            var left = takes.Left(name, i, item._ItemCount_k__BackingField);
+
+            if (left == item._ItemCount_k__BackingField) continue;
+
+            if (left == 0) bag.RemoveAt(i);
+            else item._ItemCount_k__BackingField = left;
+        }
 
         var bytes = MemoryPackToolsExpand.SerializeObject<AgentSave>(save);
 
@@ -393,10 +529,10 @@ internal static class KeptCharacters
     }
 
     /// <summary>
-    /// Puts a saved bag back the way the game does when it loads a save, less the places in <paramref name="taken"/>.
-    /// Gives how many items went in.
+    /// Puts a saved bag back the way the game does when it loads a save, less what the host took from it. Gives how
+    /// many items went in.
     /// </summary>
-    private static int AddBag(ItemManager items, long owner, AgentSave save, IReadOnlySet<int> taken)
+    private static int AddBag(ItemManager items, long owner, AgentSave save, BagTakes takes, string name)
     {
         if (save._ItemList_k__BackingField is not { } bag) return 0;
 
@@ -404,7 +540,11 @@ internal static class KeptCharacters
 
         for (var i = 0; i < bag.Count; i++)
         {
-            if (!taken.Contains(i) && bag[i] is { _ItemCount_k__BackingField: > 0 } item && Add(items, owner, item)) added++;
+            if (bag[i] is not { } item) continue;
+
+            var count = takes.Left(name, i, item._ItemCount_k__BackingField);
+
+            if (count > 0 && Add(items, owner, item, count)) added++;
         }
 
         items.SyncSingleBag(owner);
@@ -412,13 +552,13 @@ internal static class KeptCharacters
         return added;
     }
 
-    private static bool Add(ItemManager items, long owner, ItemSave item)
+    private static bool Add(ItemManager items, long owner, ItemSave item, int count)
     {
         if (item._BagPos_k__BackingField is not { Length: >= 2 } spot) return false;
 
         var scale = item._TimeScale_k__BackingField > 0 ? item._TimeScale_k__BackingField : 1f;
         var timeLeft = scale == 1f ? item._TimeLeft_k__BackingField : Mathf.RoundToInt(item._TimeLeft_k__BackingField / scale);
-        var added = items.AddItem(owner, item._ItemConfigId_k__BackingField, item._ItemCount_k__BackingField, item._StartTime_k__BackingField, timeLeft,
+        var added = items.AddItem(owner, item._ItemConfigId_k__BackingField, count, item._StartTime_k__BackingField, timeLeft,
             new Vector2Int(spot[0], spot[1]), useTimes: item._UseTimes_k__BackingField, skipBagPos: false, timeScale: scale,
             instanceVD: item._InstanceVD_k__BackingField, instanceEffectEnd: item._InstanceEffectEnd_k__BackingField,
             maxUseTimes: item._MaxUseTimes_k__BackingField, instanceBurnValue: item._InstanceBurnValue_k__BackingField,
@@ -432,13 +572,17 @@ internal static class KeptCharacters
         return true;
     }
 
-    /// <summary>Adds a saved item to any free spot in <paramref name="owner"/>'s bag, the whole stack or nothing.</summary>
-    private static bool AddWherever(ItemManager items, long owner, ItemSave item)
+    /// <summary>
+    /// Adds <paramref name="count"/> of a saved item to <paramref name="owner"/>'s bag, on stacks already there or in
+    /// free spots. True when all of it went in. False can still mean some went in: the game keeps what it put on
+    /// stacks and in earlier spots when the rest has nowhere to go.
+    /// </summary>
+    private static bool AddWherever(ItemManager items, long owner, ItemSave item, int count)
     {
         var scale = item._TimeScale_k__BackingField > 0 ? item._TimeScale_k__BackingField : 1f;
         var timeLeft = scale == 1f ? item._TimeLeft_k__BackingField : Mathf.RoundToInt(item._TimeLeft_k__BackingField / scale);
 
-        return items.TryAddItemToBag(owner, item._ItemConfigId_k__BackingField, item._ItemCount_k__BackingField, item._StartTime_k__BackingField, timeLeft,
+        return items.TryAddItemToBag(owner, item._ItemConfigId_k__BackingField, count, item._StartTime_k__BackingField, timeLeft,
             item._UseTimes_k__BackingField, scale, null, item._MaxUseTimes_k__BackingField, item._InstanceVD_k__BackingField,
             item._InstanceEffectEnd_k__BackingField, item._OriginalTimeLeft_k__BackingField, item._InstanceBurnValue_k__BackingField,
             item._Polluted_k__BackingField, item._IsMapPreset_k__BackingField, item._NoPackage_k__BackingField, false, item._InstanceWeight_k__BackingField);

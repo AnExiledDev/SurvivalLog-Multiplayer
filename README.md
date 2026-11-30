@@ -89,7 +89,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 
 ## Uninstall
 
-Delete `Multiplayer.dll` from the `BepInEx\plugins` folder. Your save stays as it is. Friends' characters and their bags are kept in a file next to the save, with the same name plus `.friends`. The game doesn't read it, so you can delete it or leave it. A file ending in `.friends.bad` is a copy the mod kept of a `.friends` file it couldn't read, and you can delete it too. The hosts you joined lately are in `BepInEx\config\multiplayer-recent.txt`, which you can delete too.
+Delete `Multiplayer.dll` from the `BepInEx\plugins` folder. Your save stays as it is. Friends' characters and their bags are kept in a file next to the save, with the same name plus `.friends`. The game doesn't read it, so you can delete it or leave it. A file ending in `.friends.bad` is a copy the mod kept of a `.friends` file it couldn't read, and you can delete it too. A file with the save's name plus `.taken` lists what you took from friends' bags while they were away, so they can be told when they join. You can delete that one as well. The hosts you joined lately are in `BepInEx\config\multiplayer-recent.txt`, which you can delete too.
 
 ## For mod makers
 

@@ -22,7 +22,6 @@ internal sealed partial class Session : IWindowOwner
     private const int LongestPassword = 64;
     private const double FriendsEvery = 1;
     private const double ProgressEvery = 0.5;
-    private const double ForgetEvery = 1;
 
     // How long hosting waits for a new run after the last one closed, and how long a friend waits to follow the host.
     private const double LongestMove = 300;
@@ -51,14 +50,13 @@ internal sealed partial class Session : IWindowOwner
     private readonly Failures _hostGameFailures;
     private readonly Failures _friendGameFailures;
     private readonly Failures _windowFailures;
+    private readonly CopyCleanup _copyCleanup;
     private Hosted? _hosted;
     private Joined? _joined;
     private Following? _following;
     private ClosingCopy? _closingCopy;
     private IntPtr _leftWorld;
     private bool? _ranInBackground;
-    private bool _isForgetDue = true;
-    private double _nextForget;
     private ulong? _launchHost;
     private bool _isWatchingHosts;
     private bool _hasAskedSkin;
@@ -80,6 +78,7 @@ internal sealed partial class Session : IWindowOwner
         _hostGameFailures = new Failures(log);
         _friendGameFailures = new Failures(log);
         _windowFailures = new Failures(log);
+        _copyCleanup = new CopyCleanup(log);
         _steps = new[]
         {
             new FrameStep("point the camera at the player", Game.Tick, log),
@@ -184,7 +183,7 @@ internal sealed partial class Session : IWindowOwner
 
         if (_following != null) Follow(_following, now);
 
-        if (_isForgetDue && now >= _nextForget) ForgetHostSave(now);
+        if (_copyCleanup.IsTime(now)) ForgetHostSave(now);
     }
 
     /// <summary>Reads the Steam hosts list only while the window shows it, and shows the internet address once it arrives.</summary>
@@ -254,6 +253,8 @@ internal sealed partial class Session : IWindowOwner
         }
 
         _hosted = new Hosted(lan, steam?.Me ?? 0, run, game);
+        _hostGameFailures.Reset();
+        ResetStepFailures();
         _lanAddresses = null;
         _players.Host(run.Session);
         _toldFriends.Clear();
@@ -559,7 +560,9 @@ internal sealed partial class Session : IWindowOwner
         game.Attach(session, _players);
         _joined = new Joined(target, password, lan, new Visiting(link, session), game) { Name = hello.Name, RejoinUntil = rejoinUntil };
         _joinError = null;
-        _isForgetDue = false;
+        _copyCleanup.Stop();
+        _friendGameFailures.Reset();
+        ResetStepFailures();
         _closingCopy = null;
         BagWindows.LogAgain();
         KeepRunningInBackground();
@@ -709,7 +712,7 @@ internal sealed partial class Session : IWindowOwner
     private void EndJoin(Joined joined, FriendSession session, double now)
     {
         _joined = null;
-        _isForgetDue = true;
+        _copyCleanup.Start();
         _players.StopJoining();
         _plates.Clear();
         SkinSwap.Clear();
@@ -848,7 +851,7 @@ internal sealed partial class Session : IWindowOwner
         return Cut(name, LongestName);
     }
 
-    private static string Cut(string text, int most) => text.Length > most ? text.Substring(0, most) : text;
+    private static string Cut(string text, int most) => ShortText.Cut(text, most);
 
     // ---- Following the host ----
 
@@ -982,18 +985,18 @@ internal sealed partial class Session : IWindowOwner
     /// <summary>The copy of the host's save goes once the friend is back at the title, and once at startup in case a crash left one.</summary>
     private void ForgetHostSave(double now)
     {
-        _nextForget = now + ForgetEvery;
-
-        if (Game.IsInRun || _leftWorld != IntPtr.Zero || _closingCopy != null) return;
+        if (Game.IsInRun || _leftWorld != IntPtr.Zero || _closingCopy != null)
+        {
+            _copyCleanup.Wait(now);
+            return;
+        }
 
         var problem = Saves.ForgetHostSave();
 
         // The save manager loads a moment after the mod does.
-        if (problem == Saves.NoManager) return;
-
-        _isForgetDue = false;
-
-        if (problem != null) _log($"Couldn't delete the copy of the host's save: {problem}");
+        if (problem == Saves.NoManager) _copyCleanup.Wait(now);
+        else if (problem == null) _copyCleanup.Deleted();
+        else _copyCleanup.Failed(problem, now);
     }
 
     /// <summary>
@@ -1149,6 +1152,12 @@ internal sealed partial class Session : IWindowOwner
         }
     }
 
+    // A new session logs its first failure of each kind again, so a new bug isn't hidden behind the count of an old one.
+    private void ResetStepFailures()
+    {
+        foreach (var step in _steps) step.ResetFailures();
+    }
+
     /// <summary>One part of <see cref="Frame"/>, with a guard of its own.</summary>
     private sealed class FrameStep
     {
@@ -1174,5 +1183,7 @@ internal sealed partial class Session : IWindowOwner
                 _failures.Note(_doing, ex);
             }
         }
+
+        public void ResetFailures() => _failures.Reset();
     }
 }

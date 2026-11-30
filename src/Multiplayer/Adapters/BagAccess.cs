@@ -108,9 +108,11 @@ internal sealed class BagAccess
 
     private static BagTake TakeKept(ItemManager items, string name, int index, long target)
     {
-        var taken = KeptCharacters.TakeKept(items, name, index, target);
+        if (KeptCharacters.TakeKept(items, name, index, target) is not { } take) return Missed(Gone);
+        if (take.Moved == 0) return Missed(Problem(NoRoom));
 
-        return taken is { } item ? new BagTake(new[] { item }, null, null) : Missed(Text.T("There's no room for it there.", "那里放不下。"));
+        // Only part fitting counts as a problem, so taking everything stops here.
+        return new BagTake(new[] { new TakenItem(take.Config, take.Moved) }, null, take.Moved < take.Wanted ? Problem(NoRoom) : null);
     }
 
     private static int LeftIn(ItemManager items, long itemId, long owner) =>
@@ -141,7 +143,7 @@ internal sealed class BagAccess
         }
         else
         {
-            foreach (var (index, item) in KeptCharacters.KeptBag(friend.Name)) rows.Add(Row(new BagItem.Kept(index), item._ItemConfigId_k__BackingField, item._ItemCount_k__BackingField, config));
+            foreach (var (index, item, count) in KeptCharacters.KeptBag(friend.Name)) rows.Add(Row(new BagItem.Kept(index), item._ItemConfigId_k__BackingField, count, config));
         }
 
         return rows.OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).ThenByDescending(row => row.Count).ToList();

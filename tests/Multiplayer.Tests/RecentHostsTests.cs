@@ -68,6 +68,18 @@ public class RecentHostsTests
         Assert.Equal(new[] { new RecentHost("1.1.1.1:27960", "Ann"), new RecentHost("2.2.2.2:27960", "") }, hosts);
     }
 
+    // Two copies of the game on one PC: the other copy wrote Bo's host since this one read the file. Adding Ann's host
+    // to the file as it is now keeps Bo's.
+    [Fact]
+    public void Adding_to_the_file_another_copy_wrote_keeps_its_hosts()
+    {
+        var written = RecentHosts.Encode(new[] { new RecentHost("2.2.2.2:27960", "Bo"), new RecentHost("1.1.1.1:27960", "Ann") });
+
+        var added = RecentHosts.Add(RecentHosts.Decode(written), new RecentHost("3.3.3.3:27960", "Cy"));
+
+        Assert.Equal(new[] { "3.3.3.3:27960", "2.2.2.2:27960", "1.1.1.1:27960" }, added.Select(host => host.Address));
+    }
+
     [Fact]
     public void A_host_joined_over_Steam_knows_its_Steam_id()
     {

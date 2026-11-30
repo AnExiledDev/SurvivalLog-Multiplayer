@@ -18,12 +18,15 @@ public abstract record InWorld
 
 /// <summary>
 /// Friends' characters from one run of a save, by the name each friend joins with. The run is the save's count of
-/// restarts, so characters from an earlier run never come back in a new one.
+/// restarts, so characters from an earlier run never come back in a new one. The stamp is a number put in the save
+/// each time this file is written, so a save the game rolled back to an older day, which has an older stamp, doesn't
+/// pick up characters saved on a later day.
 /// </summary>
-public sealed record Kept(int Run, IReadOnlyDictionary<string, byte[]> Characters)
+public sealed record Kept(int Run, int Stamp, IReadOnlyDictionary<string, byte[]> Characters)
 {
-    /// <summary>The characters kept for <paramref name="run"/>, or none when they belong to another run.</summary>
-    public IReadOnlyDictionary<string, byte[]> For(int run) => run == Run ? Characters : new Dictionary<string, byte[]>();
+    /// <summary>The characters kept for <paramref name="run"/> and <paramref name="stamp"/>, or none when they belong to another save.</summary>
+    public IReadOnlyDictionary<string, byte[]> For(int run, int stamp) =>
+        run == Run && stamp == Stamp ? Characters : new Dictionary<string, byte[]>();
 }
 
 /// <summary>
@@ -32,7 +35,23 @@ public sealed record Kept(int Run, IReadOnlyDictionary<string, byte[]> Character
 /// </summary>
 public static class KeptFriends
 {
-    private const byte Version = 1;
+    // Version 1 had no stamp. It reads as NoStamp, which is what a save that never had one gives, so files from before
+    // the stamp still match their save.
+    private const byte NoStampVersion = 1;
+    private const byte Version = 2;
+
+    /// <summary>The stamp of a save this mod never stamped, and of a file written before stamps.</summary>
+    public const int NoStamp = 0;
+
+    /// <summary>A new stamp from <paramref name="random"/> that is neither <see cref="NoStamp"/> nor <paramref name="last"/>.</summary>
+    public static int NextStamp(int last, Func<int> random)
+    {
+        var stamp = random();
+
+        while (stamp == NoStamp || stamp == last) stamp = random();
+
+        return stamp;
+    }
 
     public static byte[] Encode(Kept kept)
     {
@@ -40,6 +59,7 @@ public static class KeptFriends
 
         wire.Byte(Version);
         wire.VarInt(kept.Run);
+        wire.VarInt(kept.Stamp);
         wire.VarUInt((ulong)kept.Characters.Count);
 
         // Sorted, so the same characters always give the same file.
@@ -59,11 +79,14 @@ public static class KeptFriends
         {
             var wire = new WireReader(bytes);
 
-            if (wire.Byte() != Version) return null;
+            var version = wire.Byte();
+
+            if (version is not (NoStampVersion or Version)) return null;
 
             var run = wire.VarInt();
+            var stamp = version == Version ? wire.VarInt() : NoStamp;
 
-            if (run is < int.MinValue or > int.MaxValue) return null;
+            if (run is < int.MinValue or > int.MaxValue || stamp is < int.MinValue or > int.MaxValue) return null;
 
             var count = wire.Items(leastBytes: 2);
             var characters = new Dictionary<string, byte[]>(count, StringComparer.Ordinal);
@@ -75,7 +98,7 @@ public static class KeptFriends
                 characters[name] = wire.Bytes();
             }
 
-            return wire.IsAtEnd ? new Kept((int)run, characters) : null;
+            return wire.IsAtEnd ? new Kept((int)run, (int)stamp, characters) : null;
         }
         catch (WireException)
         {
