@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 
@@ -52,9 +53,21 @@ public sealed class HostAnswers
 /// </summary>
 public sealed class FriendQuestions
 {
+    /// <summary>
+    /// How many questions the host's game runs for one friend in a frame. A friend with many boxes open can have hundreds,
+    /// and running them all every frame something goes out costs the host a frame. The rest wait for the next frames.
+    /// </summary>
+    public const int MostRunsPerFrame = 32;
+
+    private static readonly Comparison<AskedQuestion> LongestWaitingFirst = (a, b) =>
+        a.LastRun != b.LastRun ? a.LastRun.CompareTo(b.LastRun) : a.AskedAt.CompareTo(b.AskedAt);
+
     private readonly Newest<AskedQuestion> _asked = new(HostAnswers.MostQuestions);
     private readonly List<AskedQuestion> _all = new();
     private readonly List<AskedQuestion> _due = new();
+    private long _asks;
+    private long _runs;
+    private long _changedAt;
 
     /// <summary>
     /// Keeps the questions to answer. The friend sends one only when its copy has no answer for it, so a question
@@ -62,26 +75,33 @@ public sealed class FriendQuestions
     /// </summary>
     public void Ask(IReadOnlyList<BusCall> questions)
     {
-        foreach (var question in questions) _asked.Put(QuestionIds.Of(question), new AskedQuestion(question));
+        foreach (var question in questions) _asked.Put(QuestionIds.Of(question), new AskedQuestion(question, ++_asks));
     }
 
     /// <summary>
-    /// The questions to answer now. When something goes to the friend this frame, every one, since what changed on the
-    /// host can change any answer. Otherwise only those not answered yet. The list is reused on the next call.
+    /// The questions to answer now, at most <see cref="MostRunsPerFrame"/>. New ones come first. When something goes to
+    /// the friend, what changed on the host can change any answer, so every question runs again over the next frames,
+    /// the one run longest ago first. The list is reused on the next call.
     /// </summary>
     public IReadOnlyList<AskedQuestion> Due(bool isSending)
     {
+        // A question last run at or before this point may have an old answer. New ones have run 0, so they always qualify.
+        if (isSending) _changedAt = _runs;
+
         _all.Clear();
         _due.Clear();
         _asked.AddValuesTo(_all);
 
         foreach (var asked in _all)
         {
-            if (asked.IsTried && !isSending) continue;
-
-            asked.Tried();
-            _due.Add(asked);
+            if (asked.LastRun <= _changedAt) _due.Add(asked);
         }
+
+        _due.Sort(LongestWaitingFirst);
+
+        if (_due.Count > MostRunsPerFrame) _due.RemoveRange(MostRunsPerFrame, _due.Count - MostRunsPerFrame);
+
+        foreach (var asked in _due) asked.Ran(++_runs);
 
         return _due;
     }
@@ -94,14 +114,21 @@ public sealed class AskedQuestion
 {
     private string? _lastAnswer;
 
-    public AskedQuestion(BusCall question) => Question = question;
+    public AskedQuestion(BusCall question, long askedAt)
+    {
+        Question = question;
+        AskedAt = askedAt;
+    }
 
     public BusCall Question { get; }
 
-    /// <summary>Whether the host's game ran it since it was asked. One that gave no answer waits for the next send.</summary>
-    public bool IsTried { get; private set; }
+    /// <summary>The order the questions were asked in, so new ones run oldest first.</summary>
+    public long AskedAt { get; }
 
-    public void Tried() => IsTried = true;
+    /// <summary>When the host's game last ran it, counted in runs, or zero before the first. One that gave no answer waits for the next send.</summary>
+    public long LastRun { get; private set; }
+
+    public void Ran(long run) => LastRun = run;
 
     /// <summary>Remembers the host's answer. False when it matches the last one sent, which the friend already has.</summary>
     public bool Remember(IReadOnlyList<BusValue> answer)

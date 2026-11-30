@@ -24,13 +24,32 @@ internal static class ShowRelay
 {
     private const string SendingFailure = "sending what a character is doing";
 
+    private static readonly HostActionShows SentActions = new();
+    private static readonly FriendActionShows PlayedActions = new();
+    private static readonly FailureKinds FailureCounts = new();
+
     private static PatchKit? _hooks;
     private static int _depth;
     private static bool _isInLogicUpdate;
-    private static int _failures;
+    private static Action<ShowEvent>? _sink;
+    private static IntPtr _playedOn;
 
     /// <summary>Where the host's show calls go. Null while nobody needs them, which also skips the work of reading them.</summary>
-    public static Action<ShowEvent>? Sink { get; set; }
+    public static Action<ShowEvent>? Sink
+    {
+        get => _sink;
+        set
+        {
+            // Sending starts again: friends got no starts while it was off, and each failure is worth one log line again.
+            if (_sink == null && value != null)
+            {
+                SentActions.Clear();
+                FailureCounts.Reset();
+            }
+
+            _sink = value;
+        }
+    }
 
     public static int Hooked { get; private set; }
 
@@ -66,6 +85,13 @@ internal static class ShowRelay
 
         if (models == null || actions == null) return false;
 
+        // A new show manager means a new world here, so no action from before is still showing.
+        if (actions.Pointer != _playedOn)
+        {
+            PlayedActions.Clear();
+            _playedOn = actions.Pointer;
+        }
+
         switch (shown)
         {
             case MoveGear gear when Model(models, localId, gear.Agent) is { } model:
@@ -90,12 +116,13 @@ internal static class ShowRelay
 
             case StartAction start when Model(models, localId, start.Agent) is { } owner:
                 var target = start.Target is { } targetId ? Model(models, localId, targetId)?.InstanceId ?? 0 : 0;
+                var action = PlayedActions.Started(start.ActionId, NewShowId);
 
-                actions.PlayAction(owner.InstanceId, target, start.ConfigId, start.ActionId, Game.FacingOf(start.Spot), Game.SpotOf(start.Spot));
+                actions.PlayAction(owner.InstanceId, target, start.ConfigId, action, Game.FacingOf(start.Spot), Game.SpotOf(start.Spot));
                 return true;
 
-            case EndAction end:
-                actions.RemoveAction(end.ActionId);
+            case EndAction end when PlayedActions.Ended(end.ActionId) is { } played:
+                actions.RemoveAction(played);
                 return true;
 
             case BreakAction stop when Model(models, localId, stop.Agent) is { } owner:
@@ -109,6 +136,9 @@ internal static class ShowRelay
 
     private static AgentModel? Model(AgentModelManager models, Func<long, long?> localId, long hostId) =>
         localId(hostId) is { } local ? models.GetAgentModelByLogicInstanceId(local) : null;
+
+    /// <summary>A show id from the same counter the game's PlayAction uses, so it can't clash with one of the game's.</summary>
+    private static long NewShowId() => InstanceIdFactory.GenerateId(InstanceIdType.Default);
 
     private static void Hook(Type type, string method, Type[] parameters, string prefix)
     {
@@ -135,12 +165,17 @@ internal static class ShowRelay
         if (shown != null) Sink?.Invoke(shown);
     }
 
-    private static void Failed(Exception ex)
+    /// <summary>
+    /// Logs the first failure of each hook, then only every so often with a count, since the same one can repeat every
+    /// frame. Counting by hook keeps one that fails all the time from hiding a different one.
+    /// </summary>
+    private static void Failed(string hook, Exception ex)
     {
-        _failures++;
+        if (FailureCounts.Note(hook) is not { } count) return;
 
-        // One in the log is enough to see what broke; the same failure would repeat every frame.
-        if (_failures == 1) _hooks?.Fail(SendingFailure, ex);
+        var what = count == 1 ? $"{SendingFailure} ({hook})" : $"{SendingFailure} ({hook}, {count} times so far)";
+
+        _hooks?.Fail(what, ex);
     }
 
     private static long? LogicId(AgentModel? model) => model == null || model.logicInstanceId == 0 ? null : model.logicInstanceId;
@@ -175,7 +210,7 @@ internal static class ShowRelay
         }
         catch (Exception ex)
         {
-            Failed(ex);
+            Failed(nameof(BeforeMoveGear), ex);
         }
     }
 
@@ -189,7 +224,7 @@ internal static class ShowRelay
         }
         catch (Exception ex)
         {
-            Failed(ex);
+            Failed(nameof(BeforeTriggerAnimation), ex);
         }
     }
 
@@ -203,7 +238,7 @@ internal static class ShowRelay
         }
         catch (Exception ex)
         {
-            Failed(ex);
+            Failed(nameof(BeforeSetAnimation), ex);
         }
     }
 
@@ -213,11 +248,11 @@ internal static class ShowRelay
 
         try
         {
-            Send(LogicId(__instance) is { } agent ? new PlayState(agent, __0) : null);
+            Send(LogicId(__instance) is { } agent ? new PlayState(agent, __0 ?? "") : null);
         }
         catch (Exception ex)
         {
-            Failed(ex);
+            Failed(nameof(BeforePlayAnimation), ex);
         }
     }
 
@@ -231,7 +266,7 @@ internal static class ShowRelay
         }
         catch (Exception ex)
         {
-            Failed(ex);
+            Failed(nameof(BeforeRestoreIdle), ex);
         }
     }
 
@@ -241,25 +276,29 @@ internal static class ShowRelay
 
         try
         {
-            Send(LogicIdOfModel(__0) is { } agent ? new StartAction(agent, LogicIdOfModel(__1), __2, __3, PoseOf(__5, __4)) : null);
+            if (LogicIdOfModel(__0) is not { } agent) return;
+
+            Send(new StartAction(agent, LogicIdOfModel(__1), __2, __3, PoseOf(__5, __4)));
+            SentActions.Started(__3);
         }
         catch (Exception ex)
         {
-            Failed(ex);
+            Failed(nameof(BeforePlayAction), ex);
         }
     }
 
+    /// <summary>The game ends buffs through this call too, and friends never got those, so only ends of actions that went out are sent.</summary>
     private static void BeforeRemoveAction(long __0)
     {
         if (!ShouldSend(isLogicOnly: false)) return;
 
         try
         {
-            Send(new EndAction(__0));
+            if (SentActions.Ended(__0)) Send(new EndAction(__0));
         }
         catch (Exception ex)
         {
-            Failed(ex);
+            Failed(nameof(BeforeRemoveAction), ex);
         }
     }
 
@@ -269,11 +308,11 @@ internal static class ShowRelay
 
         try
         {
-            Send(LogicIdOfModel(__0) is { } agent ? new BreakAction(agent, __1) : null);
+            Send(LogicIdOfModel(__0) is { } agent ? new BreakAction(agent, __1 ?? "") : null);
         }
         catch (Exception ex)
         {
-            Failed(ex);
+            Failed(nameof(BeforeBreakShow), ex);
         }
     }
 }

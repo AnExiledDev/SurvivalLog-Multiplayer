@@ -135,4 +135,56 @@ public class GroundDiffTests
 
         Assert.All(GroundDiff.All(many), message => Assert.True(message.IsAll));
     }
+
+    [Fact]
+    public void A_look_at_one_picked_up_item_does_not_call_the_rest_gone()
+    {
+        // The host reads only the item a pickup named. Every other item is still there, just not read this time.
+        _diff.Since(new[] { Apple(40), Apple(41), Apple(42) });
+
+        var changes = Assert.Single(_diff.SinceNamed(new[] { 41L }, Array.Empty<GroundItem>()));
+
+        Assert.Equal(new[] { 41L }, changes.Gone);
+        Assert.Empty(changes.Lying);
+    }
+
+    [Fact]
+    public void A_look_at_one_partly_picked_up_item_sends_its_new_count()
+    {
+        _diff.Since(new[] { Apple(40), Apple(41, count: 5) });
+
+        var changes = Assert.Single(_diff.SinceNamed(new[] { 41L }, new[] { Apple(41, count: 4) }));
+
+        Assert.Equal(4, Assert.Single(changes.Lying).Count);
+        Assert.Empty(changes.Gone);
+    }
+
+    [Fact]
+    public void A_look_at_a_new_item_sends_it()
+    {
+        _diff.Since(new[] { Apple(40) });
+
+        var changes = Assert.Single(_diff.SinceNamed(new[] { 41L }, new[] { Apple(41) }));
+
+        Assert.Equal(41, Assert.Single(changes.Lying).Drop);
+    }
+
+    [Fact]
+    public void A_named_item_that_came_and_went_between_looks_is_not_sent()
+    {
+        // Friends never had it, so telling them it is gone is a wasted message.
+        _diff.Since(new[] { Apple(40) });
+
+        Assert.Empty(_diff.SinceNamed(new[] { 41L }, Array.Empty<GroundItem>()));
+    }
+
+    [Fact]
+    public void After_a_named_look_the_whole_ground_still_agrees_with_it()
+    {
+        // A later look at every item must not send again what a named look already sent.
+        _diff.Since(new[] { Apple(40), Apple(41, count: 5) });
+        _diff.SinceNamed(new[] { 40L, 41L }, new[] { Apple(41, count: 4) });
+
+        Assert.Empty(_diff.Since(new[] { Apple(41, count: 4) }));
+    }
 }

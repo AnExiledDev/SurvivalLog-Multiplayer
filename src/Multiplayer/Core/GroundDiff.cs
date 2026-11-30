@@ -26,10 +26,46 @@ public sealed class GroundDiff
     /// </summary>
     public List<GroundItems> Since(IReadOnlyList<GroundItem> lying)
     {
+        var changed = Changed(lying);
+
+        _gone.Clear();
+
+        foreach (var drop in _sent.Keys)
+        {
+            if (!_lying.Contains(drop)) _gone.Add(drop);
+        }
+
+        return Changes(changed);
+    }
+
+    /// <summary>
+    /// Like <see cref="Since"/>, but only for the items in <paramref name="named"/>, so the host reads just the items the
+    /// game's calls touched. <paramref name="lying"/> holds the named items still on the ground; a named one missing from
+    /// it is gone. Items not named are left as they were sent.
+    /// </summary>
+    public List<GroundItems> SinceNamed(IReadOnlyCollection<long> named, IReadOnlyList<GroundItem> lying)
+    {
+        var changed = Changed(lying);
+
+        _gone.Clear();
+
+        foreach (var drop in named)
+        {
+            if (!_lying.Contains(drop) && _sent.ContainsKey(drop)) _gone.Add(drop);
+        }
+
+        return Changes(changed);
+    }
+
+    /// <summary>Forgets what was sent, for a new run or when hosting stops.</summary>
+    public void Clear() => _sent.Clear();
+
+    /// <summary>The items in <paramref name="lying"/> that are new or look different, kept as sent. Fills <see cref="_lying"/> with their ids.</summary>
+    private List<GroundItem> Changed(IReadOnlyList<GroundItem> lying)
+    {
         var changed = new List<GroundItem>();
 
         _lying.Clear();
-        _gone.Clear();
 
         foreach (var item in lying)
         {
@@ -41,20 +77,18 @@ public sealed class GroundDiff
             changed.Add(item);
         }
 
-        foreach (var drop in _sent.Keys)
-        {
-            if (!_lying.Contains(drop)) _gone.Add(drop);
-        }
+        return changed;
+    }
 
+    /// <summary>Forgets the gone items and puts the changes in messages, or none when nothing changed.</summary>
+    private List<GroundItems> Changes(List<GroundItem> changed)
+    {
         foreach (var drop in _gone) _sent.Remove(drop);
 
         if (changed.Count == 0 && _gone.Count == 0) return new List<GroundItems>();
 
         return Messages(isAll: false, changed, _gone.ToArray());
     }
-
-    /// <summary>Forgets what was sent, for a new run or when hosting stops.</summary>
-    public void Clear() => _sent.Clear();
 
     /// <summary>The items split into messages of at most <see cref="MostPerMessage"/>. The gone ids are few bytes each, so they all go in the first.</summary>
     private static List<GroundItems> Messages(bool isAll, IReadOnlyList<GroundItem> lying, IReadOnlyList<long> gone)

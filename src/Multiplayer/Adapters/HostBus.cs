@@ -215,7 +215,7 @@ internal sealed unsafe class HostBus : IBusListener
     {
         try
         {
-            RunCall(body, asked.Question, (delegateClass, _) => BusTap.MakeCallback(delegateClass, answer => Answered(asked, outbox, answer)));
+            RunCall(body, asked.Question, (delegateClass, _) => BusTap.MakeQuestionCallback(delegateClass, answer => Answered(asked, outbox, answer)));
         }
         catch (Exception ex)
         {

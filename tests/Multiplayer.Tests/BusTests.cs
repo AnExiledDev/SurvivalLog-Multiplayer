@@ -116,6 +116,53 @@ public class BusTests
         Assert.Throws<WireException>(() => Decode(new byte[] { 1, 99 }));
     }
 
+    /// <summary>
+    /// A friend's bytes that say <paramref name="count"/> values follow, inside <paramref name="prefix"/>, then a megabyte of
+    /// a kind no value has, so reading stops at the first one.
+    /// </summary>
+    private static byte[] CountThatLies(byte[] prefix, ulong count)
+    {
+        var wire = new WireWriter();
+
+        foreach (var b in prefix) wire.Byte(b);
+
+        wire.VarUInt(count);
+
+        for (var i = 0; i < 1_000_000; i++) wire.Byte(0xFF);
+
+        return wire.ToArray();
+    }
+
+    /// <summary>What reading <paramref name="bytes"/> made, in bytes. A first read runs before, so one time setup isn't counted.</summary>
+    private static long BytesMadeReading(byte[] bytes)
+    {
+        Assert.Throws<WireException>(() => Decode(new byte[] { 1, 99 }));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Throws<WireException>(() => Decode(bytes));
+
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    [Fact]
+    public void A_count_that_lies_about_its_values_makes_only_a_small_list()
+    {
+        // Before the fix this made an 8 MB array for values that never came.
+        var made = BytesMadeReading(CountThatLies(Array.Empty<byte>(), 1_000_000));
+
+        Assert.True(made < 64 * 1024, $"reading made {made} bytes");
+    }
+
+    [Fact]
+    public void A_count_that_lies_about_its_dictionary_makes_only_a_small_list()
+    {
+        // One argument, a dictionary, that says it holds half a million pairs.
+        var made = BytesMadeReading(CountThatLies(new byte[] { 1, 6 }, 500_000));
+
+        Assert.True(made < 64 * 1024, $"reading made {made} bytes");
+    }
+
     [Fact]
     public void Values_cut_short_are_refused()
     {
@@ -154,7 +201,7 @@ public class BusTests
             new PairsValue(new[] { new BusPair(new IntValue(Agent), new IntValue(Agent)) }),
         };
 
-        var moved = BusWire.Translate(args, OtherCopy);
+        var moved = BusIds.Swap(args, OtherCopy);
 
         var other = Agent + 1000;
         Assert.Equal($"i{other},{{'who',i{other}}},[[i{other}]],<i{other}:i{other}>", Describe(moved));
@@ -165,7 +212,7 @@ public class BusTests
     {
         var args = new BusValue[] { new IntValue(5), new IntValue(-5), new IntValue(BusWire.FirstAgentId - 1) };
 
-        var moved = BusWire.Translate(args, id => id + 1);
+        var moved = BusIds.Swap(args, id => id + 1);
 
         Assert.Equal(Describe(args), Describe(moved));
     }
@@ -175,7 +222,7 @@ public class BusTests
     {
         var args = new BusValue[] { new IntValue(Agent + 1), new IntValue(Agent) };
 
-        var moved = BusWire.Translate(args, OtherCopy);
+        var moved = BusIds.Swap(args, OtherCopy);
 
         Assert.Equal($"i{Agent + 1},i{Agent + 1000}", Describe(moved));
     }
@@ -184,7 +231,7 @@ public class BusTests
     public void Events_with_no_agent_ids_are_not_copied()
     {
         // Most events name no agent, and copying each one every frame would only give the garbage collector work.
-        var moved = BusWire.Translate(EveryValue, OtherCopy);
+        var moved = BusIds.Swap(EveryValue, OtherCopy);
 
         Assert.Same(EveryValue, moved);
     }

@@ -132,7 +132,7 @@ public class BusQuestionsTests
     [Fact]
     public void Only_an_answer_that_changed_goes_to_the_friend_again()
     {
-        var asked = new AskedQuestion(QuickStore());
+        var asked = new AskedQuestion(QuickStore(), askedAt: 1);
 
         Assert.True(asked.Remember(Count(4)));
         Assert.False(asked.Remember(Count(4)));
@@ -158,9 +158,73 @@ public class BusQuestionsTests
 
         for (var box = 0; box <= HostAnswers.MostQuestions; box++) questions.Ask(new[] { QuickStore(box) });
 
-        var due = questions.Due(isSending: true);
-        Assert.Equal(HostAnswers.MostQuestions, due.Count);
-        Assert.DoesNotContain(due, asked => asked.Question.Entity == 0);
+        var run = BoxesRunOver(questions, HostAnswers.MostQuestions / FriendQuestions.MostRunsPerFrame + 1, isSending: false);
+        Assert.Equal(HostAnswers.MostQuestions, run.Distinct().Count());
+        Assert.DoesNotContain(0L, run);
+    }
+
+    [Fact]
+    public void A_friend_with_every_question_kept_costs_the_host_only_a_few_runs_a_frame()
+    {
+        // A friend with many boxes open, and screen events going out every frame.
+        var questions = new FriendQuestions();
+
+        for (var box = 1; box <= HostAnswers.MostQuestions; box++) questions.Ask(new[] { QuickStore(box) });
+
+        for (var frame = 0; frame < 20; frame++) Assert.True(questions.Due(isSending: true).Count <= FriendQuestions.MostRunsPerFrame);
+    }
+
+    [Fact]
+    public void Every_question_is_run_again_in_turn_while_events_keep_going_out()
+    {
+        var questions = new FriendQuestions();
+
+        for (var box = 1; box <= HostAnswers.MostQuestions; box++) questions.Ask(new[] { QuickStore(box) });
+
+        BoxesRunOver(questions, HostAnswers.MostQuestions / FriendQuestions.MostRunsPerFrame, isSending: false);
+
+        // Sending every frame must not keep running the same few and leave the rest with old answers.
+        var again = BoxesRunOver(questions, HostAnswers.MostQuestions / FriendQuestions.MostRunsPerFrame, isSending: true);
+
+        Assert.Equal(Enumerable.Range(1, HostAnswers.MostQuestions).Select(box => (long)box), again.Order());
+    }
+
+    [Fact]
+    public void A_new_question_runs_ahead_of_old_ones_waiting_to_run_again()
+    {
+        var questions = new FriendQuestions();
+
+        for (var box = 1; box <= HostAnswers.MostQuestions - 1; box++) questions.Ask(new[] { QuickStore(box) });
+
+        BoxesRunOver(questions, HostAnswers.MostQuestions / FriendQuestions.MostRunsPerFrame, isSending: false);
+        questions.Due(isSending: true);
+        questions.Ask(new[] { QuickStore(5000) });
+
+        Assert.Equal(5000L, questions.Due(isSending: false)[0].Question.Entity);
+    }
+
+    [Fact]
+    public void Questions_left_over_from_a_send_still_run_on_quiet_frames()
+    {
+        var questions = new FriendQuestions();
+
+        for (var box = 1; box <= 2 * FriendQuestions.MostRunsPerFrame; box++) questions.Ask(new[] { QuickStore(box) });
+
+        BoxesRunOver(questions, 2, isSending: false);
+        questions.Due(isSending: true);
+
+        Assert.Equal(FriendQuestions.MostRunsPerFrame, questions.Due(isSending: false).Count);
+        Assert.Empty(questions.Due(isSending: false));
+    }
+
+    /// <summary>The boxes of every question run over <paramref name="frames"/> frames.</summary>
+    private static List<long> BoxesRunOver(FriendQuestions questions, int frames, bool isSending)
+    {
+        var boxes = new List<long>();
+
+        for (var frame = 0; frame < frames; frame++) boxes.AddRange(questions.Due(isSending).Select(asked => asked.Question.Entity));
+
+        return boxes;
     }
 
     [Fact]

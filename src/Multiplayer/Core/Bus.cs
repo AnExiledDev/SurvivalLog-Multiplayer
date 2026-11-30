@@ -63,7 +63,7 @@ public sealed record BusEvent(BusSide Side, int Key, long Entity, IReadOnlyList<
 /// </summary>
 public sealed record BusCall(int Key, long Entity, string Listener, IReadOnlyList<BusValue> Args);
 
-/// <summary>How bus values are written, read, sized and given the other copy's agent ids.</summary>
+/// <summary>How bus values are written, read and sized.</summary>
 public static class BusWire
 {
     /// <summary>Values nest at most this deep; deeper ones are sent as null.</summary>
@@ -213,63 +213,6 @@ public static class BusWire
         return size;
     }
 
-    /// <summary>
-    /// Gives every agent id in <paramref name="value"/> the other copy's id for the same agent. <paramref name="other"/>
-    /// returns null for a number that isn't a known agent, which stays as it is. Returns the same value when nothing changed.
-    /// </summary>
-    public static BusValue Translate(BusValue value, Func<long, long?> other) => value switch
-    {
-        IntValue { Value: >= FirstAgentId } id when other(id.Value) is { } changed => new IntValue(changed),
-        FieldsValue fields when Translate(fields.Fields, other) is var changed && !ReferenceEquals(changed, fields.Fields) => new FieldsValue(changed),
-        ItemsValue items when Translate(items.Items, other) is var changed && !ReferenceEquals(changed, items.Items) => new ItemsValue(changed),
-        PairsValue pairs when TranslatePairs(pairs.Pairs, other) is var changed && !ReferenceEquals(changed, pairs.Pairs) => new PairsValue(changed),
-        _ => value,
-    };
-
-    public static IReadOnlyList<BusValue> Translate(IReadOnlyList<BusValue> values, Func<long, long?> other)
-    {
-        BusValue[]? changed = null;
-
-        for (var i = 0; i < values.Count; i++)
-        {
-            var value = Translate(values[i], other);
-
-            if (ReferenceEquals(value, values[i])) continue;
-
-            changed ??= Copy(values);
-            changed[i] = value;
-        }
-
-        return changed ?? values;
-    }
-
-    private static IReadOnlyList<BusPair> TranslatePairs(IReadOnlyList<BusPair> pairs, Func<long, long?> other)
-    {
-        BusPair[]? changed = null;
-
-        for (var i = 0; i < pairs.Count; i++)
-        {
-            var key = Translate(pairs[i].Key, other);
-            var value = Translate(pairs[i].Value, other);
-
-            if (ReferenceEquals(key, pairs[i].Key) && ReferenceEquals(value, pairs[i].Value)) continue;
-
-            changed ??= Copy(pairs);
-            changed[i] = new BusPair(key, value);
-        }
-
-        return changed ?? pairs;
-    }
-
-    private static T[] Copy<T>(IReadOnlyList<T> values)
-    {
-        var copy = new T[values.Count];
-
-        for (var i = 0; i < copy.Length; i++) copy[i] = values[i];
-
-        return copy;
-    }
-
     private static int SizeOf(IReadOnlyList<BusPair> pairs)
     {
         var size = 0;
@@ -292,9 +235,9 @@ public static class BusWire
 
         if (count == 0) return Array.Empty<BusValue>();
 
-        var values = new BusValue[count];
+        var values = new List<BusValue>(WireReader.Presize(count));
 
-        for (var i = 0; i < count; i++) values[i] = Read(wire, depth);
+        for (var i = 0; i < count; i++) values.Add(Read(wire, depth));
 
         return values;
     }
@@ -313,9 +256,9 @@ public static class BusWire
     private static IReadOnlyList<BusPair> ReadPairs(WireReader wire, int depth)
     {
         var count = wire.Items(LeastPairBytes);
-        var pairs = new BusPair[count];
+        var pairs = new List<BusPair>(WireReader.Presize(count));
 
-        for (var i = 0; i < count; i++) pairs[i] = new BusPair(Read(wire, depth), Read(wire, depth));
+        for (var i = 0; i < count; i++) pairs.Add(new BusPair(Read(wire, depth), Read(wire, depth)));
 
         return pairs;
     }

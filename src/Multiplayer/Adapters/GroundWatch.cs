@@ -20,7 +20,7 @@ internal static class GroundWatch
     private static readonly Failures ReadFailures = new(line => _log?.Invoke(line));
     private static Action<string>? _log;
     private static IntPtr _world;
-    private static bool _isChanged;
+    private static readonly TouchedDrops Touched = new();
 
     /// <summary>True once the diff holds the ground a friend got, so the changes after it are the ones every friend needs.</summary>
     private static bool _isFollowing;
@@ -35,21 +35,21 @@ internal static class GroundWatch
     {
         hooks.Patch(typeof(GroundWatch), typeof(DropItemShowManager), nameof(DropItemShowManager.OnSpawnDropItem),
             new[] { typeof(long), typeof(Vector3), typeof(float), typeof(int), typeof(int), typeof(Vector3) },
-            postfix: nameof(Changed), done: "hooked DropItemShowManager.OnSpawnDropItem", consequence: "items put down while friends play won't show on their copies");
+            postfix: nameof(TouchedDrop), done: "hooked DropItemShowManager.OnSpawnDropItem", consequence: "items put down while friends play won't show on their copies");
         hooks.Patch(typeof(GroundWatch), typeof(DropItemShowManager), nameof(DropItemShowManager.OnCollectDropItem), new[] { typeof(long) },
-            postfix: nameof(Changed), done: "hooked DropItemShowManager.OnCollectDropItem", consequence: "items picked up while friends play stay on their copies");
+            postfix: nameof(TouchedDrop), done: "hooked DropItemShowManager.OnCollectDropItem", consequence: "items picked up while friends play stay on their copies");
         hooks.Patch(typeof(GroundWatch), typeof(DropItemShowManager), nameof(DropItemShowManager.OnRotConvertDropItem),
             new[] { typeof(long), typeof(Vector3), typeof(float), typeof(int), typeof(int) },
-            postfix: nameof(Changed), done: "hooked DropItemShowManager.OnRotConvertDropItem", consequence: "items that rot on the ground stay fresh on friends' copies");
+            postfix: nameof(TouchedDrop), done: "hooked DropItemShowManager.OnRotConvertDropItem", consequence: "items that rot on the ground stay fresh on friends' copies");
         hooks.Patch(typeof(GroundWatch), typeof(DropItemShowManager), nameof(DropItemShowManager.OnRefreshDropItem),
             new[] { typeof(long), typeof(Vector3), typeof(float), typeof(int), typeof(int) },
-            postfix: nameof(Changed), done: "hooked DropItemShowManager.OnRefreshDropItem", consequence: "items the game puts down again may be missing on friends' copies");
+            postfix: nameof(TouchedDrop), done: "hooked DropItemShowManager.OnRefreshDropItem", consequence: "items the game puts down again may be missing on friends' copies");
         hooks.Patch(typeof(GroundWatch), typeof(DropItemManager), nameof(DropItemManager.TryPickupItem),
             new[] { typeof(long), typeof(long), typeof(int).MakeByRefType(), typeof(bool) },
-            postfix: nameof(Changed), done: "hooked DropItemManager.TryPickupItem", consequence: "a stack partly picked up keeps its old count on friends' copies");
+            postfix: nameof(TouchedDrop), done: "hooked DropItemManager.TryPickupItem", consequence: "a stack partly picked up keeps its old count on friends' copies");
         hooks.Patch(typeof(GroundWatch), typeof(ItemManager), nameof(ItemManager.TryAddGroundItemSplit),
             new[] { typeof(long), typeof(ItemData), typeof(long), typeof(int).MakeByRefType() },
-            postfix: nameof(Changed), done: "hooked ItemManager.TryAddGroundItemSplit", consequence: "a stack partly picked up keeps its old count on friends' copies");
+            postfix: nameof(TouchedSomewhere), done: "hooked ItemManager.TryAddGroundItemSplit", consequence: "a stack partly picked up keeps its old count on friends' copies");
     }
 
     /// <summary>Starts noticing changes in the run loaded now.</summary>
@@ -78,33 +78,28 @@ internal static class GroundWatch
             return;
         }
 
-        if (!_isChanged || !_isFollowing) return;
-
-        _isChanged = false;
+        if (!Touched.IsAny || !_isFollowing) return;
 
         try
         {
             if (Game.World?._DropItemManager is not { } drops) return;
 
-            var lying = Ground.Read(drops);
-
             if (_isResending)
             {
-                _isResending = false;
-                Diff.Clear();
-                Diff.Since(lying);
-
-                foreach (var all in GroundDiff.All(Ground.WithSaves(drops, lying))) session.WorldChanged(all);
-
+                Resend(session, drops);
                 return;
             }
 
-            foreach (var changes in Diff.Since(lying)) session.WorldChanged(changes with { Lying = Ground.WithSaves(drops, changes.Lying) });
+            foreach (var changes in ChangesSinceLastLook(drops)) session.WorldChanged(changes with { Lying = Ground.WithSaves(drops, changes.Lying) });
         }
         catch (Exception ex)
         {
             _isResending = true;
             SendFailures.Note("send the items on the ground to friends", ex);
+        }
+        finally
+        {
+            Touched.Clear();
         }
     }
 
@@ -137,17 +132,46 @@ internal static class GroundWatch
         }
     }
 
+    /// <summary>Reads only the items the game's calls touched, unless one of them could not say which.</summary>
+    private static List<GroundItems> ChangesSinceLastLook(DropItemManager drops)
+    {
+        if (Touched.IsEverything) return Diff.Since(Ground.Read(drops));
+
+        return Diff.SinceNamed(Touched.Named, Ground.Read(drops, Touched.Named));
+    }
+
+    private static void Resend(HostSession session, DropItemManager drops)
+    {
+        var lying = Ground.Read(drops);
+
+        _isResending = false;
+        Diff.Clear();
+        Diff.Since(lying);
+
+        foreach (var all in GroundDiff.All(Ground.WithSaves(drops, lying))) session.WorldChanged(all);
+    }
+
     private static bool IsWatching => _world != IntPtr.Zero && Game.WorldPointer == _world;
 
-    private static void Changed()
+    /// <summary>For the game's calls whose first value is the id of the ground item they changed.</summary>
+    private static void TouchedDrop(long __0)
     {
-        if (IsWatching) _isChanged = true;
+        if (IsWatching) Touched.Touched(__0);
+    }
+
+    /// <summary>
+    /// For splitting a stack on the ground, whose first value is the item's owner. That is likely the ground item, but
+    /// nothing here proves it, so the whole ground gets read.
+    /// </summary>
+    private static void TouchedSomewhere()
+    {
+        if (IsWatching) Touched.TouchedSomewhere();
     }
 
     private static void Forget()
     {
         Diff.Clear();
-        _isChanged = false;
+        Touched.Clear();
         _isFollowing = false;
         _isResending = false;
     }

@@ -309,8 +309,8 @@ public static class BusKeys
     };
 
     /// <summary>
-    /// Every key a screen raises that the game's logic listens to, from the game's code (build 21271), plus the dye
-    /// target the world view raises when the player picks one.
+    /// Every key a screen raises that the game's logic listens to, from the game's code (build 1.1.22055), plus the dye
+    /// target the world view raises when the player picks one and the Tab pick up list the hotkey manager raises.
     /// </summary>
     private static readonly HashSet<int> SentByScreens = new()
     {

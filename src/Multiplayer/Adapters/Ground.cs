@@ -6,6 +6,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Multiplayer.Core;
 using UnityEngine;
 using DropIds = Il2CppSystem.Collections.Generic.List<long>;
+using FreshIds = Il2CppSystem.Collections.Generic.HashSet<long>;
 
 namespace Multiplayer.Adapters;
 
@@ -22,16 +23,35 @@ internal static class Ground
 
         for (var i = 0; i < all.Count; i++)
         {
-            if (all[i] is not { } drop || drop.Item is not { } item) continue;
-
-            var at = drop.Position;
-            var id = drop.InstanceId;
-
-            lying.Add(new GroundItem(id, drop.MapConfigId, at.x, at.y, at.z, drop.RotationY, drop.IsWaveLoot,
-                IsNewLoot: fresh != null && fresh.Contains(id), item.ItemConfigId, item.ItemCount, Array.Empty<byte>()));
+            if (Of(all[i], fresh) is { } item) lying.Add(item);
         }
 
         return lying;
+    }
+
+    /// <summary>Like <see cref="Read"/>, for just the items in <paramref name="drops"/> that are still on the ground.</summary>
+    public static List<GroundItem> Read(DropItemManager manager, IReadOnlyCollection<long> drops)
+    {
+        var lying = new List<GroundItem>(drops.Count);
+        var fresh = manager._groundLootIds;
+
+        foreach (var id in drops)
+        {
+            if (Of(manager.FindDropItem(id), fresh) is { } item) lying.Add(item);
+        }
+
+        return lying;
+    }
+
+    private static GroundItem? Of(DropItem? drop, FreshIds? fresh)
+    {
+        if (drop?.Item is not { } item) return null;
+
+        var at = drop.Position;
+        var id = drop.InstanceId;
+
+        return new GroundItem(id, drop.MapConfigId, at.x, at.y, at.z, drop.RotationY, drop.IsWaveLoot,
+            IsNewLoot: fresh != null && fresh.Contains(id), item.ItemConfigId, item.ItemCount, Array.Empty<byte>());
     }
 
     /// <summary>The items with their saved copies filled in, leaving out any that went from the ground meanwhile.</summary>

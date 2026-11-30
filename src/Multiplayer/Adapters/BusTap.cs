@@ -25,10 +25,13 @@ internal enum ListenerSide
     Logic,
 }
 
-/// <summary>A listener's method: its argument types, and how the game hands each one over.</summary>
+/// <summary>
+/// A listener's method: its argument types, and how the game hands each one over. <c>PrintKinds</c> is <c>Kinds</c>
+/// with an enum as the number type under it, so an event with an enum argument can still be told apart from a repeat.
+/// </summary>
 internal sealed record ListenerMethod(
-    nint Method, string FullName, ListenerSide? Side, bool IsStatic, int[] Kinds, nint[] Types, bool[] IsByPointer, int[] Storage, int Floats,
-    bool HasCallback)
+    nint Method, string FullName, ListenerSide? Side, bool IsStatic, int[] Kinds, int[] PrintKinds, nint[] Types, bool[] IsByPointer, int[] Storage,
+    int Floats, bool HasCallback)
 {
     public int Count => Types.Length;
 }
@@ -98,7 +101,7 @@ internal readonly unsafe ref struct BusArgs
     {
         var data = DataOf(i);
 
-        return _method.Kinds[i] switch
+        return _method.PrintKinds[i] switch
         {
             TypeBoolean or TypeI1 or TypeU1 => *data,
             TypeChar or TypeI2 or TypeU2 => *(short*)data,
@@ -164,21 +167,27 @@ internal readonly unsafe ref struct BusArgs
 internal static unsafe class BusTap
 {
     private const string TappingFailure = "listening in on the game's events";
-    private const int MostLoggedFailures = 20;
     private const int FirstPrune = 256;
     private const int MostHeldOnStack = 64;
 
-    /// <summary>How many callbacks made by <see cref="MakeCallback"/> answer at once. A screen calls one back soon, so this is plenty.</summary>
+    /// <summary>How many callbacks of each kind answer at once. A screen calls one back soon, so this is plenty.</summary>
     private const int MostCallbacks = 256;
+
+    /// <summary>
+    /// Where the serials of question callbacks start. The host makes one for every question it runs, many a frame, so
+    /// they go round their own ring and can't push out a callback the game keeps from a friend's call.
+    /// </summary>
+    private const long FirstQuestionSerial = 1L << 40;
 
     private static readonly List<TappedListener?> Slots = new();
     private static readonly Stack<int> FreeSlots = new();
     private static readonly Dictionary<nint, int> SlotOfDelegate = new();
     private static readonly Dictionary<nint, ListenerMethod?> Methods = new();
     private static readonly Dictionary<nint, ListenerSide?> SideOfClass = new();
-    private static readonly Dictionary<int, long> RaiseOfKey = new();
+    private static readonly RaiseNumbers Raises = new();
     private static readonly HashSet<nint> StillRegistered = new();
     private static readonly CallbackProxy?[] Callbacks = new CallbackProxy?[MostCallbacks];
+    private static readonly CallbackProxy?[] QuestionCallbacks = new CallbackProxy?[MostCallbacks];
 
     private static PatchKit? _hooks;
     private static DelegateLayout? _layout;
@@ -188,10 +197,10 @@ internal static unsafe class BusTap
     private static bool? _isHooked;
     private static INativeDetour? _snapshotDetour;
     private static SnapshotOf? _snapshotOf;
-    private static long _raises;
     private static int _pruneAt = FirstPrune;
-    private static int _failures;
+    private static readonly FailureKinds FailureCounts = new();
     private static long _callbacksMade;
+    private static long _questionCallbacksMade;
 
     /// <summary>How many tapped listeners are running right now, one inside another.</summary>
     public static int Running { get; private set; }
@@ -274,7 +283,7 @@ internal static unsafe class BusTap
         _listener = listener;
         _wants = wants;
         _log = log;
-        _failures = 0;
+        FailureCounts.Reset();
 
         try
         {
@@ -305,8 +314,9 @@ internal static unsafe class BusTap
         Slots.Clear();
         FreeSlots.Clear();
         SlotOfDelegate.Clear();
-        RaiseOfKey.Clear();
+        Raises.Clear();
         Array.Clear(Callbacks);
+        Array.Clear(QuestionCallbacks);
         _listener = null;
         _wants = null;
         _pruneAt = FirstPrune;
@@ -314,14 +324,10 @@ internal static unsafe class BusTap
 
     /// <summary>
     /// A number for the event the listener is hearing now. Every listener of one global event gets the same number,
-    /// so the event can be sent once; each call of an entity's listener is its own event.
+    /// so the event can be sent once; each call of an entity's listener is its own event. Call it before the listener
+    /// runs, at the depth the game raised the event.
     /// </summary>
-    public static long RaiseOf(TappedListener listener)
-    {
-        if (listener.IsGlobal && RaiseOfKey.TryGetValue(listener.Key, out var raise)) return raise;
-
-        return ++_raises;
-    }
+    public static long RaiseOf(TappedListener listener) => Raises.Of(listener.Key, Running, listener.IsGlobal);
 
     /// <summary>Where every tapped call lands, from <see cref="BusStubs"/>. Nothing may escape back into the game.</summary>
     public static void Heard(nint slot, long* args, int count)
@@ -356,7 +362,14 @@ internal static unsafe class BusTap
     /// <see cref="Heard"/> can tell it from a tapped listener. It answers until <see cref="Stop"/>, or until
     /// <see cref="MostCallbacks"/> newer ones were made.
     /// </summary>
-    public static nint MakeCallback(nint delegateClass, Action<BusValue[]> answer)
+    public static nint MakeCallback(nint delegateClass, Action<BusValue[]> answer) => MakeCallback(delegateClass, answer, isForQuestion: false);
+
+    /// <summary>A callback as <see cref="MakeCallback(nint, Action{BusValue[]})"/>, for the host to run a friend's screen question.</summary>
+    public static nint MakeQuestionCallback(nint delegateClass, Action<BusValue[]> answer) => MakeCallback(delegateClass, answer, isForQuestion: true);
+
+    private static CallbackProxy?[] RingOf(long serial) => serial >= FirstQuestionSerial ? QuestionCallbacks : Callbacks;
+
+    private static nint MakeCallback(nint delegateClass, Action<BusValue[]> answer, bool isForQuestion)
     {
         if (_layout is not { } layout || delegateClass == 0) return 0;
 
@@ -369,9 +382,9 @@ internal static unsafe class BusTap
         if (made == 0) return 0;
 
         var stub = BusStubs.For(method.Count, method.Floats);
-        var serial = _callbacksMade++;
+        var serial = isForQuestion ? FirstQuestionSerial + _questionCallbacksMade++ : _callbacksMade++;
 
-        Callbacks[serial % MostCallbacks] = new CallbackProxy(serial, method, answer);
+        RingOf(serial)[serial % MostCallbacks] = new CallbackProxy(serial, method, answer);
 
         // The method pointer gets the stub too, so nothing that calls it directly lands on a null pointer.
         *(nint*)(made + layout.Pointer) = stub;
@@ -533,7 +546,7 @@ internal static unsafe class BusTap
 
     private static void Answer(long serial, long* args)
     {
-        if (Callbacks[serial % MostCallbacks] is not { } callback || callback.Serial != serial)
+        if (RingOf(serial)[serial % MostCallbacks] is not { } callback || callback.Serial != serial)
         {
             Failed("a callback the game kept longer than screen sharing does", null);
 
@@ -582,7 +595,7 @@ internal static unsafe class BusTap
         if (exception == 0) return true;
 
         // The listener itself failed. The game would have stopped the event there too, so logging it is enough.
-        Failed($"{callable.Method.FullName} failed: {new Il2CppSystem.Exception(exception).ToString()}", null);
+        Failed($"{callable.Method.FullName} failed", null, new Il2CppSystem.Exception(exception).ToString());
 
         return false;
     }
@@ -622,8 +635,7 @@ internal static unsafe class BusTap
     {
         if (_listener == null) return;
 
-        _raises++;
-        RaiseOfKey[key] = _raises;
+        Raises.Raised(key, Running);
     }
 
     private static void TapRegistered(EventDispatcher dispatcher)
@@ -658,7 +670,19 @@ internal static unsafe class BusTap
 
     private static void Tap(nint evt, int key, long entity, bool isGlobal)
     {
-        if (_layout is not { } layout || evt == 0 || SlotOfDelegate.ContainsKey(evt)) return;
+        if (_layout is not { } layout || evt == 0) return;
+
+        if (SlotOfDelegate.TryGetValue(evt, out var tapped))
+        {
+            // One delegate has one code field, so it can carry only one key.
+            if (Slots[tapped] is { } first && new ListenerRegistration(first.Key, first.Entity, first.IsGlobal).MovedTo(new ListenerRegistration(key, entity, isGlobal)) is { } moved)
+            {
+                Failed("a tapped listener added again for another event", null, moved);
+            }
+
+            return;
+        }
+
         if (CallableOf(evt) is not { } callable || callable.Method.Side is not { } side) return;
         if (_wants?.Invoke(key, side) != true) return;
 
@@ -762,6 +786,7 @@ internal static unsafe class BusTap
         if (il2cpp_type_get_type(il2cpp_method_get_return_type(method)) != TypeVoid) return null;
 
         var kinds = new int[count];
+        var printKinds = new int[count];
         var types = new nint[count];
         var isByPointer = new bool[count];
         var storage = new int[count];
@@ -782,6 +807,7 @@ internal static unsafe class BusTap
             var klass = il2cpp_class_from_type(type);
 
             kinds[i] = kind;
+            printKinds[i] = kind == TypeValueType && il2cpp_class_is_enum(klass) ? il2cpp_type_get_type(il2cpp_class_enum_basetype(klass)) : kind;
             types[i] = type;
             isByPointer[i] = IsPassedByPointer(klass);
             storage[i] = GameValues.StorageOf(type);
@@ -790,7 +816,7 @@ internal static unsafe class BusTap
             if (kinds[i] is TypeR4 or TypeR8) floats |= 1 << i;
         }
 
-        return new ListenerMethod(method, FullName(method), SideFor(owner), IsStatic(method), kinds, types, isByPointer, storage, floats, hasCallback);
+        return new ListenerMethod(method, FullName(method), SideFor(owner), IsStatic(method), kinds, printKinds, types, isByPointer, storage, floats, hasCallback);
     }
 
     /// <summary>The game passes a struct in a register only when it is 1, 2, 4 or 8 bytes; any other struct comes as a pointer.</summary>
@@ -834,18 +860,22 @@ internal static unsafe class BusTap
     }
 
     /// <summary>Logs a problem. It runs inside calls from the game's code, so no exception may leave it, not even one from the log itself.</summary>
-    private static void Failed(string what, Exception? ex)
+    private static void Failed(string what, Exception? ex) => Failed(what, ex, null);
+
+    /// <param name="kind">What failed, counted on its own. Keep anything that changes each time in <paramref name="detail"/>.</param>
+    /// <param name="detail">Made into text only when this one is logged.</param>
+    private static void Failed(string kind, Exception? ex, object? detail)
     {
         try
         {
-            _failures++;
+            if (FailureCounts.Note(kind) is not { } count) return;
 
-            if (_failures > MostLoggedFailures) return;
+            var what = detail == null ? kind : $"{kind}: {detail}";
+
+            if (count > 1) what = $"{what} ({count} times so far)";
 
             if (ex != null && _hooks != null) _hooks.Fail(what, ex);
             else _log?.Invoke(ex == null ? $"Screen sharing: {what}" : $"Screen sharing: {what}: {ex}");
-
-            if (_failures == MostLoggedFailures) _log?.Invoke($"Screen sharing: {MostLoggedFailures} problems logged, the rest aren't");
         }
         catch
         {
