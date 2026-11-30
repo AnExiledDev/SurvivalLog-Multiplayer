@@ -230,6 +230,54 @@ public class JoiningTests
         Assert.NotEqual(Joining.Hash(save), Joining.Hash(changed));
     }
 
+    [Fact]
+    public void A_friend_who_has_to_wait_is_told_how_long_and_hears_that_before_the_password()
+    {
+        var refused = Joining.Answer(new Hello(ModVersion, GameBuild, "Ann"), ModVersion, GameBuild, isPasswordWrong: true, isNameTaken: false, isFull: false, secondsLockedOut: 25);
+
+        Assert.Equal(new Refuse(RefuseReason.TooManyTries, "25"), refused);
+    }
+
+    [Fact]
+    public void A_friend_on_the_wrong_version_hears_that_before_having_to_wait()
+    {
+        var refused = Joining.Answer(new Hello("0.0.9", GameBuild, "Ann"), ModVersion, GameBuild, isPasswordWrong: false, isNameTaken: false, isFull: false, secondsLockedOut: 25);
+
+        Assert.Equal(RefuseReason.DifferentModVersion, refused?.Reason);
+    }
+
+    [Fact]
+    public void A_name_that_cant_be_used_is_named_after_the_password_and_before_a_taken_name()
+    {
+        var hello = new Hello(ModVersion, GameBuild, "");
+
+        Assert.Equal(RefuseReason.WrongPassword, Joining.Answer(hello, ModVersion, GameBuild, isPasswordWrong: true, isNameTaken: true, isFull: true)?.Reason);
+        Assert.Equal(new Refuse(RefuseReason.NameNotAllowed, ""), Joining.Answer(hello, ModVersion, GameBuild, isPasswordWrong: false, isNameTaken: true, isFull: true));
+    }
+
+    [Theory]
+    [InlineData("Ann", true)]
+    [InlineData("\u5B89\u59AE", true)]
+    [InlineData("Ann Lee", true)]
+    [InlineData("12345678901234567890123456789012", true)]
+    [InlineData("123456789012345678901234567890123", false)]
+    [InlineData("", false)]
+    [InlineData("   ", false)]
+    [InlineData("Ann\nHost", false)]
+    [InlineData("Ann\u0007", false)]
+    public void A_name_is_allowed_only_when_it_shows_as_one_short_line(string name, bool isAllowed)
+    {
+        Assert.Equal(isAllowed, Joining.IsNameAllowed(name));
+    }
+
+    [Fact]
+    public void A_name_for_the_log_has_no_control_characters_and_is_cut_when_long()
+    {
+        Assert.Equal("Ann?Host", Joining.ForLog("Ann\nHost"));
+        Assert.Equal(new string('a', Joining.LongestName) + "...", Joining.ForLog(new string('a', 40)));
+        Assert.Equal("Ann", Joining.ForLog("Ann"));
+    }
+
     private static Welcome WelcomeFor(byte[] save) => new(7, save.Length, Joining.Hash(save));
 
     private static byte[] SaveOf(int length) => Enumerable.Range(0, length).Select(i => (byte)(i * 31 + 7)).ToArray();

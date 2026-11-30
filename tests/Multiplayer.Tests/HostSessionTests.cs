@@ -415,10 +415,20 @@ public class HostSessionTests
         var host = Host();
         Join(host, Ann, "Ann");
 
-        host.Tick(1000 + HostSession.SilentSeconds + 0.1);
+        _link.Take();
+        var dropped = 1000 + HostSession.SilentSeconds + 0.1;
+
+        host.Tick(dropped);
 
         Assert.Empty(host.Friends);
         Assert.Equal(new[] { _game.Bodies[Ann] }, _game.LeftBodies);
+        Assert.Single(_link.To<Bye>(Ann));
+
+        // The connection is shut once the bye had time to get there, not before.
+        host.Tick(dropped + 1);
+        Assert.Empty(_link.Closed);
+        host.Tick(dropped + 1 + HostSession.CloseAfterSeconds);
+        Assert.Equal(new[] { Ann }, _link.Closed);
     }
 
     [Fact]
@@ -807,6 +817,9 @@ public class HostSessionTests
 
         Assert.Equal(RefuseReason.NoSave, Assert.Single(_link.To<Refuse>(Ann)).Reason);
         Assert.Empty(host.Friends);
+
+        // The game made a character for them, and hears they left so it doesn't stay in the world.
+        Assert.Equal(new[] { _game.Bodies[Ann] }, _game.LeftBodies);
     }
 
     [Fact]
@@ -1312,10 +1325,26 @@ public class HostSessionTests
         host.Mods = HostsMods;
         host.Password = "fox";
 
-        AskWith(host, Ann, "Ann", "");
+        host.Heard(Ann, Bytes(new JoinDetails("fox", AnnsMods)), now: 1000);
+        host.Heard(Ann, HelloFrom("Ann", modVersion: "0.1.0"), now: 1000);
 
         Assert.Single(_link.To<HostMods>(Ann));
-        Assert.Single(_link.To<Refuse>(Ann));
+        Assert.Equal(RefuseReason.DifferentModVersion, Assert.Single(_link.To<Refuse>(Ann)).Reason);
+    }
+
+    [Fact]
+    public void A_friend_with_a_wrong_password_never_hears_the_hosts_mods()
+    {
+        var host = Host();
+        host.Mods = HostsMods;
+        host.Password = "fox";
+
+        AskWith(host, Ann, "Ann", "wolf");
+        host.Heard(Bob, Bytes(new JoinDetails("wolf", AnnsMods)), now: 1000);
+        host.Heard(Bob, HelloFrom("Bob", modVersion: "0.1.0"), now: 1000);
+
+        Assert.Empty(_link.To<HostMods>(Ann));
+        Assert.Empty(_link.To<HostMods>(Bob));
     }
 
     [Fact]
@@ -1376,10 +1405,13 @@ public class HostSessionTests
         var host = Host();
         Join(host, Ann, "Ann");
         host.Kick(Ann);
+        host.Tick(1000);
+        host.Tick(1000 + HostSession.CloseAfterSeconds);
         _link.Take();
 
-        host.Heard(Ann, HelloFrom("Ann"), now: 1001);
+        host.Heard(Ann, HelloFrom("Ann"), now: 1003);
 
+        Assert.Equal(new[] { Ann }, _link.Closed);
         Assert.Single(_link.To<Welcome>(Ann));
     }
 
@@ -1446,5 +1478,376 @@ public class HostSessionTests
         Join(host, Ann, "Ann");
 
         Assert.Null(host.Friends.Single().RoundTripSeconds);
+    }
+
+    // ---- Players who don't join the way the mod does ----
+
+    private const ulong Cy = 76561198000000003;
+    private const ulong Dee = 76561198000000004;
+
+    private static readonly byte[] Junk = { 0xEE, 1, 2 };
+
+    /// <summary>Asks to join, then lets the host shut the connection the way it does after a refusal.</summary>
+    private static void TryPassword(HostSession host, ulong player, string password, double now)
+    {
+        AskWith(host, player, "Ann", password, now);
+        host.Tick(now);
+        host.Tick(now + HostSession.CloseAfterSeconds);
+    }
+
+    [Fact]
+    public void A_message_too_big_for_someone_not_in_yet_is_dropped_unread()
+    {
+        var host = Host();
+        var longPassword = new string('f', HostSession.MostStrangerBytes + 10);
+        host.Password = longPassword;
+
+        AskWith(host, Ann, "Ann", longPassword);
+
+        // The details never counted, so the right password inside them didn't either.
+        Assert.Equal(RefuseReason.WrongPassword, Assert.Single(_link.To<Refuse>(Ann)).Reason);
+        Assert.Contains(_log, line => line.Contains($"is more than the {HostSession.MostStrangerBytes} allowed"));
+    }
+
+    [Fact]
+    public void A_friend_who_is_in_may_send_bigger_messages_up_to_their_own_limit()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+
+        host.Heard(Ann, Bytes(new ModMessage("big", new byte[100_000])), now: 1001);
+        host.Heard(Ann, Bytes(new ModMessage("huge", new byte[HostSession.MostFriendBytes + 10])), now: 1001);
+
+        Assert.Equal("big", Assert.Single(_game.ModsHeard).Message.Channel);
+        Assert.Single(host.Friends);
+    }
+
+    [Fact]
+    public void A_friend_who_keeps_sending_what_cant_be_read_is_sent_away_and_their_connection_shut()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        _link.Take();
+
+        for (var i = 1; i < HostSession.MostUnreadable; i++) host.Heard(Ann, Junk, now: 1001);
+
+        Assert.Single(host.Friends);
+
+        host.Heard(Ann, Junk, now: 1001);
+
+        Assert.Empty(host.Friends);
+        Assert.Single(_link.To<Bye>(Ann));
+
+        host.Tick(1001);
+        host.Tick(1001 + HostSession.CloseAfterSeconds);
+
+        Assert.Equal(new[] { Ann }, _link.Closed);
+    }
+
+    [Fact]
+    public void Someone_not_in_who_keeps_sending_what_cant_be_read_is_ignored_and_their_connection_shut()
+    {
+        var host = Host();
+
+        for (var i = 0; i < HostSession.MostUnreadable; i++) host.Heard(Bob, Junk, now: 1000);
+        host.Heard(Bob, HelloFrom("Bob"), now: 1000);
+
+        Assert.Empty(_link.Sent);
+
+        host.Tick(1000);
+        host.Tick(1000 + HostSession.CloseAfterSeconds);
+
+        Assert.Equal(new[] { Bob }, _link.Closed);
+    }
+
+    [Fact]
+    public void Details_followed_by_a_bye_are_forgotten()
+    {
+        var host = Host();
+        host.Password = "fox";
+
+        host.Heard(Ann, Bytes(new JoinDetails("fox", AnnsMods)), now: 1000);
+        host.Heard(Ann, Bytes(new Bye()), now: 1000);
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        Assert.Equal(RefuseReason.WrongPassword, Assert.Single(_link.To<Refuse>(Ann)).Reason);
+    }
+
+    [Fact]
+    public void The_host_keeps_details_for_a_limited_number_of_players_and_forgets_the_oldest_first()
+    {
+        var host = Host();
+        host.Password = "fox";
+
+        for (ulong player = 1; player <= HostSession.MostWaiting + 1; player++) host.Heard(player, Bytes(new JoinDetails("fox", AnnsMods)), now: 1000);
+
+        host.Heard(HostSession.MostWaiting + 1, HelloFrom("Last"), now: 1000);
+        host.Heard(1, HelloFrom("First"), now: 1000);
+
+        Assert.Single(_link.To<Welcome>(HostSession.MostWaiting + 1));
+        Assert.Equal(RefuseReason.WrongPassword, Assert.Single(_link.To<Refuse>(1)).Reason);
+    }
+
+    [Fact]
+    public void The_host_keeps_a_limited_number_of_friends_waiting_for_a_move_and_lets_go_of_the_oldest_first()
+    {
+        var host = Host(mostFriends: 30);
+        host.Move();
+
+        for (ulong player = 1; player <= HostSession.MostWaiting + 1; player++) host.Heard(player, HelloFrom($"P{player}"), now: 1000);
+
+        host.Moved(_game, now: 1001);
+
+        Assert.Empty(_link.To<Welcome>(1));
+        Assert.Equal(HostSession.MostWaiting, host.Friends.Count);
+    }
+
+    [Fact]
+    public void A_wrong_password_shuts_the_connection_soon_after_and_nothing_is_heard_from_it_meanwhile()
+    {
+        var host = Host();
+        host.Password = "fox";
+
+        AskWith(host, Ann, "Ann", "wolf");
+        _link.Take();
+        AskWith(host, Ann, "Ann", "fox", now: 1000.5);
+
+        Assert.Empty(_link.Sent);
+
+        host.Tick(1001);
+        host.Tick(1001 + HostSession.CloseAfterSeconds - 0.1);
+        Assert.Empty(_link.Closed);
+
+        host.Tick(1001 + HostSession.CloseAfterSeconds);
+        Assert.Equal(new[] { Ann }, _link.Closed);
+
+        AskWith(host, Ann, "Ann", "fox", now: 1004);
+        Assert.Single(_link.To<Welcome>(Ann));
+    }
+
+    [Fact]
+    public void After_three_wrong_passwords_the_player_waits_and_even_the_right_one_is_not_checked()
+    {
+        var host = Host();
+        host.Password = "fox";
+        TryPassword(host, Ann, "wolf", 1000);
+        TryPassword(host, Ann, "wolf", 1010);
+        TryPassword(host, Ann, "wolf", 1020);
+        _link.Take();
+
+        TryPassword(host, Ann, "fox", 1030);
+
+        Assert.Equal(new Refuse(RefuseReason.TooManyTries, "20"), Assert.Single(_link.To<Refuse>(Ann)));
+        Assert.Empty(_link.To<Welcome>(Ann));
+        Assert.Equal(Ann, _link.Closed.Last());
+
+        TryPassword(host, Ann, "fox", 1020 + HostSession.FirstLockSeconds + 1);
+        Assert.Single(_link.To<Welcome>(Ann));
+    }
+
+    [Fact]
+    public void Each_wrong_password_after_the_wait_doubles_it_up_to_ten_minutes()
+    {
+        var host = Host();
+        host.Password = "fox";
+        TryPassword(host, Ann, "wolf", 1000);
+        TryPassword(host, Ann, "wolf", 1010);
+        TryPassword(host, Ann, "wolf", 1020);
+        TryPassword(host, Ann, "wolf", 1051);
+        _link.Take();
+
+        TryPassword(host, Ann, "fox", 1060);
+
+        Assert.Equal(new Refuse(RefuseReason.TooManyTries, "51"), Assert.Single(_link.To<Refuse>(Ann)));
+
+        // Each wait is over before the next try, so every try counts. The last wait would be 16 minutes without the cap.
+        TryPassword(host, Ann, "wolf", 2000);
+        TryPassword(host, Ann, "wolf", 2700);
+        TryPassword(host, Ann, "wolf", 3400);
+        TryPassword(host, Ann, "wolf", 4100);
+        _link.Take();
+
+        TryPassword(host, Ann, "fox", 4110);
+
+        Assert.Equal(new Refuse(RefuseReason.TooManyTries, "590"), Assert.Single(_link.To<Refuse>(Ann)));
+    }
+
+    [Fact]
+    public void A_right_password_clears_the_wrong_ones_before_it()
+    {
+        var host = Host();
+        host.Password = "fox";
+        TryPassword(host, Ann, "wolf", 1000);
+        TryPassword(host, Ann, "wolf", 1010);
+        TryPassword(host, Ann, "fox", 1020);
+        host.Heard(Ann, Bytes(new Bye()), now: 1023);
+
+        TryPassword(host, Ann, "wolf", 1030);
+        TryPassword(host, Ann, "wolf", 1040);
+        _link.Take();
+        TryPassword(host, Ann, "fox", 1050);
+
+        Assert.Single(_link.To<Welcome>(Ann));
+    }
+
+    [Fact]
+    public void Wrong_passwords_are_forgotten_after_a_long_quiet_time()
+    {
+        var host = Host();
+        host.Password = "fox";
+        TryPassword(host, Ann, "wolf", 1000);
+        TryPassword(host, Ann, "wolf", 1010);
+        TryPassword(host, Ann, "wolf", 1020);
+
+        var later = 1020 + HostSession.FirstLockSeconds + HostSession.ForgetTriesSeconds + 1;
+        host.Tick(later);
+        TryPassword(host, Ann, "wolf", later + 10);
+        _link.Take();
+        TryPassword(host, Ann, "fox", later + 20);
+
+        Assert.Single(_link.To<Welcome>(Ann));
+    }
+
+    [Fact]
+    public void Someone_who_doesnt_join_soon_after_their_first_message_has_their_connection_shut_and_their_details_forgotten()
+    {
+        var host = Host();
+        host.Password = "fox";
+        AskWith(host, Ann, "Ann", "fox");
+        host.Heard(Bob, Bytes(new JoinDetails("fox", AnnsMods)), now: 1000);
+
+        host.Tick(1000 + HostSession.JoinWithinSeconds);
+        Assert.Empty(_link.Closed);
+
+        host.Tick(1000 + HostSession.JoinWithinSeconds + 0.5);
+        Assert.Equal(new[] { Bob }, _link.Closed);
+
+        host.Heard(Bob, HelloFrom("Bob"), now: 1011);
+        Assert.Equal(RefuseReason.WrongPassword, Assert.Single(_link.To<Refuse>(Bob)).Reason);
+    }
+
+    [Fact]
+    public void A_friend_waiting_for_the_new_world_keeps_their_connection_however_long_it_takes()
+    {
+        var host = Host();
+        host.Heard(Ann, Bytes(new JoinDetails("", AnnsMods)), now: 1000);
+        host.Move();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+
+        host.Heard(Ann, Bytes(new Ping(1)), now: 1020);
+        host.Tick(1025);
+        host.Moved(_game, now: 1025);
+        host.Tick(1025);
+
+        Assert.Empty(_link.Closed);
+        Assert.Single(_link.To<Welcome>(Ann));
+    }
+
+    [Fact]
+    public void Lines_about_one_player_are_logged_a_few_seconds_apart_and_the_next_says_how_many_were_left_out()
+    {
+        var host = Host();
+
+        host.Heard(Bob, Junk, now: 1000);
+        host.Heard(Bob, Junk, now: 1001);
+        host.Heard(Bob, Junk, now: 1002);
+        host.Heard(Bob, Junk, now: 1000 + HostSession.LogGapSeconds);
+
+        var lines = _log.Where(line => line.Contains("can't be read")).ToList();
+        Assert.Equal(2, lines.Count);
+        Assert.Contains("(2 earlier lines about this player not logged)", lines[1]);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("This name is far too long to show")]
+    [InlineData("Ann\nHost: fake line")]
+    public void A_name_the_mod_never_sends_is_refused(string name)
+    {
+        var host = Host();
+
+        host.Heard(Ann, HelloFrom(name), now: 1000);
+
+        Assert.Equal(RefuseReason.NameNotAllowed, Assert.Single(_link.To<Refuse>(Ann)).Reason);
+        Assert.Empty(host.Friends);
+        Assert.Empty(_game.Bodies);
+    }
+
+    [Fact]
+    public void A_name_with_a_line_break_cant_add_a_line_to_the_log()
+    {
+        var host = Host();
+
+        host.Heard(Ann, HelloFrom("Ann\nHost: fake line"), now: 1000);
+
+        Assert.Contains(_log, line => line.Contains("Ann?Host: fake line"));
+        Assert.All(_log, line => Assert.DoesNotContain("\n", line));
+    }
+
+    [Fact]
+    public void A_friend_whose_join_breaks_after_a_move_is_turned_away_and_the_others_still_get_in()
+    {
+        var host = Host();
+        host.Move();
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        host.Heard(Bob, HelloFrom("Bob"), now: 1000);
+        host.Heard(Cy, HelloFrom("Cy"), now: 1000);
+        _game.BreakingNames.Add("Bob");
+
+        host.Moved(_game, now: 1001);
+
+        Assert.Single(_link.To<Welcome>(Ann));
+        Assert.Single(_link.To<Welcome>(Cy));
+        Assert.Equal(RefuseReason.NoCharacter, Assert.Single(_link.To<Refuse>(Bob)).Reason);
+        Assert.Contains(_log, line => line.Contains("Couldn't let Bob in"));
+    }
+
+    [Fact]
+    public void Friends_who_join_together_share_one_save()
+    {
+        var host = Host();
+
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        host.Heard(Bob, HelloFrom("Bob"), now: 1000);
+        host.Heard(Cy, HelloFrom("Cy"), now: 1000);
+
+        Assert.Equal(1, _game.SaveCalls);
+        Assert.Equal(3, host.Friends.Count);
+    }
+
+    [Fact]
+    public void A_friend_who_joins_after_the_shared_save_is_too_old_gets_a_new_one_without_the_older_changes()
+    {
+        var host = Host();
+        var later = 1000 + HostSession.ShareSaveSeconds + 1;
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        host.WorldChanged(new AgentGone(41));
+
+        host.Heard(Dee, HelloFrom("Dee"), now: later);
+        while (host.Friends.Any(f => !f.HasSave)) host.Tick(later);
+        host.Tick(later);
+
+        Assert.Equal(2, _game.SaveCalls);
+        Assert.Empty(_link.To<AgentGone>(Dee));
+    }
+
+    [Fact]
+    public void A_friend_on_a_shared_save_gets_what_changed_since_it_then_what_the_save_leaves_out()
+    {
+        var host = Host();
+        var ground = Assert.Single(GroundDiff.All(new[] { new GroundItem(40, 1, 0f, 0f, 0f, 0f, false, true, 1001, 1, new byte[] { 1 }) }));
+        _game.Unsaved.Add(ground);
+        host.Heard(Ann, HelloFrom("Ann"), now: 1000);
+        host.WorldChanged(new AgentGone(41));
+
+        host.Heard(Bob, HelloFrom("Bob"), now: 1001);
+        while (host.Friends.Any(f => !f.HasSave)) host.Tick(1001);
+        host.Tick(1001);
+
+        Assert.Equal(1, _game.SaveCalls);
+        Assert.Collection(_link.To<Message>(Bob).Where(m => m is AgentGone or GroundItems),
+            m => Assert.Equal(new AgentGone(41), m),
+            m => Assert.True(Assert.IsType<GroundItems>(m).IsAll));
     }
 }

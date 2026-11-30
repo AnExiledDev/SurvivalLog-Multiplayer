@@ -42,6 +42,12 @@ public enum RefuseReason : byte
 
     /// <summary>The host has a password, and the friend gave another one or none.</summary>
     WrongPassword = 7,
+
+    /// <summary>The friend's name is empty, too long, or has characters that can't be shown.</summary>
+    NameNotAllowed = 8,
+
+    /// <summary>The friend gave a wrong password too many times. <see cref="Refuse.HostHas"/> is the seconds left to wait.</summary>
+    TooManyTries = 9,
 }
 
 /// <summary>

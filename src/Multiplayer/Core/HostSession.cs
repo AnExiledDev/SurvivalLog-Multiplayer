@@ -138,6 +138,50 @@ public sealed class HostSession
     /// <summary>How often friends get the time and their character's needs. Both change slowly, so once a second is plenty.</summary>
     public const double StatusSeconds = 1;
 
+    /// <summary>
+    /// A message bigger than this from someone who isn't in is dropped without reading it. The biggest one a copy sends
+    /// before it is in is its list of mods, and that is far smaller.
+    /// </summary>
+    public const int MostStrangerBytes = 64 * 1024;
+
+    /// <summary>A message bigger than this from a friend is dropped without reading it. Screen calls and mod messages stay well under it.</summary>
+    public const int MostFriendBytes = 256 * 1024;
+
+    /// <summary>After this many messages that can't be read, the host shuts that player's connection.</summary>
+    public const int MostUnreadable = 5;
+
+    /// <summary>
+    /// How long a player told to go still has their connection, so the message saying why gets there first. What they
+    /// send meanwhile is ignored.
+    /// </summary>
+    public const double CloseAfterSeconds = 2;
+
+    /// <summary>A player who isn't in this long after their first message has their connection shut. Joining takes a frame.</summary>
+    public const double JoinWithinSeconds = 10;
+
+    /// <summary>How many players' join details, and how many friends waiting for a move, the host keeps at most.</summary>
+    public const int MostWaiting = 16;
+
+    /// <summary>The host logs at most one line this often about each player's unreadable messages and refusals.</summary>
+    public const double LogGapSeconds = 5;
+
+    /// <summary>
+    /// Friends who join this soon after the first one share its save. Saving stalls the host's game, and after a move
+    /// everyone joins at once.
+    /// </summary>
+    public const double ShareSaveSeconds = 5;
+
+    /// <summary>Wrong passwords a player may give before they have to wait between tries.</summary>
+    public const int FreePasswordTries = 3;
+
+    /// <summary>The first wait after too many wrong passwords. Each wrong one after that doubles it.</summary>
+    public const double FirstLockSeconds = 30;
+
+    public const double LongestLockSeconds = 10 * 60;
+
+    /// <summary>Wrong passwords are forgotten once a player has been quiet this long after their last try or wait.</summary>
+    public const double ForgetTriesSeconds = 30 * 60;
+
     private readonly ILink _link;
     private IHostGame _game;
     private readonly string _modVersion;
@@ -147,11 +191,27 @@ public sealed class HostSession
     private readonly Dictionary<ulong, Friend> _friends = new();
 
     // Friends who asked to join while the host was loading a new world. They get in once it is ready.
-    private readonly Dictionary<ulong, Held> _held = new();
+    private readonly Waiting<Held> _held = new(MostWaiting);
 
     // What each friend sent just before their Hello: the password they typed and their mods.
-    private readonly Dictionary<ulong, JoinDetails> _details = new();
+    private readonly Waiting<JoinDetails> _details = new(MostWaiting);
+
+    // Players told to go, and when their connection gets shut. No time yet means the next tick sets it.
+    private readonly Dictionary<ulong, double?> _closing = new();
+
+    // When each player who isn't in sent their first message, for the JoinWithinSeconds rule.
+    private readonly Dictionary<ulong, double> _firstHeard = new();
+    private readonly Dictionary<ulong, int> _unreadable = new();
+    private readonly Dictionary<ulong, Quiet> _quiet = new();
+    private readonly Dictionary<ulong, Tries> _tries = new();
+
+    // The save the last friend got, while the next ones may share it, and the changes to the world made since.
+    private byte[]? _sharedSave;
+    private double _sharedSaveAt;
+    private readonly List<byte[]> _sinceSharedSave = new();
+
     private readonly List<ulong> _silent = new();
+    private readonly List<ulong> _due = new();
     private readonly Failures _messageFailures;
     private readonly Failures _updateFailures;
     private double _nextStatus;
@@ -237,20 +297,38 @@ public sealed class HostSession
 
     private void Handle(ulong player, byte[] bytes, double now)
     {
+        if (_closing.ContainsKey(player)) return;
+
+        var isFriend = _friends.ContainsKey(player);
+        var mostBytes = isFriend ? MostFriendBytes : MostStrangerBytes;
+
+        // Nobody can join while a new world loads, so the wait to join starts once it is ready.
+        if (!isFriend && !IsMoving) _firstHeard.TryAdd(player, now);
+
+        // Checked before reading, so a huge message costs nothing to turn down.
+        if (bytes.Length > mostBytes)
+        {
+            DropUnreadable(player, $"{bytes.Length} bytes is more than the {mostBytes} allowed", now);
+            return;
+        }
+
         var decoded = Protocol.Decode(bytes);
 
         if (decoded is Unreadable unreadable)
         {
-            _log($"Dropped a message from {player} that can't be read: {unreadable.Why}");
+            DropUnreadable(player, unreadable.Why, now);
             return;
         }
 
         var message = ((Readable)decoded).Message;
 
+        // Details are kept only for the Hello that comes next, and after a Bye none is coming.
+        if (message is Bye) _details.Take(player);
+
         // Kept for the Hello that comes next, even while the host loads a new world.
         if (message is JoinDetails details)
         {
-            _details[player] = details;
+            _details.Set(player, details);
             return;
         }
 
@@ -332,12 +410,17 @@ public sealed class HostSession
     /// </summary>
     public void Tick(double now)
     {
+        CloseDue(now);
+
         // Nobody is in while a new world loads, and the old one is gone, so there is nothing to read or send.
         if (IsMoving)
         {
             LetGoOfSilentHeld(now);
             return;
         }
+
+        CloseLateStrangers(now);
+        LetGoOfOldSave(now);
 
         var isStatusDue = now >= _nextStatus;
         byte[]? time = null;
@@ -347,6 +430,7 @@ public sealed class HostSession
         {
             _nextStatus = now + StatusSeconds;
             ping = Protocol.Encode(new Ping(Pings.Stamp(now)));
+            ForgetOldTries(now);
 
             if (_game.Time() is { } read) time = Protocol.Encode(read);
         }
@@ -375,7 +459,7 @@ public sealed class HostSession
     {
         if (now - friend.LastHeard > SilentSeconds)
         {
-            Remove(friend, "went silent");
+            SendAway(friend, new Bye(), "went silent");
             return;
         }
 
@@ -402,6 +486,9 @@ public sealed class HostSession
     public void WorldChanged(Message change)
     {
         var bytes = Protocol.Encode(change);
+
+        // A friend who joins on the shared save gets these too, since that save was made before them.
+        if (_sharedSave is not null) _sinceSharedSave.Add(bytes);
 
         foreach (var friend in _friends.Values)
         {
@@ -495,8 +582,7 @@ public sealed class HostSession
     {
         if (!_friends.TryGetValue(player, out var friend)) return false;
 
-        _link.Send(player, Protocol.Encode(new Kick()), isReliable: true);
-        Remove(friend, "was kicked");
+        SendAway(friend, new Kick(), "was kicked");
 
         return true;
     }
@@ -507,11 +593,17 @@ public sealed class HostSession
         var bye = Protocol.Encode(new Bye());
 
         foreach (var friend in _friends.Values) _link.Send(friend.Player, bye, isReliable: true);
-        foreach (var player in _held.Keys) _link.Send(player, bye, isReliable: true);
+        foreach (var player in _held.Players) _link.Send(player, bye, isReliable: true);
 
         _friends.Clear();
         _held.Clear();
         _details.Clear();
+        _closing.Clear();
+        _firstHeard.Clear();
+        _unreadable.Clear();
+        _quiet.Clear();
+        _tries.Clear();
+        ForgetSharedSave();
     }
 
     /// <summary>
@@ -528,6 +620,8 @@ public sealed class HostSession
 
         _log($"The host is loading a new world; {_friends.Count} friends join again once it is ready");
         _friends.Clear();
+        _firstHeard.Clear();
+        ForgetSharedSave();
         IsMoving = true;
     }
 
@@ -539,9 +633,31 @@ public sealed class HostSession
         _game = game;
         IsMoving = false;
 
-        foreach (var (player, held) in _held) Admit(player, held.Hello, now);
+        // Taken first, so a friend whose join breaks can't stop the others getting in, or stay waiting for the next move.
+        foreach (var (player, held) in _held.TakeAll()) AdmitAfterMove(player, held.Hello, now);
+    }
 
-        _held.Clear();
+    private void AdmitAfterMove(ulong player, Hello hello, double now)
+    {
+        try
+        {
+            Admit(player, hello, now);
+            return;
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't let {Joining.ForLog(hello.Name)} in once the new world was ready: {ex}");
+        }
+
+        // Told no, so their copy stops waiting instead of hanging on until it gives up.
+        try
+        {
+            _link.Send(player, Protocol.Encode(new Refuse(RefuseReason.NoCharacter, "")), isReliable: true);
+        }
+        catch (Exception ex)
+        {
+            _messageFailures.Note($"turn away {player}", ex);
+        }
     }
 
     /// <summary>While the host loads a new world, a friend who asks to join waits, and their pings are answered so they don't give up.</summary>
@@ -550,15 +666,15 @@ public sealed class HostSession
         switch (message)
         {
             case Hello hello:
-                _held[player] = new Held(hello, now);
-                _log($"{hello.Name} waits to join until the host's world is ready");
+                _held.Set(player, new Held(hello, now));
+                LogFor(player, $"{Joining.ForLog(hello.Name)} waits to join until the host's world is ready", now);
                 break;
-            case Ping ping when _held.TryGetValue(player, out var held):
+            case Ping ping when _held.Get(player) is { } held:
                 held.LastHeard = now;
                 _link.Send(player, Protocol.Encode(new Pong(ping.Stamp)), isReliable: false);
                 break;
             case Bye:
-                _held.Remove(player);
+                _held.Take(player);
                 break;
         }
     }
@@ -567,15 +683,14 @@ public sealed class HostSession
     {
         _silent.Clear();
 
-        foreach (var (player, held) in _held)
+        foreach (var player in _held.Players)
         {
-            if (now - held.LastHeard > SilentSeconds) _silent.Add(player);
+            if (_held.Get(player) is { } held && now - held.LastHeard > SilentSeconds) _silent.Add(player);
         }
 
         foreach (var player in _silent)
         {
-            _log($"{_held[player].Hello.Name} stopped waiting to join");
-            _held.Remove(player);
+            if (_held.Take(player) is { } held) _log($"{Joining.ForLog(held.Hello.Name)} stopped waiting to join");
         }
     }
 
@@ -584,41 +699,242 @@ public sealed class HostSession
         // Joining again after a crash: they start over with the character they had.
         if (_friends.TryGetValue(player, out var old)) Remove(old, "joined again");
 
-        var details = _details.Remove(player, out var given) ? given : null;
-
-        // A copy that sent no details is too old to read the host's mods, and would only log them as unreadable.
-        if (details is not null) _link.Send(player, Protocol.Encode(new HostMods(Mods)), isReliable: true);
-
-        var isPasswordWrong = !Joining.IsPasswordRight(Password, details?.Password ?? "");
-        var refuse = Joining.Answer(hello, _modVersion, _gameBuild, isPasswordWrong, isNameTaken: IsNameTaken(hello.Name), isFull: _friends.Count >= MostFriends);
+        var details = _details.Take(player);
+        var refuse = Answer(player, hello, details, now);
 
         if (refuse is not null)
         {
-            _log($"Turned {hello.Name} away: {refuse.Reason}");
-            _link.Send(player, Protocol.Encode(refuse), isReliable: true);
+            TurnAway(player, hello, refuse, now);
             return;
         }
 
         var body = _game.BodyFor(player, hello.Name);
-        var save = body is null ? null : _game.Save();
 
-        if (body is null || save is null)
+        if (body is null)
         {
-            var reason = body is null ? RefuseReason.NoCharacter : RefuseReason.NoSave;
+            TurnAway(player, hello, new Refuse(RefuseReason.NoCharacter, ""), now);
+            return;
+        }
 
-            _log($"Turned {hello.Name} away: {reason}");
-            _link.Send(player, Protocol.Encode(new Refuse(reason, "")), isReliable: true);
+        var save = SaveFor(now);
+
+        if (save is null)
+        {
+            // The game set up a character for them, and it hears they left so it can put it away again.
+            _game.Left(body.Value);
+            TurnAway(player, hello, new Refuse(RefuseReason.NoSave, ""), now);
             return;
         }
 
         var friend = new Friend(player, hello.Name, body.Value, Joining.Split(save), now) { Mods = details?.Mods };
 
+        friend.AfterSave.AddRange(_sinceSharedSave);
+
         foreach (var missing in _game.NotInSave()) friend.AfterSave.Add(Protocol.Encode(missing));
 
-        _friends[player] = friend;
-
         _link.Send(player, Protocol.Encode(new Welcome(body.Value, save.Length, Joining.Hash(save))), isReliable: true);
+        _friends[player] = friend;
+        _firstHeard.Remove(player);
         _log($"{hello.Name} joined as character {body.Value}; sending a save of {save.Length} bytes");
+    }
+
+    /// <summary>
+    /// Checks the password, then answers the Hello. A wrong password counts toward a wait, and the connection is shut
+    /// soon after, so guessing takes a new connection each time.
+    /// </summary>
+    private Refuse? Answer(ulong player, Hello hello, JoinDetails? details, double now)
+    {
+        var secondsLockedOut = SecondsLockedOut(player, now);
+        var isLockedOut = secondsLockedOut > 0;
+
+        // A player who has to wait isn't checked at all, so a right guess during the wait tells them nothing.
+        var isPasswordWrong = !isLockedOut && !Joining.IsPasswordRight(Password, details?.Password ?? "");
+
+        if (isPasswordWrong) NoteWrongPassword(player, now);
+        else if (!isLockedOut) _tries.Remove(player);
+
+        if (isLockedOut || isPasswordWrong) CloseSoon(player);
+
+        // Only a friend who knows the password hears the host's mods, so a stranger can't read them by asking. A copy
+        // that sent no details is too old to read them, and would only log them as unreadable.
+        if (details is not null && !isLockedOut && !isPasswordWrong) _link.Send(player, Protocol.Encode(new HostMods(Mods)), isReliable: true);
+
+        return Joining.Answer(hello, _modVersion, _gameBuild, isPasswordWrong, isNameTaken: IsNameTaken(hello.Name), isFull: _friends.Count >= MostFriends, secondsLockedOut: secondsLockedOut);
+    }
+
+    private void TurnAway(ulong player, Hello hello, Refuse refuse, double now)
+    {
+        LogFor(player, $"Turned {Joining.ForLog(hello.Name)} away: {refuse.Reason}", now);
+        _link.Send(player, Protocol.Encode(refuse), isReliable: true);
+    }
+
+    /// <summary>
+    /// The save for a friend joining now, or null when saving failed. Friends who join within
+    /// <see cref="ShareSaveSeconds"/> of the first share its save, and get the world's changes since it after it.
+    /// </summary>
+    private byte[]? SaveFor(double now)
+    {
+        if (_sharedSave is not null && now - _sharedSaveAt <= ShareSaveSeconds) return _sharedSave;
+
+        ForgetSharedSave();
+        _sharedSave = _game.Save();
+        _sharedSaveAt = now;
+
+        return _sharedSave;
+    }
+
+    private void LetGoOfOldSave(double now)
+    {
+        if (_sharedSave is not null && now - _sharedSaveAt > ShareSaveSeconds) ForgetSharedSave();
+    }
+
+    private void ForgetSharedSave()
+    {
+        _sharedSave = null;
+        _sinceSharedSave.Clear();
+    }
+
+    /// <summary>How many seconds <paramref name="player"/> still has to wait before a password is checked again, or 0.</summary>
+    private int SecondsLockedOut(ulong player, double now) =>
+        _tries.TryGetValue(player, out var tries) && now < tries.LockedUntil ? (int)Math.Ceiling(tries.LockedUntil - now) : 0;
+
+    private void NoteWrongPassword(ulong player, double now)
+    {
+        if (!_tries.TryGetValue(player, out var tries)) _tries[player] = tries = new Tries();
+
+        tries.Wrong++;
+        tries.Last = now;
+
+        if (tries.Wrong < FreePasswordTries) return;
+
+        tries.LockedUntil = now + Math.Min(FirstLockSeconds * Math.Pow(2, tries.Wrong - FreePasswordTries), LongestLockSeconds);
+    }
+
+    private void ForgetOldTries(double now)
+    {
+        _due.Clear();
+
+        foreach (var (player, tries) in _tries)
+        {
+            if (now - Math.Max(tries.Last, tries.LockedUntil) > ForgetTriesSeconds) _due.Add(player);
+        }
+
+        foreach (var player in _due) _tries.Remove(player);
+    }
+
+    /// <summary>
+    /// Counts a message that was dropped unread. Past <see cref="MostUnreadable"/>, the player's copy is broken or
+    /// isn't this mod, and their connection is shut.
+    /// </summary>
+    private void DropUnreadable(ulong player, string why, double now)
+    {
+        LogFor(player, $"Dropped a message from {player} that can't be read: {why}", now);
+
+        var count = _unreadable.TryGetValue(player, out var before) ? before + 1 : 1;
+
+        _unreadable[player] = count;
+
+        if (count < MostUnreadable) return;
+
+        if (_friends.TryGetValue(player, out var friend))
+        {
+            SendAway(friend, new Bye(), $"was sent away after {count} messages that can't be read");
+            return;
+        }
+
+        _held.Take(player);
+        _log($"Shutting the connection of {player} after {count} messages that can't be read");
+        CloseSoon(player);
+    }
+
+    /// <summary>Tells a friend they are out, drops them, and shuts their connection once that message had time to get there.</summary>
+    private void SendAway(Friend friend, Message goodbye, string why)
+    {
+        _link.Send(friend.Player, Protocol.Encode(goodbye), isReliable: true);
+        Remove(friend, why);
+        CloseSoon(friend.Player);
+    }
+
+    private void CloseSoon(ulong player) => _closing.TryAdd(player, null);
+
+    /// <summary>Shuts the connections whose time came, and gives a time to the ones told to go since the last tick.</summary>
+    private void CloseDue(double now)
+    {
+        _due.Clear();
+
+        foreach (var (player, at) in _closing)
+        {
+            if (at is null || now >= at) _due.Add(player);
+        }
+
+        foreach (var player in _due)
+        {
+            if (_closing[player] is null)
+            {
+                _closing[player] = now + CloseAfterSeconds;
+                continue;
+            }
+
+            _closing.Remove(player);
+            Close(player);
+        }
+    }
+
+    /// <summary>
+    /// Shuts the connection of anyone who isn't in <see cref="JoinWithinSeconds"/> after their first message, so a
+    /// connection that never joins can't stay open. Friends waiting for a move are left alone.
+    /// </summary>
+    private void CloseLateStrangers(double now)
+    {
+        _due.Clear();
+
+        foreach (var (player, first) in _firstHeard)
+        {
+            if (now - first <= JoinWithinSeconds || _friends.ContainsKey(player) || _held.Contains(player) || _closing.ContainsKey(player)) continue;
+
+            _due.Add(player);
+        }
+
+        foreach (var player in _due)
+        {
+            _log($"Shutting the connection of {player}, who didn't join within {JoinWithinSeconds} seconds");
+            Close(player);
+        }
+    }
+
+    /// <summary>Forgets what the host kept about a player, then shuts their connection. They can connect again later.</summary>
+    private void Close(ulong player)
+    {
+        _details.Take(player);
+        _held.Take(player);
+        _firstHeard.Remove(player);
+        _unreadable.Remove(player);
+        _quiet.Remove(player);
+
+        try
+        {
+            _link.Close(player);
+        }
+        catch (Exception ex)
+        {
+            _updateFailures.Note($"shut the connection of {player}", ex);
+        }
+    }
+
+    /// <summary>
+    /// Logs a line about a player at most once every <see cref="LogGapSeconds"/>, so a player sending junk can't fill
+    /// the log. The next line says how many were left out.
+    /// </summary>
+    private void LogFor(ulong player, string line, double now)
+    {
+        if (_quiet.TryGetValue(player, out var quiet) && now < quiet.Until)
+        {
+            quiet.Skipped++;
+            return;
+        }
+
+        _quiet[player] = new Quiet(now + LogGapSeconds);
+        _log(quiet is null || quiet.Skipped == 0 ? line : $"{line} ({quiet.Skipped} earlier lines about this player not logged)");
     }
 
     /// <summary>Two friends with one name would both be given the character kept under it.</summary>
@@ -724,6 +1040,8 @@ public sealed class HostSession
     private void Remove(Friend friend, string why)
     {
         _friends.Remove(friend.Player);
+        _unreadable.Remove(friend.Player);
+        _quiet.Remove(friend.Player);
         _game.Left(friend.Body);
         _log($"{friend.Name} {why}");
     }
@@ -739,5 +1057,83 @@ public sealed class HostSession
         public Hello Hello { get; }
 
         public double LastHeard { get; set; }
+    }
+
+    /// <summary>Wrong passwords one player gave, and until when they have to wait.</summary>
+    private sealed class Tries
+    {
+        public int Wrong { get; set; }
+
+        public double Last { get; set; }
+
+        public double LockedUntil { get; set; }
+    }
+
+    /// <summary>Until when lines about one player are left out of the log, and how many were.</summary>
+    private sealed class Quiet
+    {
+        public Quiet(double until) => Until = until;
+
+        public double Until { get; }
+
+        public int Skipped { get; set; }
+    }
+
+    /// <summary>
+    /// What players sent while they wait for something, kept for at most a set number of them. One more drops the one
+    /// that came first, so a flood of strangers can't grow it without end.
+    /// </summary>
+    private sealed class Waiting<T> where T : class
+    {
+        private readonly int _most;
+        private readonly Dictionary<ulong, T> _items = new();
+        private readonly List<ulong> _order = new();
+
+        public Waiting(int most) => _most = most;
+
+        public IReadOnlyList<ulong> Players => _order;
+
+        public bool Contains(ulong player) => _items.ContainsKey(player);
+
+        public T? Get(ulong player) => _items.TryGetValue(player, out var item) ? item : null;
+
+        public void Set(ulong player, T item)
+        {
+            if (!_items.ContainsKey(player))
+            {
+                if (_order.Count >= _most) Take(_order[0]);
+
+                _order.Add(player);
+            }
+
+            _items[player] = item;
+        }
+
+        public T? Take(ulong player)
+        {
+            if (!_items.Remove(player, out var item)) return null;
+
+            _order.Remove(player);
+
+            return item;
+        }
+
+        /// <summary>Everything kept, in the order it came, leaving nothing behind.</summary>
+        public List<(ulong Player, T Item)> TakeAll()
+        {
+            var all = new List<(ulong Player, T Item)>(_order.Count);
+
+            foreach (var player in _order) all.Add((player, _items[player]));
+
+            Clear();
+
+            return all;
+        }
+
+        public void Clear()
+        {
+            _items.Clear();
+            _order.Clear();
+        }
     }
 }

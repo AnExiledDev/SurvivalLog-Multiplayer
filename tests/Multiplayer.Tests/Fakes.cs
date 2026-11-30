@@ -84,8 +84,12 @@ public sealed class FakeHostGame : IHostGame
 
     public static byte[] BodyBytes(long body) => BitConverter.GetBytes(body);
 
+    /// <summary>Names whose character throws when the game makes it, the way a bug in the game would.</summary>
+    public HashSet<string> BreakingNames { get; } = new();
+
     public long? BodyFor(ulong player, string name)
     {
+        if (BreakingNames.Contains(name)) throw new InvalidOperationException($"couldn't make {name}");
         if (!CanMakeBodies) return null;
 
         if (!Bodies.TryGetValue(player, out var body)) Bodies[player] = body = _nextBody++;
@@ -93,7 +97,15 @@ public sealed class FakeHostGame : IHostGame
         return body;
     }
 
-    public byte[]? Save() => SaveBytes;
+    /// <summary>How many times the host's game was saved for a friend.</summary>
+    public int SaveCalls { get; private set; }
+
+    public byte[]? Save()
+    {
+        SaveCalls++;
+
+        return SaveBytes;
+    }
 
     public byte[]? BodySave(long body) => BrokenBodies.Contains(body) ? null : BodyBytes(body);
 

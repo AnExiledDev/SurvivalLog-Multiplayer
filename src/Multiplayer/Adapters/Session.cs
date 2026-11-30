@@ -117,7 +117,7 @@ internal sealed partial class Session : IWindowOwner
         });
         LiveSettings.Watch(_settings.Password, password =>
         {
-            if (_hosted != null) _hosted.Session.Password = password.Trim();
+            if (_hosted != null) _hosted.Session.Password = Cut(password.Trim(), Joining.LongestPassword);
         });
         LiveSettings.Watch(_settings.WindowKey, key => _window.Key = key);
         LiveSettings.Watch(_settings.NamePlates, isOn =>
@@ -281,7 +281,7 @@ internal sealed partial class Session : IWindowOwner
         new(link, game, _version, Application.version, _settings.MostFriends.Value, now, _log)
         {
             FriendsChangeSpeed = _settings.FriendsChangeSpeed.Value,
-            Password = _settings.Password.Value.Trim(),
+            Password = Cut(_settings.Password.Value.Trim(), Joining.LongestPassword),
             Mods = ModList.Loaded,
         };
 
@@ -811,6 +811,8 @@ internal sealed partial class Session : IWindowOwner
                     RefuseReason.NoSave => Text.T("The host's game couldn't save, so there was nothing to send.", "主机的游戏无法存档，所以没有可发送的存档。"),
                     RefuseReason.NameTaken => Text.T($"Someone named {PlayerName()} is already in the host's game. Pick a different name in the Multiplayer window, or try again in a moment if you just lost your connection.", $"主机的游戏里已经有名叫「{PlayerName()}」的玩家。请在多人联机窗口里换一个名字；如果你刚刚掉线，请稍后再试。"),
                     RefuseReason.WrongPassword => Text.T("The password is wrong. Type the host's password and join again.", "密码不对。请输入主机的密码后重新加入。"),
+                    RefuseReason.NameNotAllowed => Text.T("Your name can't be used. Pick a name of up to 32 characters in the Multiplayer window and join again.", "你的名字无法使用。请在多人联机窗口里换一个不超过 32 个字符的名字后重新加入。"),
+                    RefuseReason.TooManyTries => Text.T($"Too many wrong passwords. Wait {refusal.HostHas} seconds, then join again with the host's password.", $"密码错误次数太多。请等 {refusal.HostHas} 秒后，再输入主机的密码重新加入。"),
                     _ => Text.T("The host turned you away.", "主机拒绝了你。"),
                 };
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Multiplayer.Core;
 
@@ -12,12 +13,23 @@ public static class Joining
     /// </summary>
     public const int ChunkBytes = 32 * 1024;
 
-    /// <summary>Why the host turns <paramref name="hello"/> away, or null to let them in. Versions must match exactly.</summary>
-    public static Refuse? Answer(Hello hello, string modVersion, string gameBuild, bool isPasswordWrong, bool isNameTaken, bool isFull)
+    /// <summary>The longest name a friend's copy sends. A longer one didn't come from this mod.</summary>
+    public const int LongestName = 32;
+
+    /// <summary>The longest password the host checks. The host's setting is cut to this too.</summary>
+    public const int LongestPassword = 64;
+
+    /// <summary>
+    /// Why the host turns <paramref name="hello"/> away, or null to let them in. Versions must match exactly.
+    /// <paramref name="secondsLockedOut"/> is how long a friend who gave too many wrong passwords still has to wait.
+    /// </summary>
+    public static Refuse? Answer(Hello hello, string modVersion, string gameBuild, bool isPasswordWrong, bool isNameTaken, bool isFull, int secondsLockedOut = 0)
     {
         if (hello.ModVersion != modVersion) return new Refuse(RefuseReason.DifferentModVersion, modVersion);
         if (hello.GameBuild != gameBuild) return new Refuse(RefuseReason.DifferentGameBuild, gameBuild);
+        if (secondsLockedOut > 0) return new Refuse(RefuseReason.TooManyTries, secondsLockedOut.ToString(CultureInfo.InvariantCulture));
         if (isPasswordWrong) return new Refuse(RefuseReason.WrongPassword, "");
+        if (!IsNameAllowed(hello.Name)) return new Refuse(RefuseReason.NameNotAllowed, "");
 
         // Checked before Full: a friend coming back before their dropped connection timed out still fills a place,
         // and should hear to wait a moment, not that the game is full.
@@ -25,6 +37,40 @@ public static class Joining
         if (isFull) return new Refuse(RefuseReason.Full, "");
 
         return null;
+    }
+
+    /// <summary>
+    /// False for a name that is blank, longer than <see cref="LongestName"/>, or has a control character. The name
+    /// shows over a character and in the host's log, and a friend's copy never sends one like that.
+    /// </summary>
+    public static bool IsNameAllowed(string name)
+    {
+        if (name.Trim().Length == 0 || name.Length > LongestName) return false;
+
+        foreach (var letter in name)
+        {
+            if (char.IsControl(letter)) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// A name anyone sent, safe to put in a log line: control characters become '?', and a long one is cut. A name
+    /// with a line break in it could otherwise make up log lines of its own.
+    /// </summary>
+    public static string ForLog(string name)
+    {
+        var isCut = name.Length > LongestName;
+        var kept = isCut ? name.Substring(0, LongestName) : name;
+        var letters = kept.ToCharArray();
+
+        for (var i = 0; i < letters.Length; i++)
+        {
+            if (char.IsControl(letters[i])) letters[i] = '?';
+        }
+
+        return isCut ? new string(letters) + "..." : new string(letters);
     }
 
     /// <summary>
