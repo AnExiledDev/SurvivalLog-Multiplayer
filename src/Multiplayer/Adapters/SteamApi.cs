@@ -131,6 +131,35 @@ internal static unsafe class SteamApi
     [DllImport(Dll)]
     public static extern void SteamAPI_SteamNetworkingMessage_t_Release(IntPtr self);
 
+    /// <summary>
+    /// Has Steam call <paramref name="callback"/> with a SteamNetworkingMessagesSessionRequest_t each time a player who
+    /// isn't accepted yet sends this player a message. The struct holds only who asked, as a SteamNetworkingIdentity.
+    /// </summary>
+    [DllImport(Dll)]
+    [return: MarshalAs(UnmanagedType.I1)]
+    public static extern bool SteamAPI_ISteamNetworkingUtils_SetGlobalCallback_MessagesSessionRequest(IntPtr self, IntPtr callback);
+
+    /// <summary>
+    /// The state of the session with a player, as an ESteamNetworkingConnectionState, with its send queue written to
+    /// <paramref name="status"/> (a SteamNetConnectionRealTimeStatus_t) when it isn't null.
+    /// </summary>
+    [DllImport(Dll)]
+    public static extern int SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo(IntPtr self, ref Identity remote, IntPtr info, byte* status);
+
+    public const int ConnectionConnecting = 1;
+    public const int ConnectionFindingRoute = 2;
+    public const int ConnectionConnected = 3;
+
+    /// <summary>
+    /// SteamNetConnectionRealTimeStatus_t is 120 bytes. Room for more, so a newer Steam that writes more can't
+    /// write past the end.
+    /// </summary>
+    public const int StatusBytes = 256;
+
+    /// <summary>Where the status holds the bytes of reliable messages not sent yet, and sent but not confirmed yet.</summary>
+    public const int StatusPendingReliableOffset = 40;
+    public const int StatusSentUnackedReliableOffset = 44;
+
     /// <summary>A UTF-8 string Steam owns, copied out. Null reads as empty.</summary>
     public static string Text(IntPtr utf8) => Marshal.PtrToStringUTF8(utf8) ?? "";
 }

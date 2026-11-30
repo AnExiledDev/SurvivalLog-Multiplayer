@@ -44,6 +44,13 @@ public interface IHostLink : ISteamLink
     /// <summary>Lets through the messages a player already sent. Does nothing for a player who hasn't sent any yet.</summary>
     void Accept(ulong player);
 
+    /// <summary>
+    /// Adds the players who asked to send this host messages since the last call to <paramref name="into"/>. Steam
+    /// says so for anyone, so this finds joiners the friends list hides: friends set to Invisible or Offline, and
+    /// people who are no longer friends. Does nothing on a connection that doesn't say.
+    /// </summary>
+    void TakeAsking(List<ulong> into) { }
+
     /// <summary>Tells friends this player is hosting, on <paramref name="modVersion"/>.</summary>
     void StartHosting(string modVersion);
 

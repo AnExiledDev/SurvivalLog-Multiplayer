@@ -63,6 +63,36 @@ public class VisitingTests
     }
 
     [Fact]
+    public void What_the_last_host_left_waiting_does_not_end_the_next_join()
+    {
+        // The last host kicked the player and said goodbye after the player had already left that join.
+        _steam.Arrive(HostId, new Kick());
+        _steam.Arrive(HostId, new Bye());
+
+        var dropped = Visiting.DropWaiting(_steam);
+        var visit = Visit(1);
+
+        visit.Frame(1.1);
+
+        Assert.Equal(2, dropped);
+        Assert.Null(visit.Session.Ended);
+        Assert.NotEqual(FriendState.Ended, visit.Session.State);
+    }
+
+    [Fact]
+    public void Without_dropping_them_the_old_messages_end_the_next_join()
+    {
+        // Shows what the drop guards against, so the test above can't pass for some other reason.
+        _steam.Arrive(HostId, new Kick());
+
+        var visit = Visit(1);
+
+        visit.Frame(1.1);
+
+        Assert.Equal(FriendState.Ended, visit.Session.State);
+    }
+
+    [Fact]
     public void Each_frame_pings_the_host_once_a_second()
     {
         var visit = Visit();

@@ -44,6 +44,9 @@ internal sealed class SteamPeople
     /// <summary>Sends what Steam refused earlier because too much waited to go out. Runs every frame.</summary>
     public void SendHeld() => _link?.SendHeld();
 
+    /// <summary>True once Steam confirmed every reliable message arrived, or when Steam was never opened.</summary>
+    public bool IsAllSent() => _link?.IsAllSent() ?? true;
+
     /// <summary>The friends hosting in this game, read again every few seconds while <see cref="WatchHosts"/> is on.</summary>
     public IReadOnlyList<SteamFriend> Hosts => _hosts?.Joinable ?? Array.Empty<SteamFriend>();
 

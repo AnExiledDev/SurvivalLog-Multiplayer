@@ -163,6 +163,56 @@ internal sealed partial class Session : IWindowOwner
         _log($"The game is closing while {doing}. Quit button: {button ?? "none"}");
     }
 
+    /// <summary>
+    /// Runs as the game closes. Says goodbye the way the Stop hosting and Leave buttons do, so friends see the game end
+    /// at once and Steam stops showing this player as hosting, then holds the close a moment for the goodbyes to go out.
+    /// </summary>
+    public void Quit(string? button)
+    {
+        LogQuit(button);
+
+        var hadSomeone = _hosted != null || _joined != null;
+
+        Try("stop hosting as the game closes", StopHostingForQuit);
+        Try("leave the host as the game closes", LeaveForQuit);
+
+        if (!hadSomeone) return;
+
+        var isSent = QuitWait.Run(() => _steam.IsAllSent() && Connection.IsDoneClosing, () => Clock.Now, System.Threading.Thread.Sleep);
+
+        _log(isSent ? "The goodbyes went out before the game closed" : "The game closed before every goodbye was confirmed");
+    }
+
+    private void StopHostingForQuit()
+    {
+        if (_hosted is not { } hosted) return;
+
+        _hosted = null;
+        hosted.Run.Stop();
+        hosted.Lan?.Dispose();
+    }
+
+    private void LeaveForQuit()
+    {
+        if (_joined is not { } joined) return;
+
+        _joined = null;
+        joined.Visiting.Session.Quit();
+        joined.Lan?.Dispose();
+    }
+
+    private void Try(string doing, Action step)
+    {
+        try
+        {
+            step();
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't {doing}: {ex}");
+        }
+    }
+
     private void RunSide(double now)
     {
         if (_hosted != null)
@@ -480,15 +530,24 @@ internal sealed partial class Session : IWindowOwner
     /// <summary>This PC's local network addresses, read when hosting starts or the window first needs them.</summary>
     private IReadOnlyList<string> LanAddresses => _lanAddresses ??= ReadLanAddresses();
 
+    /// <summary>
+    /// IPv4 addresses, or IPv6 ones on a network without IPv4. A PC with IPv6 often has several that change, so they'd
+    /// only crowd the list when IPv4 works anyway. Link-local ones are left out: their zone is a number on this PC
+    /// only, so a friend's PC can't use it.
+    /// </summary>
     private IReadOnlyList<string> ReadLanAddresses()
     {
         var found = new List<string>();
+        var foundV6 = new List<string>();
 
         try
         {
             foreach (var address in Dns.GetHostAddresses(Dns.GetHostName()))
             {
-                if (address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address)) found.Add(address.ToString());
+                if (IPAddress.IsLoopback(address)) continue;
+
+                if (address.AddressFamily == AddressFamily.InterNetwork) found.Add(address.ToString());
+                else if (address.AddressFamily == AddressFamily.InterNetworkV6 && !address.IsIPv6LinkLocal && !address.IsIPv6Teredo) foundV6.Add(address.ToString());
             }
         }
         catch (Exception ex)
@@ -496,6 +555,7 @@ internal sealed partial class Session : IWindowOwner
             _log($"Couldn't read this PC's addresses: {ex.Message}");
         }
 
+        if (found.Count == 0) found.AddRange(foundV6);
         if (found.Count == 0) found.Add("127.0.0.1");
 
         return found;
@@ -544,6 +604,7 @@ internal sealed partial class Session : IWindowOwner
             case JoinTarget.Steam steam when _steam.Link(now) is { } overSteam:
                 link = overSteam;
                 host = steam.Host;
+                StartFresh(overSteam, host);
                 break;
 
             case JoinTarget.Steam:
@@ -695,6 +756,19 @@ internal sealed partial class Session : IWindowOwner
         SkinSwap.Show(Skins.ForFriend(roster, session.Body, MySkin, joined.Game.LocalOf));
     }
 
+    /// <summary>
+    /// Steam keeps one link for every join. This shuts the last session with the host and drops what it left waiting,
+    /// so an old goodbye or kick can't end the new join, and an old cut off can't make a later end look like a drop.
+    /// </summary>
+    private void StartFresh(SteamLink link, ulong host)
+    {
+        link.Close(host);
+
+        var dropped = Visiting.DropWaiting(link);
+
+        if (dropped > 0) _log($"Dropped {dropped} messages left over from the last join");
+    }
+
     private void Leave()
     {
         if (_following != null)
@@ -781,7 +855,7 @@ internal sealed partial class Session : IWindowOwner
             return true;
         }
 
-        if (_settings.Rejoin.Value && Rejoin.IsDrop(ended, joined.WasPlaying, joined.Lan?.IsCutOff ?? false))
+        if (_settings.Rejoin.Value && Rejoin.IsDrop(ended, joined.WasPlaying, IsCutOff(joined, now)))
         {
             Follow(joined, isInCopy, now + Rejoin.TrySeconds, isRejoin: true);
             return true;
@@ -796,6 +870,11 @@ internal sealed partial class Session : IWindowOwner
 
         return true;
     }
+
+    /// <summary>Whether this side shut the connection because messages to the host were dropped, which counts as a drop.</summary>
+    private bool IsCutOff(Joined joined, double now) =>
+        joined.Lan?.IsCutOff
+        ?? (joined.Target is JoinTarget.Steam steam && _steam.Link(now) is { } link && link.IsCutOff(steam.Host));
 
     private string Why(Joined joined, FriendSession session, EndReason ended)
     {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Multiplayer.Core;
@@ -15,12 +16,25 @@ internal sealed unsafe class SteamLink : IHostLink
     private const int Channel = 0;
     private const int MostAtOnce = 64;
 
+    /// <summary>Players who asked and weren't taken yet are kept up to this many, so asks while nobody hosts can't pile up.</summary>
+    private const int MostAsking = 64;
+
+    /// <summary>Steam's callback. Kept here for good, since Steam holds on to it and may call it from its own thread.</summary>
+    private static readonly SessionRequested OnSessionRequest = Asked;
+    private static readonly ConcurrentQueue<ulong> Asking = new();
+
     private readonly IntPtr _messages;
     private readonly IntPtr _friends;
     private readonly IntPtr _utils;
     private readonly Action<string> _log;
     private readonly IntPtr[] _received = new IntPtr[MostAtOnce];
+    private readonly List<(ulong From, byte[] Bytes)> _arrived = new();
     private readonly HeldSends _held;
+    private readonly List<ulong> _dropped = new();
+    private readonly HashSet<ulong> _cutOff = new();
+
+    /// <summary>Everyone sent a reliable message since their connection was last shut, so quitting can wait for it to arrive.</summary>
+    private readonly HashSet<ulong> _talkedTo = new();
     private readonly Failures _failedSends;
 
     private SteamLink(IntPtr messages, IntPtr friends, IntPtr utils, ulong me, string myName, uint app, Action<string> log)
@@ -61,11 +75,44 @@ internal sealed unsafe class SteamLink : IHostLink
     /// <summary>Seconds on this link's clock, for how long refused messages have waited.</summary>
     private static double Now => Environment.TickCount64 / 1000.0;
 
-    public void Send(ulong player, byte[] bytes, bool isReliable) => _held.Send(player, bytes, isReliable, Now);
+    public void Send(ulong player, byte[] bytes, bool isReliable)
+    {
+        if (isReliable) _talkedTo.Add(player);
+
+        _held.Send(player, bytes, isReliable, Now);
+    }
 
     public void Receive(Action<ulong, byte[]> heard)
     {
-        foreach (var (from, bytes) in TakeArrived()) heard(from, bytes);
+        TakeArrived();
+
+        foreach (var (from, bytes) in _arrived) heard(from, bytes);
+
+        CutOffDropped(heard);
+    }
+
+    /// <summary>True when this link cut <paramref name="player"/> off and nothing shut their connection since.</summary>
+    public bool IsCutOff(ulong player) => _cutOff.Contains(player);
+
+    /// <summary>
+    /// True once every reliable message sent went out and Steam heard back that it arrived, or the session it was on
+    /// is over. Sends what Steam held back first. Quitting waits for this, since Steam's queue goes with the game.
+    /// </summary>
+    public bool IsAllSent()
+    {
+        SendHeld();
+
+        foreach (var player in _talkedTo)
+        {
+            if (!IsAllSentTo(player)) return false;
+        }
+
+        return true;
+    }
+
+    public void TakeAsking(List<ulong> into)
+    {
+        while (Asking.TryDequeue(out var player)) into.Add(player);
     }
 
     /// <summary>
@@ -85,11 +132,16 @@ internal sealed unsafe class SteamLink : IHostLink
         SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser(_messages, ref from);
     }
 
+    /// <summary>
+    /// Shuts the session with <paramref name="player"/>, with what still waits to go to them. Messages after this start
+    /// a new session, so nothing from the old one reaches the next.
+    /// </summary>
     public void Close(ulong player)
     {
-        var with = Identity.For(player);
-
-        SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser(_messages, ref with);
+        CloseSession(player);
+        _held.Forget(player);
+        _cutOff.Remove(player);
+        _talkedTo.Remove(player);
     }
 
     /// <summary>
@@ -177,6 +229,12 @@ internal sealed unsafe class SteamLink : IHostLink
         // Finding the relays takes a few seconds, so it starts now rather than on the first message.
         SteamAPI_ISteamNetworkingUtils_InitRelayNetworkAccess(relay);
 
+        // Says who asks to send messages, so the host can let in friends set to Invisible or Offline and people who
+        // aren't friends any more. The game runs Steam's callbacks itself, so whether this ever fires shows in the log.
+        var isAskingHeard = SteamAPI_ISteamNetworkingUtils_SetGlobalCallback_MessagesSessionRequest(relay, Marshal.GetFunctionPointerForDelegate(OnSessionRequest));
+
+        log(isAskingHeard ? "Listening for players who ask to join over Steam" : "Steam won't say who asks to join, so only friends seen in this game get in");
+
         return new SteamLink(messages, friends, utils, SteamAPI_ISteamUser_GetSteamID(user), Text(SteamAPI_ISteamFriends_GetPersonaName(friends)), SteamAPI_ISteamUtils_GetAppID(utils), log);
     }
 
@@ -192,21 +250,82 @@ internal sealed unsafe class SteamLink : IHostLink
     /// Copies out and frees everything waiting, before any of it is handled, so a message that breaks something
     /// downstream can't leave the rest unfreed.
     /// </summary>
-    private List<(ulong From, byte[] Bytes)> TakeArrived()
+    private void TakeArrived()
     {
-        var arrived = new List<(ulong, byte[])>();
         int count;
+
+        _arrived.Clear();
 
         do
         {
             fixed (IntPtr* received = _received) count = SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel(_messages, Channel, received, MostAtOnce);
 
-            for (var i = 0; i < count; i++) arrived.Add(CopyAndRelease(_received[i]));
+            for (var i = 0; i < count; i++) _arrived.Add(CopyAndRelease(_received[i]));
         }
         while (count == MostAtOnce);
-
-        return arrived;
     }
+
+    /// <summary>
+    /// Shuts the connection of every player whose waiting messages were dropped, and tells the session they left. A
+    /// player who missed reliable messages has a world that no longer matches, so carrying on would only go wrong.
+    /// </summary>
+    private void CutOffDropped(Action<ulong, byte[]> heard)
+    {
+        _dropped.Clear();
+        _held.TakeDropped(_dropped);
+
+        foreach (var player in _dropped)
+        {
+            CloseSession(player);
+            _cutOff.Add(player);
+            _talkedTo.Remove(player);
+            _log($"Cut off {player}: messages to them waited too long and were dropped");
+            heard(player, Protocol.Encode(new Bye()));
+        }
+    }
+
+    private void CloseSession(ulong player)
+    {
+        var with = Identity.For(player);
+
+        SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser(_messages, ref with);
+    }
+
+    /// <summary>A session still finding its route has sent nothing yet. One that ended has nothing left to send.</summary>
+    private bool IsAllSentTo(ulong player)
+    {
+        if (_held.WaitingFor(player) > 0) return false;
+
+        var with = Identity.For(player);
+        var status = stackalloc byte[StatusBytes];
+        var state = SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo(_messages, ref with, IntPtr.Zero, status);
+
+        if (state is ConnectionConnecting or ConnectionFindingRoute) return false;
+        if (state != ConnectionConnected) return true;
+
+        return *(int*)(status + StatusPendingReliableOffset) == 0 && *(int*)(status + StatusSentUnackedReliableOffset) == 0;
+    }
+
+    /// <summary>
+    /// Steam calls this, maybe from its own thread, when a player not let in yet sends a message. It only notes who,
+    /// and never throws, since an exception can't go back into Steam.
+    /// </summary>
+    private static void Asked(IntPtr request)
+    {
+        try
+        {
+            var player = SteamAPI_SteamNetworkingIdentity_GetSteamID64(request);
+
+            if (player != 0 && Asking.Count < MostAsking) Asking.Enqueue(player);
+        }
+        catch
+        {
+            // Nothing can be done here: the host still lets in friends it sees in this game.
+        }
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SessionRequested(IntPtr request);
 
     private static (ulong From, byte[] Bytes) CopyAndRelease(IntPtr message)
     {
@@ -227,6 +346,13 @@ internal sealed unsafe class SteamLink : IHostLink
 
     private SendResult TrySend(ulong player, byte[] bytes, bool isReliable)
     {
+        if (bytes.Length > SteamSize.MostMessageBytes)
+        {
+            _failedSends.Note($"send a message to {player}", $"it is {bytes.Length} bytes, more than Steam sends in one message");
+
+            return SendResult.Failed;
+        }
+
         var to = Identity.For(player);
         // Every message goes out at once instead of waiting a moment to share a packet, so moves and animations arrive on time.
         var flags = (isReliable ? SendReliable : 0) | SendNoNagle | SendAutoRestartBrokenSession;

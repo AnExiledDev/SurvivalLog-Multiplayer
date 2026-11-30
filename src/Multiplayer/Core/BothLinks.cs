@@ -51,6 +51,8 @@ public sealed class BothLinks : IHostLink
         if (!IsLan(player)) _steam.Accept(player);
     }
 
+    public void TakeAsking(List<ulong> into) => _steam.TakeAsking(into);
+
     public void StartHosting(string modVersion) => _steam.StartHosting(modVersion);
 
     public void StopHosting() => _steam.StopHosting();

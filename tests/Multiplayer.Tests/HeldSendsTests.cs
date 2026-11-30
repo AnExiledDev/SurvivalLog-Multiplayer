@@ -126,10 +126,82 @@ public class HeldSendsTests
         Assert.Empty(_wire.To(Ann));
         Assert.Equal(0, held.WaitingFor(Ann));
         Assert.Contains("Dropped 2 messages to 1", Assert.Single(_log));
+        Assert.Equal(new[] { Ann }, Dropped(held));
 
         held.Send(Ann, Message(3), isReliable: true, now: HeldSends.GiveUpSeconds + 2);
 
         Assert.Equal(new byte[] { 3 }, _wire.To(Ann));
+    }
+
+    [Fact]
+    public void After_a_line_is_dropped_nothing_more_goes_to_that_player_until_they_are_cut_off()
+    {
+        var held = Held();
+
+        // A friend's link stalls in the middle of the save.
+        _wire.Room[Ann] = 0;
+        held.Send(Ann, Message(1), isReliable: true, now: 0);
+        _wire.Room[Ann] = 10;
+        held.Frame(HeldSends.GiveUpSeconds + 1);
+
+        // The link came back. Sending the next pieces now would leave the friend with a hole in the save.
+        held.Send(Ann, Message(2), isReliable: true, now: HeldSends.GiveUpSeconds + 1);
+        held.Send(Ann, Message(3), isReliable: false, now: HeldSends.GiveUpSeconds + 1);
+        held.Frame(HeldSends.GiveUpSeconds + 2);
+
+        Assert.Empty(_wire.To(Ann));
+        Assert.Equal(new[] { Ann }, Dropped(held));
+        Assert.Empty(Dropped(held));
+    }
+
+    [Fact]
+    public void Dropping_one_player_holds_up_nobody_else()
+    {
+        var held = Held(mostBytes: 1);
+
+        _wire.Room[Ann] = 0;
+        held.Send(Ann, Message(1), isReliable: true, now: 0);
+        held.Send(Ann, Message(2), isReliable: true, now: 0);
+        held.Send(Bob, Message(3), isReliable: true, now: 0);
+
+        Assert.Equal(new byte[] { 3 }, _wire.To(Bob));
+        Assert.Equal(new[] { Ann }, Dropped(held));
+    }
+
+    [Fact]
+    public void A_shut_connection_loses_what_waited_and_is_not_cut_off_again()
+    {
+        var held = Held(mostBytes: 1);
+
+        _wire.Room[Ann] = 0;
+        held.Send(Ann, Message(1), isReliable: true, now: 0);
+        held.Forget(Ann);
+        _wire.Room[Ann] = 10;
+        held.Frame(1);
+
+        Assert.Empty(_wire.To(Ann));
+        Assert.Equal(0, held.WaitingFor(Ann));
+
+        _wire.Room[Ann] = 0;
+        held.Send(Ann, Message(2), isReliable: true, now: 2);
+        held.Send(Ann, Message(3), isReliable: true, now: 2);
+        held.Forget(Ann);
+
+        Assert.Empty(Dropped(held));
+
+        _wire.Room[Ann] = 10;
+        held.Send(Ann, Message(4), isReliable: true, now: 3);
+
+        Assert.Equal(new byte[] { 4 }, _wire.To(Ann));
+    }
+
+    private static List<ulong> Dropped(HeldSends held)
+    {
+        var dropped = new List<ulong>();
+
+        held.TakeDropped(dropped);
+
+        return dropped;
     }
 
     [Fact]
@@ -161,6 +233,7 @@ public class HeldSendsTests
 
         Assert.Equal(0, held.WaitingFor(Ann));
         Assert.Contains("Dropped 4 messages to 1", Assert.Single(_log));
+        Assert.Equal(new[] { Ann }, Dropped(held));
 
         _wire.Room[Ann] = 10;
         held.Send(Ann, Message(5), isReliable: true, now: 1);

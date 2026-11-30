@@ -35,15 +35,16 @@ public sealed class Ticker : MonoBehaviour
     }
 
     // Unity calls this once the game really closes. The game's quit buttons name themselves in TelemetryProbe first.
+    // The game shuts Steam down later, in SteamManager.OnDestroy, so Steam still sends while this waits.
     private void OnApplicationQuit()
     {
         try
         {
-            _session?.LogQuit(TelemetryProbe._quitSource);
+            _session?.Quit(TelemetryProbe._quitSource);
         }
         catch (Exception ex)
         {
-            _log($"Couldn't log why the game is closing: {ex}");
+            _log($"Couldn't say goodbye as the game closes: {ex}");
         }
     }
 }

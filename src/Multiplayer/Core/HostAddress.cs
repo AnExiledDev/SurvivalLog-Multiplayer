@@ -69,8 +69,35 @@ public sealed record HostAddress(string Host, int Port)
 
     /// <summary>A computer name or an IPv4 address: letters, digits, dots and hyphens.</summary>
     private static bool IsName(string host) =>
-        host.Length is > 0 and <= 253 && host.All(c => c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '.' or '-');
+        host.Length is > 0 and <= 253
+        && host.All(c => IsLetterOrDigit(c) || c is '.' or '-')
+        && (!host.All(c => c is (>= '0' and <= '9') or '.') || IsFullIPv4(host));
 
-    private static bool IsIPv6(string host) =>
-        host.Length > 1 && host.Contains(':') && host.All(c => c is (>= 'a' and <= 'f') or (>= 'A' and <= 'F') or (>= '0' and <= '9') or ':' or '.');
+    /// <summary>
+    /// The system reads "192.168.1" as 192.168.0.1 and "10" as 0.0.0.10, so a half typed address would connect
+    /// somewhere else and wait for a timeout. Only all four parts count as an IPv4 address.
+    /// </summary>
+    private static bool IsFullIPv4(string host)
+    {
+        var parts = host.Split('.');
+
+        return parts.Length == 4 && parts.All(part => part.Length is > 0 and <= 3 && int.Parse(part, CultureInfo.InvariantCulture) <= 255);
+    }
+
+    /// <summary>
+    /// An IPv6 address, maybe with a zone after '%', like fe80::1%12 or fe80::1%eth0. A link-local address needs the
+    /// zone to say which network card it goes out on.
+    /// </summary>
+    private static bool IsIPv6(string host)
+    {
+        var percent = host.IndexOf('%');
+        var address = percent < 0 ? host : host.Substring(0, percent);
+        var zone = percent < 0 ? null : host.Substring(percent + 1);
+
+        if (zone is not null && (zone.Length == 0 || !zone.All(c => IsLetterOrDigit(c) || c is '.' or '-' or '_'))) return false;
+
+        return address.Length > 1 && address.Contains(':') && address.All(c => c is (>= 'a' and <= 'f') or (>= 'A' and <= 'F') or (>= '0' and <= '9') or ':' or '.');
+    }
+
+    private static bool IsLetterOrDigit(char c) => c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9');
 }

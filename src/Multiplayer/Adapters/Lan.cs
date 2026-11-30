@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading;
 using System.Threading.Tasks;
 using Multiplayer.Core;
 
@@ -20,6 +21,9 @@ internal sealed class Connection : IDisposable
 
     /// <summary>How long closing waits, at most, to send what is left and for the other side to close.</summary>
     public const int ClosingMs = 1000;
+
+    /// <summary>How many closings run on worker threads now. Quitting waits for them, since the game ends those threads.</summary>
+    private static int _closingNow;
 
     private readonly Socket _socket;
     private readonly FrameReader _reader = new();
@@ -40,6 +44,9 @@ internal sealed class Connection : IDisposable
     public string? Problem { get; private set; }
 
     public bool IsClosed => Problem is not null;
+
+    /// <summary>True when no connection is still closing, so every goodbye handed to one went out or gave up.</summary>
+    public static bool IsDoneClosing => Volatile.Read(ref _closingNow) == 0;
 
     public void Send(byte[] message)
     {
@@ -72,7 +79,18 @@ internal sealed class Connection : IDisposable
     {
         if (connections.Count == 0) return;
 
-        Task.Run(() => CloseAll(connections));
+        Interlocked.Increment(ref _closingNow);
+        Task.Run(() =>
+        {
+            try
+            {
+                CloseAll(connections);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _closingNow);
+            }
+        });
     }
 
     /// <summary>Shuts the connection at once, without sending what is still waiting.</summary>

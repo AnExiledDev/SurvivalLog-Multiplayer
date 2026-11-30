@@ -35,6 +35,12 @@ public sealed class HeldSends
     private readonly Dictionary<ulong, Line> _lines = new();
     private readonly List<ulong> _finished = new();
 
+    /// <summary>
+    /// Players whose line was dropped and who haven't been handed to <see cref="TakeDropped"/> yet. Nothing more goes to
+    /// them until then: a reliable message sent after the dropped ones would arrive with a hole in front of it.
+    /// </summary>
+    private readonly HashSet<ulong> _dropped = new();
+
     public HeldSends(Func<ulong, byte[], bool, SendResult> send, Action<string> log, long mostBytes = MostBytes)
     {
         _send = send;
@@ -45,8 +51,29 @@ public sealed class HeldSends
     /// <summary>How many messages wait to go to <paramref name="player"/>.</summary>
     public int WaitingFor(ulong player) => _lines.TryGetValue(player, out var line) ? line.Messages.Count : 0;
 
+    /// <summary>
+    /// Adds every player whose line was dropped since the last call to <paramref name="into"/>, and lets messages go to
+    /// them again. The caller cuts each one off, so the next messages start a new session instead of one with a hole.
+    /// </summary>
+    public void TakeDropped(List<ulong> into)
+    {
+        if (_dropped.Count == 0) return;
+
+        into.AddRange(_dropped);
+        _dropped.Clear();
+    }
+
+    /// <summary>Forgets what waits for <paramref name="player"/>, for a connection that was shut.</summary>
+    public void Forget(ulong player)
+    {
+        _lines.Remove(player);
+        _dropped.Remove(player);
+    }
+
     public void Send(ulong player, byte[] bytes, bool isReliable, double now)
     {
+        if (_dropped.Contains(player)) return;
+
         if (!isReliable)
         {
             _send(player, bytes, false);
@@ -60,6 +87,7 @@ public sealed class HeldSends
             if (line.Bytes <= _mostBytes) return;
 
             _lines.Remove(player);
+            _dropped.Add(player);
             _log($"Dropped {line.Messages.Count} messages to {player}: more than {_mostBytes / (1024 * 1024)} MB waited to go to them");
 
             return;
@@ -86,6 +114,7 @@ public sealed class HeldSends
             {
                 _log($"Dropped {line.Messages.Count} messages to {player}: their connection took nothing for {GiveUpSeconds:0} seconds");
                 _finished.Add(player);
+                _dropped.Add(player);
             }
             else if (SendWaiting(player, line, now))
             {

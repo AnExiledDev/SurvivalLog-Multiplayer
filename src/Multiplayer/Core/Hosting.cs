@@ -14,13 +14,15 @@ public sealed class Hosting : IHosting
     public const double FriendsSeconds = 5;
 
     /// <summary>
-    /// How often friends in this game are let in. Steam holds a new player's messages until the host accepts them, and
-    /// tells the host only through a callback this mod can't get, so the host keeps accepting everyone who might write.
+    /// How often friends in this game are let in. Steam holds a new player's messages until the host accepts them. It
+    /// also says who asked, but that callback isn't proven to reach the mod under the game's Steam setup, so the host
+    /// keeps accepting every friend in this game who might write.
     /// </summary>
     public const double AcceptSeconds = 1;
 
     private readonly IHostLink _link;
     private readonly Action<ulong, byte[]> _heard;
+    private readonly List<ulong> _asking = new();
     private List<ulong> _inGame = new();
     private double _now;
     private double _nextFriends;
@@ -49,7 +51,13 @@ public sealed class Hosting : IHosting
             _inGame = Hosts.MightJoin(_link.Friends(), _link.App).ToList();
         }
 
-        // Letting friends in before reading means a friend's first message is handled the frame it is let through.
+        // Letting players in before reading means a first message is handled the frame it is let through. Anyone who
+        // asked is let in, friend or not: their Hello still has to pass every join check, the password too.
+        _asking.Clear();
+        _link.TakeAsking(_asking);
+
+        foreach (var player in _asking) _link.Accept(player);
+
         if (now >= _nextAccept)
         {
             foreach (var player in _inGame) _link.Accept(player);
