@@ -31,6 +31,12 @@ public sealed class BothLinks : IHostLink
         else _steam.Send(player, bytes, isReliable);
     }
 
+    public void Close(ulong player)
+    {
+        if (IsLan(player)) _lan.Close(player);
+        else _steam.Close(player);
+    }
+
     public void Receive(Action<ulong, byte[]> heard)
     {
         _lan.Receive(heard);

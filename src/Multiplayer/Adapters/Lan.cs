@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading.Tasks;
 using Multiplayer.Core;
 
 namespace Multiplayer.Adapters;
@@ -59,7 +61,26 @@ internal sealed class Connection : IDisposable
         Read(heard);
     }
 
-    public void Dispose() => CloseAll(new[] { this });
+    /// <summary>Closes it the polite way, off the game's thread. Nothing may touch this connection after.</summary>
+    public void Dispose() => CloseLater(new[] { this });
+
+    /// <summary>
+    /// Closes the connections on a worker thread, so the game keeps drawing while a slow friend takes its time. The
+    /// caller hands them over and never touches them again, so only that thread uses them from then on.
+    /// </summary>
+    public static void CloseLater(IReadOnlyList<Connection> connections)
+    {
+        if (connections.Count == 0) return;
+
+        Task.Run(() => CloseAll(connections));
+    }
+
+    /// <summary>Shuts the connection at once, without sending what is still waiting.</summary>
+    public void Close(string problem)
+    {
+        Problem = problem;
+        _socket.Close();
+    }
 
     /// <summary>
     /// Closes the connections all at once. Each sends what is still waiting, says it is done sending, then waits for
@@ -67,7 +88,23 @@ internal sealed class Connection : IDisposable
     /// still unread makes the system cut the connection hard, which throws away the last messages that were still on
     /// their way, the goodbye with them.
     /// </summary>
-    public static void CloseAll(IReadOnlyList<Connection> connections)
+    private static void CloseAll(IReadOnlyList<Connection> connections)
+    {
+        try
+        {
+            WaitForTheOtherSides(connections);
+        }
+        finally
+        {
+            foreach (var connection in connections)
+            {
+                connection.Problem ??= "closed";
+                connection._socket.Close();
+            }
+        }
+    }
+
+    private static void WaitForTheOtherSides(IReadOnlyList<Connection> connections)
     {
         var deadline = Environment.TickCount64 + ClosingMs;
         var closing = new List<Connection>(connections);
@@ -80,7 +117,7 @@ internal sealed class Connection : IDisposable
 
             var left = deadline - Environment.TickCount64;
 
-            if (closing.Count == 0 || left <= 0) break;
+            if (closing.Count == 0 || left <= 0) return;
 
             sending.Clear();
             reading.Clear();
@@ -93,14 +130,8 @@ internal sealed class Connection : IDisposable
             }
             catch (SocketException)
             {
-                break;
+                return;
             }
-        }
-
-        foreach (var connection in connections)
-        {
-            connection.Problem ??= "closed";
-            connection._socket.Close();
         }
     }
 
@@ -192,12 +223,6 @@ internal sealed class Connection : IDisposable
             if (_reader.Problem is { } problem) Close(problem);
         }
     }
-
-    private void Close(string problem)
-    {
-        Problem = problem;
-        _socket.Close();
-    }
 }
 
 /// <summary>
@@ -207,20 +232,58 @@ internal sealed class Connection : IDisposable
 /// </summary>
 internal sealed class LanHost : IPlayerLink, IDisposable
 {
+    /// <summary>The most connections open at once. A full game is far fewer, so more is someone flooding the port.</summary>
+    public const int MostConnections = 32;
+
+    /// <summary>The most connections open at once that haven't sent a whole message yet.</summary>
+    public const int MostQuiet = 8;
+
+    /// <summary>A connection that sends no whole message this long after it opened is closed. A real friend says hello at once.</summary>
+    public const int QuietMs = 10_000;
+
+    /// <summary>How many connections are taken in one frame, so a flood of them can't hold up the game.</summary>
+    public const int MostAcceptsPerFrame = 16;
+
+    /// <summary>After the host closes a connection, that address waits this long before it may connect again.</summary>
+    public const int FirstWaitMs = 2_000;
+
+    /// <summary>The wait doubles with each close, up to this.</summary>
+    public const int MostWaitMs = 60_000;
+
+    /// <summary>An address with no close for this long starts over at the first wait.</summary>
+    public const int ForgetMs = 600_000;
+
     private readonly TcpListener _listener;
+    private readonly Func<long> _now;
     private readonly Dictionary<ulong, Player> _players = new();
+    private readonly Queue<Player> _closing = new();
     private readonly List<ulong> _dropped = new();
+    private readonly Dictionary<IPAddress, CloseWait> _waits = new();
+    private readonly List<IPAddress> _forget = new();
     private Action<ulong, byte[]>? _heard;
     private ulong _lastPlayer;
     private bool _isClosed;
 
-    private LanHost(TcpListener listener) => _listener = listener;
+    private LanHost(TcpListener listener, Func<long> now)
+    {
+        _listener = listener;
+        _now = now;
+    }
 
     /// <summary>The port friends connect to. Opening on port 0 picks a free one.</summary>
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
-    /// <summary>Starts listening on every address of this machine, or returns null and why not, like a port already in use.</summary>
-    public static LanHost? Open(int port, out string? problem)
+    /// <summary>How many connections are open, for tests.</summary>
+    internal int Connections => _players.Count;
+
+    /// <summary>Takes the next waiting connection. Tests swap it to make taking one fail.</summary>
+    internal Func<TcpListener, Socket> TakeConnection { get; set; } = listener => listener.AcceptSocket();
+
+    /// <summary>
+    /// Starts listening on every address of this machine, or returns null and why not, like a port already in use.
+    /// <paramref name="now"/> is a clock in milliseconds, for tests; the system's is used when it is null.
+    /// </summary>
+    public static LanHost? Open(int port, out string? problem, Func<long>? now = null)
     {
         try
         {
@@ -229,7 +292,7 @@ internal sealed class LanHost : IPlayerLink, IDisposable
             listener.Start();
             problem = null;
 
-            return new LanHost(listener);
+            return new LanHost(listener, now ?? (() => Environment.TickCount64));
         }
         catch (SocketException ex)
         {
@@ -241,7 +304,21 @@ internal sealed class LanHost : IPlayerLink, IDisposable
 
     public void Send(ulong player, byte[] bytes, bool isReliable)
     {
-        if (_players.TryGetValue(player, out var found)) found.Connection.Send(bytes);
+        if (_players.TryGetValue(player, out var found) && !found.IsClosing) found.Connection.Send(bytes);
+    }
+
+    /// <summary>
+    /// Sends what is already waiting for <paramref name="player"/>, then shuts their connection. It is read as their
+    /// goodbye on the next <see cref="Receive"/>, and their address has to wait a while before it may connect again.
+    /// Safe to call from inside <see cref="Receive"/>.
+    /// </summary>
+    public void Close(ulong player)
+    {
+        if (_isClosed || !_players.TryGetValue(player, out var found) || found.IsClosing) return;
+
+        found.IsClosing = true;
+        _closing.Enqueue(found);
+        AddWait(found.Address, _now());
     }
 
     public void Receive(Action<ulong, byte[]> heard)
@@ -250,22 +327,11 @@ internal sealed class LanHost : IPlayerLink, IDisposable
 
         _heard = heard;
 
-        while (_listener.Pending()) Accept();
-
-        _dropped.Clear();
-
-        foreach (var (id, player) in _players)
-        {
-            player.Connection.Pump(player.Heard);
-
-            if (player.Connection.IsClosed) _dropped.Add(id);
-        }
-
-        foreach (var id in _dropped)
-        {
-            _players.Remove(id);
-            heard(id, Protocol.Encode(new Bye()));
-        }
+        FinishClosing();
+        AcceptWaiting();
+        PumpPlayers();
+        RemoveDropped(heard);
+        FinishClosing();
     }
 
     public void Dispose()
@@ -278,30 +344,186 @@ internal sealed class LanHost : IPlayerLink, IDisposable
 
         foreach (var player in _players.Values) connections.Add(player.Connection);
 
-        Connection.CloseAll(connections);
         _players.Clear();
+        _closing.Clear();
         _listener.Stop();
+        Connection.CloseLater(connections);
     }
 
-    private void Accept()
+    private void AcceptWaiting()
     {
-        var id = ++_lastPlayer;
+        for (var i = 0; i < MostAcceptsPerFrame && _listener.Pending(); i++)
+        {
+            Socket socket;
 
-        _players[id] = new Player(new Connection(_listener.AcceptSocket()), bytes => _heard?.Invoke(id, bytes));
+            try
+            {
+                socket = TakeConnection(_listener);
+            }
+            catch (SocketException)
+            {
+                // It was reset before it could be taken. Everyone else still gets read this frame.
+                return;
+            }
+
+            if (!TryAdd(socket)) socket.Close();
+        }
     }
+
+    /// <summary>Makes the connection a player, or false when it is turned away or already broken.</summary>
+    private bool TryAdd(Socket socket)
+    {
+        try
+        {
+            if (socket.RemoteEndPoint is not IPEndPoint remote) return false;
+
+            var address = remote.Address.IsIPv4MappedToIPv6 ? remote.Address.MapToIPv4() : remote.Address;
+            var now = _now();
+
+            if (!IsLetIn(address, now)) return false;
+
+            var player = new Player(++_lastPlayer, address, now, new Connection(socket), this);
+
+            _players[player.Id] = player;
+
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+    }
+
+    private bool IsLetIn(IPAddress address, long now)
+    {
+        if (_players.Count >= MostConnections || QuietCount() >= MostQuiet) return false;
+
+        ForgetOldWaits(now);
+
+        return !_waits.TryGetValue(address, out var wait) || now >= wait.ClosedAt + wait.Ms;
+    }
+
+    private int QuietCount()
+    {
+        var count = 0;
+
+        foreach (var player in _players.Values)
+        {
+            if (!player.HasSent && !player.IsClosing) count++;
+        }
+
+        return count;
+    }
+
+    private void PumpPlayers()
+    {
+        var now = _now();
+
+        _dropped.Clear();
+
+        foreach (var player in _players.Values)
+        {
+            if (player.IsClosing) continue;
+
+            player.Connection.Pump(player.Heard);
+
+            if (player.IsClosing) continue;
+
+            if (!player.HasSent && !player.Connection.IsClosed && now - player.OpenedAt >= QuietMs)
+            {
+                player.Connection.Close($"sent nothing in {QuietMs / 1000} s");
+                AddWait(player.Address, now);
+            }
+
+            if (player.Connection.IsClosed) _dropped.Add(player.Id);
+        }
+    }
+
+    private void RemoveDropped(Action<ulong, byte[]> heard)
+    {
+        foreach (var id in _dropped)
+        {
+            _players.Remove(id);
+            heard(id, Protocol.Encode(new Bye()));
+        }
+    }
+
+    /// <summary>
+    /// Hands the connections the session closed to the worker thread, each read as a goodbye. One at a time, since a
+    /// goodbye can make the session close another.
+    /// </summary>
+    private void FinishClosing()
+    {
+        while (_closing.Count > 0)
+        {
+            var player = _closing.Dequeue();
+
+            if (!_players.Remove(player.Id)) continue;
+
+            Connection.CloseLater(new[] { player.Connection });
+            _heard?.Invoke(player.Id, Protocol.Encode(new Bye()));
+        }
+    }
+
+    private void Hear(Player player, byte[] bytes)
+    {
+        if (player.IsClosing) return;
+
+        player.HasSent = true;
+        _heard?.Invoke(player.Id, bytes);
+    }
+
+    private void AddWait(IPAddress address, long now)
+    {
+        ForgetOldWaits(now);
+
+        var ms = _waits.TryGetValue(address, out var last) ? Math.Min(last.Ms * 2, MostWaitMs) : FirstWaitMs;
+
+        _waits[address] = new CloseWait(ms, now);
+    }
+
+    private void ForgetOldWaits(long now)
+    {
+        _forget.Clear();
+
+        foreach (var (address, wait) in _waits)
+        {
+            if (now - wait.ClosedAt >= ForgetMs) _forget.Add(address);
+        }
+
+        foreach (var address in _forget) _waits.Remove(address);
+    }
+
+    /// <summary>How long an address waits after the host last closed one of its connections, and when that was.</summary>
+    private readonly record struct CloseWait(long Ms, long ClosedAt);
 
     /// <summary>A connected player, with the callback that hands on what they send, made once so reading allocates nothing.</summary>
     private sealed class Player
     {
-        public Player(Connection connection, Action<byte[]> heard)
+        public Player(ulong id, IPAddress address, long openedAt, Connection connection, LanHost host)
         {
+            Id = id;
+            Address = address;
+            OpenedAt = openedAt;
             Connection = connection;
-            Heard = heard;
+            Heard = bytes => host.Hear(this, bytes);
         }
+
+        public ulong Id { get; }
+
+        public IPAddress Address { get; }
+
+        public long OpenedAt { get; }
 
         public Connection Connection { get; }
 
         public Action<byte[]> Heard { get; }
+
+        /// <summary>A whole message has come in, so this is someone who speaks the game's language.</summary>
+        public bool HasSent { get; set; }
+
+        /// <summary>The session closed it. Nothing more is read from it or sent to it.</summary>
+        public bool IsClosing { get; set; }
     }
 }
 
@@ -316,25 +538,29 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
     private static readonly byte[] ByeBytes = Protocol.Encode(new Bye());
 
     private readonly Socket _socket;
-    private readonly System.Threading.Tasks.Task _connecting;
+    private readonly Task _connecting;
     private readonly List<byte[]> _early = new();
     private readonly Action<byte[]> _fromHost;
     private Action<ulong, byte[]>? _heard;
     private Connection? _connection;
     private bool _isGone;
+    private bool _isDisposed;
 
     public LanFriend(IPAddress address, int port)
         : this(new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp), socket => socket.ConnectAsync(address, port))
     {
     }
 
-    /// <summary>Connects to a computer name or an address, looking the name up first.</summary>
+    /// <summary>
+    /// Connects to a computer name or an address, looking the name up first. Numbers that aren't a whole address, like
+    /// "192.168.1", fail at once: the lookup would read them as some other address and wait for it to time out.
+    /// </summary>
     public LanFriend(string host, int port)
-        : this(new Socket(SocketType.Stream, ProtocolType.Tcp), socket => socket.ConnectAsync(host, port))
+        : this(new Socket(SocketType.Stream, ProtocolType.Tcp), socket => IsShortNumbers(host) ? NoSuchHost() : socket.ConnectAsync(host, port))
     {
     }
 
-    private LanFriend(Socket socket, Func<Socket, System.Threading.Tasks.Task> connect)
+    private LanFriend(Socket socket, Func<Socket, Task> connect)
     {
         _socket = socket;
         _connecting = connect(socket);
@@ -355,12 +581,17 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
     /// <summary>The connection ended without the host saying goodbye: a crash, a lost network, or a host that never answered.</summary>
     public bool IsCutOff => Problem is not null && !HeardBye;
 
-    /// <summary>Reads "1.2.3.4" or "localhost" into an address, or returns null when it is neither.</summary>
+    /// <summary>
+    /// Reads "1.2.3.4", an IPv6 address or "localhost" into an address, or returns null when it is none of them. An
+    /// IPv4 address needs all four numbers, so a half typed one isn't read as some other address.
+    /// </summary>
     public static IPAddress? Address(string text)
     {
         var trimmed = text.Trim();
 
-        if (IPAddress.TryParse(trimmed, out var address)) return address;
+        if (trimmed.Contains(':')) return IPAddress.TryParse(trimmed, out var v6) ? v6 : null;
+
+        if (FourNumbers(trimmed) is { } v4) return v4;
 
         if (string.Equals(trimmed, "localhost", StringComparison.OrdinalIgnoreCase)) return IPAddress.Loopback;
 
@@ -369,6 +600,8 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
 
     public void Send(ulong player, byte[] bytes, bool isReliable)
     {
+        if (_isDisposed) return;
+
         if (_connection is null) _early.Add(bytes);
         else _connection.Send(bytes);
     }
@@ -392,11 +625,62 @@ internal sealed class LanFriend : IPlayerLink, IDisposable
         if (_connection.IsClosed) Gone(heard, _connection.Problem ?? "the connection closed");
     }
 
+    /// <summary>Closes off the game's thread. Sending and reading do nothing after this.</summary>
     public void Dispose()
     {
+        if (_isDisposed) return;
+
+        _isDisposed = true;
+        _isGone = true;
+
         if (_connection is not null) _connection.Dispose();
         else _socket.Close();
     }
+
+    /// <summary>"a.b.c.d" with each part 0 to 255 written in 1 to 3 digits, or null.</summary>
+    private static IPAddress? FourNumbers(string text)
+    {
+        var parts = text.Split('.');
+
+        if (parts.Length != 4) return null;
+
+        var bytes = new byte[4];
+
+        for (var i = 0; i < 4; i++)
+        {
+            if (!IsDigits(parts[i]) || parts[i].Length > 3) return null;
+
+            var number = int.Parse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture);
+
+            if (number > 255) return null;
+
+            bytes[i] = (byte)number;
+        }
+
+        return new IPAddress(bytes);
+    }
+
+    /// <summary>Only digits and dots, but not a whole address. A name lookup would read it as an address anyway.</summary>
+    private static bool IsShortNumbers(string host)
+    {
+        var trimmed = host.Trim();
+
+        return trimmed.Length > 0 && IsDigits(trimmed.Replace(".", "")) && FourNumbers(trimmed) is null;
+    }
+
+    private static bool IsDigits(string text)
+    {
+        if (text.Length == 0) return false;
+
+        foreach (var c in text)
+        {
+            if (c is < '0' or > '9') return false;
+        }
+
+        return true;
+    }
+
+    private static Task NoSuchHost() => Task.FromException(new SocketException((int)SocketError.HostNotFound));
 
     /// <summary>True once connecting finished, either way. Sets up the connection when it worked.</summary>
     private bool Connected()

@@ -102,7 +102,7 @@ public sealed class LanTests : IDisposable
     {
         var friend = Friend();
         var heard = new List<Message>();
-        var save = Enumerable.Range(0, 2_000_000).Select(i => (byte)(i * 13)).ToArray();
+        var save = Enumerable.Range(0, 1_000_000).Select(i => (byte)(i * 13)).ToArray();
 
         friend.Send(LanFriend.Host, Protocol.Encode(new Ping(0)), isReliable: false);
         Until(() => _hostHeard.Count > 0, (friend, heard));
@@ -226,7 +226,7 @@ public sealed class LanTests : IDisposable
     public void Closing_while_a_big_message_is_half_sent_still_delivers_it_whole_and_then_what_came_after()
     {
         var (connection, far) = SmallBufferPair();
-        var save = Enumerable.Range(0, 1 << 20).Select(i => (byte)(i * 7)).ToArray();
+        var save = Enumerable.Range(0, 1_000_000).Select(i => (byte)(i * 7)).ToArray();
 
         connection.Send(Protocol.Encode(new SaveChunk(0, save)));
         connection.Send(Protocol.Encode(new Bye()));

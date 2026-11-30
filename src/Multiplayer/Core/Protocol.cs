@@ -16,6 +16,12 @@ public sealed record Unreadable(string Why) : Decoded;
 /// </summary>
 public static class Protocol
 {
+    /// <summary>
+    /// The longest message there is. Saves go in 32 KB chunks and the biggest other messages are mod bodies at 64 KB, so
+    /// this leaves lots of room, and a longer one is read as unreadable before anything is made from it.
+    /// </summary>
+    public const int MostBytes = 1024 * 1024;
+
     private enum Kind : byte
     {
         Hello = 1,
@@ -343,6 +349,8 @@ public static class Protocol
 
     public static Decoded Decode(byte[] data)
     {
+        if (data.Length > MostBytes) return new Unreadable($"{data.Length} bytes is longer than any message");
+
         try
         {
             var wire = new WireReader(data);
@@ -364,7 +372,7 @@ public static class Protocol
 
         return kind switch
         {
-            Kind.Hello => new Hello(wire.String(), wire.String(), wire.String()),
+            Kind.Hello => new Hello(wire.String(), wire.String(), wire.String(Hello.MostNameChars)),
             Kind.Welcome => new Welcome(wire.VarInt(), wire.Int(), wire.ULong()),
             Kind.Refuse => new Refuse(ReadReason(wire), wire.String()),
             Kind.SaveChunk => new SaveChunk(wire.Int(), wire.Bytes()),
@@ -389,14 +397,14 @@ public static class Protocol
             Kind.DailyLog => ReadDailyLog(wire),
             Kind.DailyLogClosed => new DailyLogClosed(),
             Kind.Notice => new Notice(ReadNoticeKind(wire)),
-            Kind.ModMessage => new ModMessage(wire.String(), wire.Bytes()),
+            Kind.ModMessage => new ModMessage(wire.String(ModMessage.MostChannelChars), wire.Bytes(ModMessage.MostBodyBytes)),
             Kind.BusEvents => new BusEvents(ReadBusEvents(wire)),
             Kind.BusCalls => new BusCalls(ReadBusCalls(wire)),
             Kind.BusReply => new BusReply(wire.Int(), BusWire.ReadArgs(wire)),
             Kind.ScreenSharing => new ScreenSharing(wire.Bool()),
             Kind.BusQuestions => new BusQuestions(ReadBusCalls(wire)),
             Kind.BusAnswer => new BusAnswer(ReadBusCall(wire), BusWire.ReadArgs(wire)),
-            Kind.JoinDetails => new JoinDetails(wire.String(), ReadMods(wire)),
+            Kind.JoinDetails => new JoinDetails(wire.String(JoinDetails.MostPasswordChars), ReadMods(wire)),
             Kind.HostMods => new HostMods(ReadMods(wire)),
             Kind.Kick => new Kick(),
             Kind.ItemsTaken => new ItemsTaken(ReadTaken(wire)),
@@ -446,10 +454,10 @@ public static class Protocol
 
     private static List<ModEntry> ReadMods(WireReader wire)
     {
-        var count = wire.Items(LeastModBytes);
-        var mods = new List<ModEntry>(count);
+        var count = wire.Items(LeastModBytes, JoinDetails.MostMods);
+        var mods = new List<ModEntry>(WireReader.Presize(count));
 
-        for (var i = 0; i < count; i++) mods.Add(new ModEntry(wire.String(), wire.String(), wire.String()));
+        for (var i = 0; i < count; i++) mods.Add(new ModEntry(wire.String(ModEntry.MostIdChars), wire.String(), wire.String(ModEntry.MostIdChars)));
 
         return mods;
     }
@@ -468,7 +476,7 @@ public static class Protocol
     private static List<TakenItem> ReadTaken(WireReader wire)
     {
         var count = wire.Items(LeastTakenBytes);
-        var items = new List<TakenItem>(count);
+        var items = new List<TakenItem>(WireReader.Presize(count));
 
         for (var i = 0; i < count; i++) items.Add(new TakenItem(wire.Int(), wire.Int()));
 
@@ -510,7 +518,7 @@ public static class Protocol
     private static List<RosterEntry> ReadRoster(WireReader wire)
     {
         var count = wire.Items(LeastRosterBytes);
-        var players = new List<RosterEntry>(count);
+        var players = new List<RosterEntry>(WireReader.Presize(count));
 
         for (var i = 0; i < count; i++) players.Add(new RosterEntry(wire.VarUInt(), wire.String(), wire.Bool(), wire.Int(), wire.Int(), wire.VarInt(), ReadStats(wire), wire.Int()));
 
@@ -554,7 +562,7 @@ public static class Protocol
     private static List<int> ReadInts(WireReader wire)
     {
         var count = wire.Items(LeastIntBytes);
-        var values = new List<int>(count);
+        var values = new List<int>(WireReader.Presize(count));
 
         for (var i = 0; i < count; i++) values.Add(wire.Int());
 
@@ -576,7 +584,7 @@ public static class Protocol
     private static List<AgentPose> ReadPoses(WireReader wire)
     {
         var count = wire.Items(LeastPoseBytes);
-        var agents = new List<AgentPose>(count);
+        var agents = new List<AgentPose>(WireReader.Presize(count));
 
         for (var i = 0; i < count; i++) agents.Add(new AgentPose(wire.VarInt(), wire.Int(), Pose.Read(wire)));
 
@@ -598,7 +606,7 @@ public static class Protocol
     private static List<Need> ReadNeeds(WireReader wire)
     {
         var count = wire.Items(LeastNeedBytes);
-        var values = new List<Need>(count);
+        var values = new List<Need>(WireReader.Presize(count));
 
         for (var i = 0; i < count; i++) values.Add(new Need(wire.Int(), wire.Int(), wire.Int()));
 
@@ -643,7 +651,7 @@ public static class Protocol
     {
         var isAll = wire.Bool();
         var count = wire.Items(LeastGroundItemBytes);
-        var lying = new List<GroundItem>(count);
+        var lying = new List<GroundItem>(WireReader.Presize(count));
 
         for (var i = 0; i < count; i++)
         {
@@ -652,7 +660,7 @@ public static class Protocol
         }
 
         var goneCount = wire.Items(LeastIdBytes);
-        var gone = new List<long>(goneCount);
+        var gone = new List<long>(WireReader.Presize(goneCount));
 
         for (var i = 0; i < goneCount; i++) gone.Add(wire.VarInt());
 
@@ -677,7 +685,7 @@ public static class Protocol
     private static List<ZombieSeen> ReadZombies(WireReader wire)
     {
         var count = wire.Items(LeastZombieBytes);
-        var alive = new List<ZombieSeen>(count);
+        var alive = new List<ZombieSeen>(WireReader.Presize(count));
 
         for (var i = 0; i < count; i++) alive.Add(new ZombieSeen(wire.VarInt(), wire.Int(), wire.Int(), Pose.Read(wire), wire.Int(), wire.Int()));
 
@@ -756,7 +764,7 @@ public static class Protocol
     private static List<ShowEvent> ReadShows(WireReader wire)
     {
         var count = wire.Items(LeastShowBytes);
-        var events = new List<ShowEvent>(count);
+        var events = new List<ShowEvent>(WireReader.Presize(count));
 
         for (var i = 0; i < count; i++) events.Add(ReadShow(wire));
 
@@ -797,9 +805,9 @@ public static class Protocol
     private static IReadOnlyList<BusEvent> ReadBusEvents(WireReader wire)
     {
         var count = wire.Items(LeastBusEventBytes);
-        var events = new BusEvent[count];
+        var events = new List<BusEvent>(WireReader.Presize(count));
 
-        for (var i = 0; i < count; i++) events[i] = new BusEvent(ReadBusSide(wire), wire.Int(), wire.VarInt(), BusWire.ReadArgs(wire));
+        for (var i = 0; i < count; i++) events.Add(new BusEvent(ReadBusSide(wire), wire.Int(), wire.VarInt(), BusWire.ReadArgs(wire)));
 
         return events;
     }
@@ -823,9 +831,9 @@ public static class Protocol
     private static IReadOnlyList<BusCall> ReadBusCalls(WireReader wire)
     {
         var count = wire.Items(LeastBusCallBytes);
-        var calls = new BusCall[count];
+        var calls = new List<BusCall>(WireReader.Presize(count));
 
-        for (var i = 0; i < count; i++) calls[i] = ReadBusCall(wire);
+        for (var i = 0; i < count; i++) calls.Add(ReadBusCall(wire));
 
         return calls;
     }
@@ -882,7 +890,7 @@ public static class Protocol
     private static List<Order> ReadOrders(WireReader wire)
     {
         var count = wire.Items(LeastOrderBytes);
-        var steps = new List<Order>(count);
+        var steps = new List<Order>(WireReader.Presize(count));
 
         for (var i = 0; i < count; i++) steps.Add(ReadOrder(wire));
 

@@ -10,7 +10,11 @@ namespace Multiplayer.Core;
 public abstract record Message;
 
 /// <summary>A friend asking to join. Its layout never changes, so a host on any version can read it and say why it refuses.</summary>
-public sealed record Hello(string ModVersion, string GameBuild, string Name) : Message;
+public sealed record Hello(string ModVersion, string GameBuild, string Name) : Message
+{
+    /// <summary>The longest name a host reads. A longer one makes the Hello unreadable.</summary>
+    public const int MostNameChars = 256;
+}
 
 /// <summary>The host letting a friend in. The save follows in <see cref="SaveChunk"/>s; <paramref name="YourBody"/> is the friend's character in it.</summary>
 public sealed record Welcome(long YourBody, int SaveLength, ulong SaveHash) : Message;
@@ -44,10 +48,21 @@ public enum RefuseReason : byte
 /// What a friend sends just before <see cref="Hello"/>: the password they typed for the host, and the mods they run. A
 /// host on an older version can't read it and drops it, then answers the Hello as it always did.
 /// </summary>
-public sealed record JoinDetails(string Password, IReadOnlyList<ModEntry> Mods) : Message;
+public sealed record JoinDetails(string Password, IReadOnlyList<ModEntry> Mods) : Message
+{
+    /// <summary>The longest password a host reads. A longer one makes the message unreadable.</summary>
+    public const int MostPasswordChars = 256;
+
+    /// <summary>The most mods a list may name, here and in <see cref="HostMods"/>. More makes the message unreadable.</summary>
+    public const int MostMods = 512;
+}
 
 /// <summary>A BepInEx mod a player runs: its id, its name and its version.</summary>
-public readonly record struct ModEntry(string Id, string Name, string Version);
+public readonly record struct ModEntry(string Id, string Name, string Version)
+{
+    /// <summary>The longest id or version a mod list may hold. A longer one makes the message unreadable.</summary>
+    public const int MostIdChars = 128;
+}
 
 /// <summary>The mods the host runs, sent right after <see cref="Welcome"/>, so a friend can see where theirs differ.</summary>
 public sealed record HostMods(IReadOnlyList<ModEntry> Mods) : Message;
@@ -263,6 +278,9 @@ public sealed record ModMessage(string Channel, byte[] Body) : Message
 {
     /// <summary>The biggest body one mod message may carry. The Toolkit tells mods the same limit.</summary>
     public const int MostBodyBytes = 64 * 1024;
+
+    /// <summary>The longest channel name a player reads. A longer one, or a bigger body, makes the message unreadable.</summary>
+    public const int MostChannelChars = 256;
 }
 
 /// <summary>Game events the host's game raised for one friend's screens, in the order it raised them.</summary>

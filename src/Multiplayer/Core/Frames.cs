@@ -11,8 +11,8 @@ public static class Frames
 {
     public const int LengthBytes = 4;
 
-    /// <summary>A message can't be longer than the biggest save a host may send, plus room for its kind and length.</summary>
-    public const int MostBytes = SaveAssembly.MostBytes + 1024;
+    /// <summary>No message is longer than this, so a longer length is junk and stops the reading before it is waited for.</summary>
+    public const int MostBytes = Protocol.MostBytes;
 
     public static byte[] Frame(byte[] message)
     {
@@ -28,12 +28,18 @@ public static class Frames
 /// <summary>Puts messages back together from a stream of bytes that arrive in pieces of any size.</summary>
 public sealed class FrameReader
 {
-    private byte[] _buffer = new byte[64 * 1024];
+    /// <summary>The buffer starts this big, and goes back to it once a bigger message has been read.</summary>
+    public const int StartBytes = 64 * 1024;
+
+    private byte[] _buffer = new byte[StartBytes];
     private int _start;
     private int _end;
 
     /// <summary>Why the stream can't be read any further, or null while it can. Once set, nothing more is read.</summary>
     public string? Problem { get; private set; }
+
+    /// <summary>How big the buffer is now, for tests that check it shrinks.</summary>
+    internal int BufferBytes => _buffer.Length;
 
     /// <summary>Takes the next bytes off the stream and hands every message they complete to <paramref name="message"/>.</summary>
     public void Add(ReadOnlySpan<byte> bytes, Action<byte[]> message)
@@ -45,6 +51,8 @@ public sealed class FrameReader
         _end += bytes.Length;
 
         while (Problem is null && TakeOne() is { } whole) message(whole);
+
+        ShrinkWhenEmpty();
     }
 
     private byte[]? TakeOne()
@@ -82,5 +90,14 @@ public sealed class FrameReader
         Array.Copy(_buffer, _start, _buffer, 0, unread);
         _start = 0;
         _end = unread;
+    }
+
+    /// <summary>A big message made the buffer grow. Once it is read and nothing is left over, the memory goes back.</summary>
+    private void ShrinkWhenEmpty()
+    {
+        if (_start != _end || _buffer.Length <= StartBytes) return;
+
+        _buffer = new byte[StartBytes];
+        _start = _end = 0;
     }
 }

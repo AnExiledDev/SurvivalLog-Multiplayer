@@ -28,6 +28,18 @@ public class BothLinksTests
     }
 
     [Fact]
+    public void Closing_a_player_shuts_only_the_connection_they_came_in_on()
+    {
+        var links = Links();
+
+        links.Close(LanFriend);
+        links.Close(SteamFriend);
+
+        Assert.Equal(new[] { LanFriend }, _lan.Out.Closed);
+        Assert.Equal(new[] { SteamFriend }, _steam.Out.Closed);
+    }
+
+    [Fact]
     public void Both_connections_are_read()
     {
         var links = Links();

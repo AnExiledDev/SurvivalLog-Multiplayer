@@ -130,6 +130,9 @@ public sealed class WireReader
             Need(1, "a number");
             var next = _data[_position++];
 
+            // The tenth byte holds only the top bit. Anything more would be thrown away and read as another number.
+            if (shift == 63 && next > 1) throw new WireException("a number is too big for 64 bits");
+
             value |= (ulong)(next & 0x7F) << shift;
 
             if ((next & 0x80) == 0) return value;
@@ -182,30 +185,57 @@ public sealed class WireReader
         return value;
     }
 
-    public string String()
+    public string String() => String(int.MaxValue);
+
+    /// <summary>Text of at most <paramref name="mostChars"/> characters. Longer text throws, and too many bytes throw before any text is made.</summary>
+    public string String(int mostChars)
     {
         var count = Count("text");
+
+        // One character takes at most 3 bytes, so more bytes than that can't be short enough.
+        if (count > 3L * mostChars) throw new WireException($"{count} bytes of text is more than {mostChars} characters");
+
         var value = Encoding.UTF8.GetString(_data, _position, count);
 
         _position += count;
+
+        if (value.Length > mostChars) throw new WireException($"{value.Length} characters of text is more than {mostChars}");
+
         return value;
     }
 
-    public byte[] Bytes()
+    public byte[] Bytes() => Bytes(int.MaxValue);
+
+    /// <summary>At most <paramref name="mostBytes"/> bytes. More throws before anything is copied.</summary>
+    public byte[] Bytes(int mostBytes)
     {
         var count = Count("bytes");
+
+        if (count > mostBytes) throw new WireException($"{count} bytes is more than {mostBytes}");
+
         var value = _data.AsSpan(_position, count).ToArray();
 
         _position += count;
         return value;
     }
 
+    /// <summary>A list made from a count read off the wire starts no bigger than this, and grows only as items really arrive.</summary>
+    public const int MostPresized = 256;
+
+    /// <summary>How big to start a list for <paramref name="count"/> items, so a count that lies can't make a huge empty list.</summary>
+    public static int Presize(int count) => Math.Min(count, MostPresized);
+
     /// <summary>A count of items that follow, each at least <paramref name="leastBytes"/> long, so a broken count can't make a huge list.</summary>
-    public int Items(int leastBytes)
+    public int Items(int leastBytes) => Items(leastBytes, int.MaxValue);
+
+    /// <summary>A count of items that follow, as <see cref="Items(int)"/>, that also throws when it is over <paramref name="most"/>.</summary>
+    public int Items(int leastBytes, int most)
     {
         var count = VarUInt();
 
         if (count > (ulong)(Left / Math.Max(leastBytes, 1))) throw new WireException($"{count} items can't fit in the {Left} bytes left");
+
+        if (count > (ulong)most) throw new WireException($"{count} items is more than {most}");
 
         return (int)count;
     }

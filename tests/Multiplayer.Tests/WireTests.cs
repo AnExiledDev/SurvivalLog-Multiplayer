@@ -192,4 +192,75 @@ public class WireTests
 
         Assert.Throws<WireException>(() => new WireReader(wire.ToArray()).Items(1));
     }
+
+    [Theory]
+    [InlineData(0x02)]
+    [InlineData(0x7F)]
+    public void A_tenth_byte_with_more_than_the_top_bit_throws_instead_of_losing_bits(byte tenth)
+    {
+        var bytes = Enumerable.Repeat((byte)0xFF, 9).Append(tenth).ToArray();
+
+        Assert.Throws<WireException>(() => new WireReader(bytes).VarUInt());
+    }
+
+    [Fact]
+    public void A_tenth_byte_of_one_is_the_biggest_number()
+    {
+        var bytes = Enumerable.Repeat((byte)0xFF, 9).Append((byte)0x01).ToArray();
+
+        Assert.Equal(ulong.MaxValue, new WireReader(bytes).VarUInt());
+    }
+
+    [Fact]
+    public void Text_longer_than_its_limit_throws_and_text_at_the_limit_reads()
+    {
+        var wire = new WireWriter();
+
+        wire.String("abcd");
+
+        Assert.Equal("abcd", new WireReader(wire.ToArray()).String(4));
+        Assert.Throws<WireException>(() => new WireReader(wire.ToArray()).String(3));
+    }
+
+    [Fact]
+    public void The_text_limit_counts_letters_not_bytes()
+    {
+        var wire = new WireWriter();
+
+        wire.String("安安");
+
+        Assert.Equal("安安", new WireReader(wire.ToArray()).String(2));
+    }
+
+    [Fact]
+    public void More_bytes_than_their_limit_throw()
+    {
+        var wire = new WireWriter();
+
+        wire.Bytes(new byte[5]);
+
+        Assert.Equal(5, new WireReader(wire.ToArray()).Bytes(5).Length);
+        Assert.Throws<WireException>(() => new WireReader(wire.ToArray()).Bytes(4));
+    }
+
+    [Fact]
+    public void An_item_count_over_its_limit_throws_even_when_the_bytes_are_there()
+    {
+        var wire = new WireWriter();
+
+        wire.VarUInt(3);
+        wire.Byte(0);
+        wire.Byte(0);
+        wire.Byte(0);
+
+        Assert.Equal(3, new WireReader(wire.ToArray()).Items(1, most: 3));
+        Assert.Throws<WireException>(() => new WireReader(wire.ToArray()).Items(1, most: 2));
+    }
+
+    [Fact]
+    public void A_list_made_from_a_count_off_the_wire_starts_small()
+    {
+        Assert.Equal(10, WireReader.Presize(10));
+        Assert.Equal(WireReader.MostPresized, WireReader.Presize(64_000_000));
+    }
 }

@@ -91,6 +91,56 @@ public class FramesTests
     }
 
     [Fact]
+    public void A_length_just_over_1_MB_stops_the_reading_before_its_bytes_are_waited_for()
+    {
+        var reader = new FrameReader();
+        var length = new byte[Frames.LengthBytes];
+
+        BitConverter.TryWriteBytes(length, Frames.MostBytes + 1);
+        reader.Add(length, _ => { });
+
+        Assert.Equal(1024 * 1024, Frames.MostBytes);
+        Assert.NotNull(reader.Problem);
+    }
+
+    [Fact]
+    public void A_message_of_exactly_the_most_bytes_still_comes_out()
+    {
+        var sent = Message(Frames.MostBytes, seed: 3);
+
+        var whole = Read(new FrameReader(), Frames.Frame(sent), pieceBytes: 64 * 1024);
+
+        Assert.Equal(sent, Assert.Single(whole));
+    }
+
+    [Fact]
+    public void The_buffer_goes_back_to_its_first_size_after_a_big_message()
+    {
+        var reader = new FrameReader();
+        var whole = Read(reader, Frames.Frame(Message(900_000)), pieceBytes: 64 * 1024);
+
+        Assert.Single(whole);
+        Assert.Equal(FrameReader.StartBytes, reader.BufferBytes);
+    }
+
+    [Fact]
+    public void The_buffer_keeps_part_of_the_next_message_when_a_big_one_ends()
+    {
+        var reader = new FrameReader();
+        var big = Message(300_000, seed: 5);
+        var next = Message(100, seed: 9);
+        var stream = Frames.Frame(big).Concat(Frames.Frame(next)).ToArray();
+        var cut = Frames.LengthBytes + big.Length + 10;
+        var whole = new List<byte[]>();
+
+        reader.Add(stream.AsSpan(0, cut), whole.Add);
+        reader.Add(stream.AsSpan(cut), whole.Add);
+
+        Assert.Equal(new[] { big, next }, whole);
+        Assert.Equal(FrameReader.StartBytes, reader.BufferBytes);
+    }
+
+    [Fact]
     public void A_negative_length_stops_the_reading()
     {
         var reader = new FrameReader();
