@@ -662,6 +662,9 @@ internal static class KeptCharacters
     /// <summary>One character saved with its bag, or null when it isn't in the world right now.</summary>
     private static InWorld? Snapshot(AgentManager agents, ItemManager items, long id)
     {
+        // A dead friend's body is taken out of the world after a few seconds. It is still dead, so the old copy in the
+        // file must not bring it back on the next load.
+        if (Bodies.WasRemoved(id)) return new InWorld.Dead();
         if (agents.GetAgent(id)?.TryCast<LeadingRole>() is not { } role) return null;
         if (role.IsDead) return new InWorld.Dead();
 

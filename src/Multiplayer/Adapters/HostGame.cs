@@ -583,6 +583,7 @@ internal sealed class HostGame : IHostGame
 
                 _movers.Remove(body);
                 _bus?.AgentGone(body);
+                WorldWatch.TookAwayCharacter(body);
             }
             catch (Exception ex)
             {

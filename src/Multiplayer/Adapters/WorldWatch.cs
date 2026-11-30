@@ -145,6 +145,15 @@ internal static class WorldWatch
     }
 
     /// <summary>
+    /// A dead friend's character the host took out of its world. The game has no remove call for one, so no hook sees
+    /// it, and friends would keep the body on their screens.
+    /// </summary>
+    public static void TookAwayCharacter(long id)
+    {
+        if (IsWatching) Changes.TakeAway(id);
+    }
+
+    /// <summary>
     /// The game's move puts a piece in its new slot here, and a swap or the pieces sitting on it each come through too.
     /// Only the host watches, so a friend's copy moving the same piece never sends it back.
     /// </summary>

@@ -163,6 +163,30 @@ internal static class Bodies
         if (!IsMade(id) || _agents is not { } agents || id == agents._LeadingRoleId_k__BackingField) return false;
         if (agents.GetAgent(id)?.TryCast<LeadingRole>() is not { IsDead: true } role) return false;
 
+        TakeOut(agents, role);
+
+        return true;
+    }
+
+    /// <summary>
+    /// On a friend's copy: takes away another player's character after the host took the dead one out of its world.
+    /// The copy here may not show as dead, since only the host runs the death, and it may have come in the host's save
+    /// instead of being made here. False when it is the player's own character here.
+    /// </summary>
+    public static bool RemoveCopy(AgentManager agents, LeadingRole role)
+    {
+        var id = role.InstanceId;
+
+        if (id == agents._LeadingRoleId_k__BackingField) return false;
+
+        TakeOut(agents, role);
+
+        return true;
+    }
+
+    private static void TakeOut(AgentManager agents, LeadingRole role)
+    {
+        var id = role.InstanceId;
         var show = role._ShowInstanceId_k__BackingField;
 
         agents._agentList_k__BackingField?.Remove(role);
@@ -172,9 +196,7 @@ internal static class Bodies
         role.OnDestroy();
         EventDispatcherTools.NotifyGlobal<long>(EnumNotify_Action.KillFsm, id);
         EventDispatcherTools.NotifyGlobal<long>(EnumNotify_Furniture.DestroyBagFurnitureShow, show);
-        _log($"Character {id} was dead and is out of the world now");
-
-        return true;
+        _log($"Took character {id} out of the world");
     }
 
     /// <summary>True when <see cref="Remove"/> took this character out of the loaded world.</summary>

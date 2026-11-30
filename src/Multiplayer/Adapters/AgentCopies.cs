@@ -39,6 +39,7 @@ internal static class AgentCopies
         if (agent.TryCast<Furniture>() != null) agents.RemoveFurniture(id);
         else if (agent.TryCast<BagFurniture>() != null) agents.RemoveBagFurniture(id);
         else if (agent.TryCast<DynamicNpc>() != null) agents.RemoveDynamicNpc(id);
+        else if (agent.TryCast<LeadingRole>() is { } role) return Bodies.RemoveCopy(agents, role);
         else return false;
 
         return true;
