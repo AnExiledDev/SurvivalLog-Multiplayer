@@ -1515,7 +1515,8 @@ public class HostSessionTests
         var host = Host();
         Join(host, Ann, "Ann");
 
-        host.Heard(Ann, Bytes(new ModMessage("big", new byte[100_000])), now: 1001);
+        // The biggest body a mod may send, plus its channel, is over what a stranger may send.
+        host.Heard(Ann, Bytes(new ModMessage("big", new byte[ModMessage.MostBodyBytes])), now: 1001);
         host.Heard(Ann, Bytes(new ModMessage("huge", new byte[HostSession.MostFriendBytes + 10])), now: 1001);
 
         Assert.Equal("big", Assert.Single(_game.ModsHeard).Message.Channel);
