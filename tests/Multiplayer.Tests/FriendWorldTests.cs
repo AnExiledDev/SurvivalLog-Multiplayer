@@ -190,6 +190,90 @@ public class FriendWorldTests
     }
 
     [Fact]
+    public void A_character_forgotten_before_any_pose_came_is_still_ignored_when_the_first_poses_come()
+    {
+        var world = new FriendWorld();
+        var later = 10_000 + (int)(FriendWorld.ForgetSeconds * 1000);
+
+        // The host took it away while the save loaded, and the first poses still carry it.
+        world.Forget(1);
+        world.Heard(new Poses(10_000, new[] { new AgentPose(1, 0, At(0)), new AgentPose(2, 0, At(0)) }), now: 50);
+
+        Assert.Equal(new long[] { 2 }, world.Agents);
+
+        world.Heard(new Poses(later, new[] { new AgentPose(1, 0, At(3)) }), now: 50 + FriendWorld.ForgetSeconds);
+
+        Assert.Equal(new Placed(0, At(3)), world.Track(1)?.At(later / 1000.0));
+    }
+
+    [Fact]
+    public void A_change_waits_until_the_world_is_shown_at_the_moment_it_came()
+    {
+        var world = new FriendWorld();
+
+        world.Heard(new Poses(10_000, new[] { new AgentPose(1, 0, At(0)) }), now: 50);
+        world.Heard(new AgentGone(5));
+
+        // The wall's demolish animation plays at 10 s, so the wall stays until then.
+        Assert.Null(world.TakeChange(showTime: 9.5));
+        Assert.Equal(new AgentGone(5), world.TakeChange(showTime: 10.0));
+    }
+
+    [Fact]
+    public void A_change_that_came_before_the_hosts_clock_did_is_made_at_once()
+    {
+        var world = new FriendWorld();
+
+        world.Heard(new AgentMade(5, MadeKind.Furniture, new byte[] { 1 }));
+        world.Heard(new Poses(10_000, new[] { new AgentPose(1, 0, At(0)) }), now: 50);
+
+        Assert.Equal(5, Assert.IsType<AgentMade>(world.TakeChange(showTime: 9.0)).Agent);
+    }
+
+    [Fact]
+    public void Changes_come_out_in_the_order_they_came_each_when_it_is_due()
+    {
+        var world = new FriendWorld();
+        var moved = new FurnitureMoved(5, "Building_2", At(4));
+
+        world.Heard(new Poses(10_000, new[] { new AgentPose(1, 0, At(0)) }), now: 50);
+        world.Heard(moved);
+        world.Heard(new Poses(12_000, new[] { new AgentPose(1, 0, At(0)) }), now: 52);
+        world.Heard(new AgentGone(5));
+
+        Assert.Equal(moved, world.TakeChange(showTime: 11.0));
+        Assert.Null(world.TakeChange(showTime: 11.0));
+        Assert.Equal(new AgentGone(5), world.TakeChange(showTime: 12.0));
+    }
+
+    [Fact]
+    public void A_zombie_list_waits_until_the_world_is_shown_at_the_moment_it_came()
+    {
+        var world = new FriendWorld();
+        var zombies = new Zombies(new[] { new ZombieSeen(8, 9001, 1, Pose.Origin, 50, 100) });
+
+        world.Heard(new Poses(10_000, new[] { new AgentPose(1, 0, At(0)) }), now: 50);
+        world.Heard(zombies);
+
+        Assert.Null(world.TakeZombies(showTime: 9.5));
+        Assert.Same(zombies, world.TakeZombies(showTime: 10.0));
+    }
+
+    [Fact]
+    public void A_newer_zombie_list_doesnt_push_back_the_one_it_replaces()
+    {
+        var world = new FriendWorld();
+        var newer = new Zombies(new[] { new ZombieSeen(9, 9001, 1, Pose.Origin, 50, 100) });
+
+        world.Heard(new Poses(10_000, new[] { new AgentPose(1, 0, At(0)) }), now: 50);
+        world.Heard(new Zombies(new[] { new ZombieSeen(8, 9001, 1, Pose.Origin, 50, 100) }));
+        world.Heard(new Poses(11_000, new[] { new AgentPose(1, 0, At(0)) }), now: 51);
+        world.Heard(newer);
+
+        Assert.Same(newer, world.TakeZombies(showTime: 10.0));
+    }
+
+    [Fact]
     public void The_newest_speed_wins_and_stays_until_another_comes()
     {
         var world = new FriendWorld();

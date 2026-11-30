@@ -9,12 +9,12 @@ using DynamicNpc = GameCore.HotUpdate.Battle.Logic.DynamicNpc;
 namespace Multiplayer.Adapters;
 
 /// <summary>
-/// Notices furniture, packages in the yard and robots the host's world makes or takes away while friends play, and the
+/// Notices furniture, packages in the yard and robots the host's world makes, moves or takes away while friends play, and the
 /// parts of the game it unlocks, and sends them, since a friend's copy only has what was in the save it got.
 /// </summary>
 internal static class WorldWatch
 {
-    private const string Watching = "noticing furniture, packages and robots made or taken away, and parts of the game unlocked";
+    private const string Watching = "noticing furniture, packages and robots made, moved or taken away, and parts of the game unlocked";
 
     private static readonly WorldChanges Changes = new();
     private static readonly Failures SaveFailures = new(line => _log?.Invoke(line));
@@ -49,6 +49,11 @@ internal static class WorldWatch
         hooks.Patch(typeof(WorldWatch), typeof(PermissionsManager), nameof(PermissionsManager.SetFuncSwitch), new[] { typeof(FuncSwitch), typeof(bool) },
             prefix: nameof(BeforeSwitch), postfix: nameof(AfterSwitch), done: "hooked PermissionsManager.SetFuncSwitch",
             consequence: "a part of the game unlocked while friends play stays locked on their copies");
+
+        hooks.Patch(typeof(WorldWatch), typeof(InstallPlanManager), nameof(InstallPlanManager.RelocateFurniture),
+            new[] { typeof(Furniture), typeof(string), typeof(Vector3), typeof(Quaternion) },
+            postfix: nameof(Moved), done: "hooked InstallPlanManager.RelocateFurniture",
+            consequence: "furniture moved while friends play stays at its old spot on their copies");
     }
 
     /// <summary>Starts noticing changes in the run loaded now.</summary>
@@ -83,14 +88,7 @@ internal static class WorldWatch
 
         try
         {
-            foreach (var switched in Changes.SwitchedSystems) session.WorldChanged(switched);
-
-            foreach (var gone in Changes.GoneThings) session.WorldChanged(new AgentGone(gone));
-
-            foreach (var made in Changes.MadeThings)
-            {
-                if (Save(agents, made.Agent) is { } save) session.WorldChanged(new AgentMade(made.Agent, made.Kind, save));
-            }
+            foreach (var change in Changes.ToSend(id => Save(agents, id))) session.WorldChanged(change);
         }
         finally
         {
@@ -146,6 +144,24 @@ internal static class WorldWatch
         if (IsWatching) Changes.TakeAway(__0);
     }
 
+    /// <summary>
+    /// The game's move puts a piece in its new slot here, and a swap or the pieces sitting on it each come through too.
+    /// Only the host watches, so a friend's copy moving the same piece never sends it back.
+    /// </summary>
+    private static void Moved(Furniture __0, string __1, Vector3 __2, Quaternion __3)
+    {
+        if (__0 == null || !IsWatching) return;
+
+        try
+        {
+            Changes.Move(__0.InstanceId, __1, Game.PoseOf(__2, __3));
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(Watching, ex);
+        }
+    }
+
     private static void BeforeSwitch(PermissionsManager __instance, FuncSwitch __0, out bool? __state)
     {
         __state = null;
@@ -169,7 +185,7 @@ internal static class WorldWatch
 
         try
         {
-            if (IsOpen(__instance, __0) is { } after && after != before) Changes.Switch((int)__0, after);
+            Changes.Switch((int)__0, before, IsOpen(__instance, __0));
         }
         catch (Exception ex)
         {

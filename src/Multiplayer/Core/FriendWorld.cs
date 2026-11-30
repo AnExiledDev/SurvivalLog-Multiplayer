@@ -22,7 +22,7 @@ public sealed class FriendWorld
 
     private readonly List<long> _expired = new();
     private readonly Queue<AgentBytes> _newBodies = new();
-    private readonly Queue<Message> _changes = new();
+    private readonly Queue<WaitingChange> _changes = new();
     private readonly Queue<NoticeKind> _notices = new();
     private readonly Queue<ItemsTaken> _taken = new();
     private readonly Queue<Message> _bus = new();
@@ -30,6 +30,9 @@ public sealed class FriendWorld
     private TimeOfDay? _time;
     private Needs? _needs;
     private Zombies? _zombies;
+
+    /// <summary>The newest host time heard when the waiting zombie list came, or when the oldest one still waiting came.</summary>
+    private double _zombiesAt;
 
     /// <summary>
     /// The latest host time shown so far. A pose for a moment before it came too late: its character stood still
@@ -76,7 +79,7 @@ public sealed class FriendWorld
         var time = poses.HostMs / 1000.0;
 
         _posesHeard++;
-        _newestHost = Math.Max(_newestHost, time);
+        HeardHostTime(time);
 
         if (time < _shownUpTo) _posesLate++;
 
@@ -101,20 +104,33 @@ public sealed class FriendWorld
     public void Heard(AgentMade made)
     {
         _forgotten.Remove(made.Agent);
-        _changes.Enqueue(made);
+        AddChange(made);
     }
 
     /// <summary>Something the host's world took away, waiting for the friend's copy to take it away too.</summary>
-    public void Heard(AgentGone gone) => _changes.Enqueue(gone);
+    public void Heard(AgentGone gone) => AddChange(gone);
 
     /// <summary>A part of the game the host's world unlocked or locked, waiting in line with what it made and took away.</summary>
-    public void Heard(SystemSwitched switched) => _changes.Enqueue(switched);
+    public void Heard(SystemSwitched switched) => AddChange(switched);
 
     /// <summary>Items that changed on the host's ground, waiting in line with what the host's world made and took away.</summary>
-    public void Heard(GroundItems ground) => _changes.Enqueue(ground);
+    public void Heard(GroundItems ground) => AddChange(ground);
 
-    /// <summary>The oldest change from the host's world that the friend's copy hasn't made yet, or null when none waits.</summary>
-    public Message? TakeChange() => _changes.Count > 0 ? _changes.Dequeue() : null;
+    /// <summary>Furniture the host's world moved, waiting in line with what it made and took away.</summary>
+    public void Heard(FurnitureMoved moved) => AddChange(moved);
+
+    /// <summary>
+    /// The oldest change from the host's world that the friend's copy hasn't made yet, or null when none waits. With a
+    /// <paramref name="showTime"/>, a change waits until the world is shown at the moment it was heard, so a wall goes
+    /// when its demolish animation plays and not before. They come out in the order they came, so a later one waits
+    /// behind an earlier one. Without one, the oldest comes out at once.
+    /// </summary>
+    public Message? TakeChange(double? showTime = null)
+    {
+        if (_changes.Count == 0 || !IsDue(_changes.Peek().At, showTime)) return null;
+
+        return _changes.Dequeue().Change;
+    }
 
     /// <summary>The friends' characters that arrived since the last call, in the order they came.</summary>
     public List<AgentBytes> TakeNewBodies()
@@ -154,13 +170,20 @@ public sealed class FriendWorld
     {
         foreach (var zombie in zombies.Alive) _forgotten.Remove(zombie.Agent);
 
+        // A newer list keeps the time of the one it replaces, so lists that come faster than they fall due still get out.
+        if (_zombies == null) _zombiesAt = _newestHost;
+
         _zombies = zombies;
     }
 
-    /// <summary>The newest list of the host's zombies, once: null when none came since the last call.</summary>
-    public Zombies? TakeZombies()
+    /// <summary>
+    /// The newest list of the host's zombies, once: null when none came since the last call. With a
+    /// <paramref name="showTime"/>, it waits like <see cref="TakeChange"/> does, so a zombie that died stops where it
+    /// died and not where it is still shown walking.
+    /// </summary>
+    public Zombies? TakeZombies(double? showTime = null)
     {
-        var zombies = _zombies;
+        if (_zombies is not { } zombies || !IsDue(_zombiesAt, showTime)) return null;
 
         _zombies = null;
 
@@ -221,13 +244,15 @@ public sealed class FriendWorld
     {
         _tracks.Remove(agent);
         DropOldForgets();
-        _forgotten[agent] = _newestHost + ForgetSeconds;
+
+        // Before any host time is heard there is nothing to count from yet, so it is set once the first one comes.
+        _forgotten[agent] = double.IsNegativeInfinity(_newestHost) ? double.PositiveInfinity : _newestHost + ForgetSeconds;
     }
 
     public void Heard(Shows shows, double now)
     {
         Clock.Heard(shows.HostMs, now);
-        _newestHost = Math.Max(_newestHost, shows.HostMs / 1000.0);
+        HeardHostTime(shows.HostMs / 1000.0);
         Shows.Add(shows);
     }
 
@@ -238,6 +263,36 @@ public sealed class FriendWorld
     }
 
     private bool IsForgotten(long agent, double time) => _forgotten.TryGetValue(agent, out var until) && time < until;
+
+    /// <summary>
+    /// Keeps the newest host time. The first one also starts the wait for characters forgotten before it came, since
+    /// their stale poses can only come after it.
+    /// </summary>
+    private void HeardHostTime(double time)
+    {
+        var isFirst = double.IsNegativeInfinity(_newestHost);
+
+        _newestHost = Math.Max(_newestHost, time);
+
+        if (!isFirst) return;
+
+        foreach (var (agent, until) in _forgotten)
+        {
+            if (double.IsPositiveInfinity(until)) _expired.Add(agent);
+        }
+
+        foreach (var agent in _expired) _forgotten[agent] = _newestHost + ForgetSeconds;
+
+        _expired.Clear();
+    }
+
+    /// <summary>Changes wait in line, each with the newest host time heard when it came, which is close to when the host made it.</summary>
+    private void AddChange(Message change) => _changes.Enqueue(new WaitingChange(_newestHost, change));
+
+    /// <summary>Due once the world is shown at <paramref name="heardAt"/>. Before the host's clock is known, everything is.</summary>
+    private static bool IsDue(double heardAt, double? showTime) => showTime is not { } shown || heardAt <= shown;
+
+    private readonly record struct WaitingChange(double At, Message Change);
 
     /// <summary>Lets go of the characters whose late poses can no longer come, so the list doesn't grow all session.</summary>
     private void DropOldForgets()

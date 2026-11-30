@@ -33,8 +33,13 @@ internal sealed class FriendGame : IFriendGame
 {
     private const double RetryEvery = 1;
     private const double DropEvery = 1;
+
+    /// <summary>How many times in a row a character is moved to a new floor before it is left where it is.</summary>
+    private const int MostMapTries = 5;
+
     private const string FillingIds = "matching the host's ids to this copy's";
     private const string SendingInput = "sending the friend's click to the host";
+    private const string TellingClickLost = "telling the friend a click didn't reach the host";
     private const string AskingForSpeed = "sending the friend's speed change to the host";
     private const string KeepingLog = "keeping the Daily Log open until the host closes it";
     private const string OpeningLogOnce = "opening the host's Daily Log only once";
@@ -479,11 +484,14 @@ internal sealed class FriendGame : IFriendGame
 
         if (session.World.HasNewBodies) MakeBodies(session, agents);
 
-        CopyChanges(session.World, agents);
+        // Asked once a frame, so the changes, the zombies and the characters are all shown at the same moment.
+        var showTime = session.World.ShowTime(now);
+
+        CopyChanges(session.World, agents, showTime);
 
         if (_mine == 0) TakeSeat(session, agents);
         if (_mine != 0) FollowHost(session.World, world, agents);
-        if (session.World.TakeZombies() is { } zombies) FollowZombies(session.World, zombies, agents, now);
+        if (session.World.TakeZombies(showTime) is { } zombies) FollowZombies(session.World, zombies, agents, now);
 
         FollowSpeed(session.World, world);
         FollowDailyLog(session.World);
@@ -492,15 +500,15 @@ internal sealed class FriendGame : IFriendGame
 
         FadeBodies(now);
 
-        if (session.World.ShowTime(now) is { } showTime)
+        if (showTime is { } shown)
         {
-            PlacePuppets(session.World, agents, showTime, now);
-            PlayShows(session.World, showTime);
+            PlacePuppets(session.World, agents, shown, now);
+            PlayShows(session.World, shown);
 
             if (now >= _nextDrop)
             {
                 _nextDrop = now + DropEvery;
-                session.World.DropBefore(showTime);
+                session.World.DropBefore(shown);
             }
         }
 
@@ -565,12 +573,13 @@ internal sealed class FriendGame : IFriendGame
     }
 
     /// <summary>
-    /// Makes or takes away what the host's world did after its save went out. The game's events that go with it run
-    /// here and are never sent to the host, which did all this already.
+    /// Makes, moves or takes away what the host's world did after its save went out, each once the world here is shown
+    /// at the moment it happened. The game's events that go with it run here and are never sent to the host, which did
+    /// all this already.
     /// </summary>
-    private void CopyChanges(FriendWorld world, AgentManager agents)
+    private void CopyChanges(FriendWorld world, AgentManager agents, double? showTime)
     {
-        while (world.TakeChange() is { } change)
+        while (world.TakeChange(showTime) is { } change)
         {
             _isMirroring = true;
 
@@ -604,6 +613,9 @@ internal sealed class FriendGame : IFriendGame
                 break;
             case GroundItems ground:
                 CopyGround(ground);
+                break;
+            case FurnitureMoved moved:
+                Relocate(agents, moved);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(change), change, "not a change to the host's world");
@@ -665,6 +677,23 @@ internal sealed class FriendGame : IFriendGame
         permissions.SetFuncSwitch((FuncSwitch)switched.System, switched.IsOpen);
     }
 
+    /// <summary>
+    /// Moves a piece the way the host's world did, with the same call the game moves it with, so its slot, floor and model
+    /// all follow. Only the host watches moves, so this one is never sent back.
+    /// </summary>
+    private void Relocate(AgentManager agents, FurnitureMoved moved)
+    {
+        if (Game.World?._InstallPlanManager is not { } plans) throw new InvalidOperationException("the world isn't loaded");
+
+        if (_ids.Local(moved.Agent) is not { } local || agents.GetAgent(local)?.TryCast<Furniture>() is not { } furniture)
+        {
+            _log($"The host moved furniture {moved.Agent}, which isn't here");
+            return;
+        }
+
+        plans.RelocateFurniture(furniture, moved.Node, Game.SpotOf(moved.Place), Game.FacingOf(moved.Place));
+    }
+
     /// <summary>Makes what the host made, or loads it over the one here when the save already had it.</summary>
     private void Make(AgentManager agents, AgentMade made)
     {
@@ -720,7 +749,18 @@ internal sealed class FriendGame : IFriendGame
         if (session.Body is not { } body || _ids.Local(body) is not { } local) return;
         if (agents.GetAgent(local)?.TryCast<LeadingRole>() is not { } mine || agents.GetLeadingRole() is not { } host) return;
 
-        Game.HandPlayerEvents(agents, host, mine);
+        // A try that threw partway may have handed the character over already. Handing it over again would take the
+        // player's own events away and stop its bars from updating.
+        if (host.InstanceId == local)
+        {
+            mine.SyncAttr2UI();
+            Game.StartCameraFix();
+        }
+        else
+        {
+            Game.HandPlayerEvents(agents, host, mine);
+        }
+
         _mine = local;
         _myUser = mine.GetAgentComponent<UserComponent>();
         _log($"Playing as character {local} (the host's {body})");
@@ -882,6 +922,23 @@ internal sealed class FriendGame : IFriendGame
         }
     }
 
+    /// <summary>
+    /// A click that failed on its way to the host does nothing on screen, so the player is told, or they would think the
+    /// game ignored them. It runs inside a hook, so it never throws.
+    /// </summary>
+    private void TellClickLost()
+    {
+        try
+        {
+            TellSometimes(Text.T("That click didn't reach the host", "这次点击没有发到主机"),
+                Text.T("Try it again. If it keeps happening, the log says why.", "请再试一次。如果一直这样，日志里会写明原因。"));
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(TellingClickLost, ex);
+        }
+    }
+
     private void TellSometimes(string title, string line)
     {
         var now = Clock.Now;
@@ -1029,6 +1086,8 @@ internal sealed class FriendGame : IFriendGame
     /// </summary>
     private void LetGo(FriendWorld world, AgentManager agents, long host, double now)
     {
+        if (_puppets.TryGetValue(host, out var puppet) && world.Track(host)?.At(double.PositiveInfinity) is { } last) StopAtLastPose(puppet, last, host);
+
         _puppets.Remove(host);
         _missing.Remove(host);
         world.Forget(host);
@@ -1040,6 +1099,23 @@ internal sealed class FriendGame : IFriendGame
         agents.RemoveZombie(local, false);
         _zombies.Bury(show, now);
         _report.ZombieGone();
+    }
+
+    /// <summary>
+    /// Puts a zombie that died where the host last saw it, so its body lies where it fell. Its poses stop coming once it
+    /// is gone. A failure here still lets the zombie go.
+    /// </summary>
+    private void StopAtLastPose(Puppet puppet, Placed last, long host)
+    {
+        try
+        {
+            Place(puppet, last);
+        }
+        catch (Exception ex)
+        {
+            _moveFailures.Note($"move character {host} to where it was last", ex);
+            _report.MoveFailed();
+        }
     }
 
     /// <summary>
@@ -1158,18 +1234,38 @@ internal sealed class FriendGame : IFriendGame
     }
 
     /// <summary>
-    /// The friend's character changing map changes the friend's view, the way the game does for the player. Anyone
-    /// else's only moves their model to that floor.
+    /// Moves a character to the floor the host has it on. A failed move is tried again on the next frame, up to
+    /// <see cref="MostMapTries"/> times, then the floor is taken as changed so a move the game always refuses stops
+    /// being tried every frame.
     /// </summary>
     private void ChangeMap(Puppet puppet, int map)
     {
-        var old = puppet.Map;
+        try
+        {
+            MoveToFloor(puppet, map);
+            puppet.MapFailures.Worked();
+        }
+        catch
+        {
+            if (puppet.MapFailures.Failed()) puppet.Map = map;
 
-        puppet.Map = map;
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// The friend's character changing map changes the friend's view, the way the game does for the player. Anyone
+    /// else's only moves their model to that floor. The floor counts as changed once the game took it, even if what
+    /// shows it fails after.
+    /// </summary>
+    private void MoveToFloor(Puppet puppet, int map)
+    {
+        var old = puppet.Map;
 
         if (puppet.Local == _mine)
         {
             puppet.User!.SetMapConfigId(map, true);
+            puppet.Map = map;
 
             if (FloorRouteHelper.GetRoute(old, map) is { Count: > 0 }) EventDispatcherTools.NotifyGlobal<int, int>(EnumNotify_MapJump.FloorChanged, map, old);
 
@@ -1177,6 +1273,7 @@ internal sealed class FriendGame : IFriendGame
         }
 
         puppet.User!.SetMapConfigId(map, false);
+        puppet.Map = map;
         EventDispatcherTools.NotifyGlobal<long, int>(EnumNotify_Show.UpdateAgentFloorShow, puppet.ShowId, map);
     }
 
@@ -1248,6 +1345,7 @@ internal sealed class FriendGame : IFriendGame
         catch (Exception ex)
         {
             _hooks?.Fail(SendingInput, ex);
+            _joined?.TellClickLost();
 
             return false;
         }
@@ -1379,6 +1477,7 @@ internal sealed class FriendGame : IFriendGame
         catch (Exception ex)
         {
             _hooks?.Fail(PickingUp, ex);
+            game.TellClickLost();
         }
 
         return false;
@@ -1498,6 +1597,9 @@ internal sealed class FriendGame : IFriendGame
         public long ShowId { get; }
 
         public int Map { get; set; }
+
+        /// <summary>The moves to a new floor that failed in a row.</summary>
+        public FailStreak MapFailures { get; } = new(MostMapTries);
 
         public Pose? Applied { get; set; }
     }

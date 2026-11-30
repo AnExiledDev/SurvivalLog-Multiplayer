@@ -61,6 +61,7 @@ public static class Protocol
         ItemsTaken = 41,
         Roster = 42,
         SkinPick = 43,
+        FurnitureMoved = 44,
     }
 
     private enum ShowKind : byte
@@ -189,6 +190,13 @@ public static class Protocol
                 wire.Byte((byte)Kind.SystemSwitched);
                 wire.VarInt(switched.System);
                 wire.Bool(switched.IsOpen);
+                break;
+
+            case FurnitureMoved moved:
+                wire.Byte((byte)Kind.FurnitureMoved);
+                wire.VarInt(moved.Agent);
+                wire.String(moved.Node);
+                moved.Place.Write(wire);
                 break;
 
             case GroundItems ground:
@@ -382,6 +390,7 @@ public static class Protocol
             Kind.AgentMade => new AgentMade(wire.VarInt(), ReadMadeKind(wire), wire.Bytes()),
             Kind.AgentGone => new AgentGone(wire.VarInt()),
             Kind.SystemSwitched => new SystemSwitched(wire.Int(), wire.Bool()),
+            Kind.FurnitureMoved => new FurnitureMoved(wire.VarInt(), wire.String(FurnitureMoved.MostNodeChars), Pose.Read(wire)),
             Kind.GroundItems => ReadGround(wire),
             Kind.Needs => new Needs(wire.VarInt(), ReadNeeds(wire)),
             Kind.TimeOfDay => ReadTime(wire),

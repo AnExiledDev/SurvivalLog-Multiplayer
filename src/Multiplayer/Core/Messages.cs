@@ -140,6 +140,17 @@ public sealed record AgentGone(long Agent) : Message;
 public sealed record SystemSwitched(int System, bool IsOpen) : Message;
 
 /// <summary>
+/// A piece of furniture the host's world moved to another slot, as the game's move gives it: the slot's name and where
+/// the piece now stands and faces. A friend's copy moves the same piece the same way. The game moves furniture in place,
+/// so it is never made or taken away for a move.
+/// </summary>
+public sealed record FurnitureMoved(long Agent, string Node, Pose Place) : Message
+{
+    /// <summary>The longest slot name a friend reads. The game's are short; this only stops a broken message early.</summary>
+    public const int MostNodeChars = 256;
+}
+
+/// <summary>
 /// Items on the ground in the host's world that were dropped, picked up, split or rotted into something else since the
 /// last time. The game saves ground items without their ids and leaves out the loot it put down since the run was
 /// loaded, so a friend's copy keeps its ground in step from these. When <paramref name="IsAll"/> is true,
@@ -386,5 +397,9 @@ public sealed record StartQueued : Order;
 /// <summary>Drops the actions added but not started.</summary>
 public sealed record ClearQueued : Order;
 
-/// <summary>Moves the character from <paramref name="FromMap"/> to <paramref name="Map"/>, like taking the stairs.</summary>
+/// <summary>
+/// Moves the character to <paramref name="Map"/>, like taking the stairs. The host reads the map the character is on
+/// from its own world and never uses <paramref name="FromMap"/>, so a friend can't move a character from a map it
+/// isn't on. Don't start trusting it.
+/// </summary>
 public sealed record GoToMap(int Map, int FromMap) : Order;

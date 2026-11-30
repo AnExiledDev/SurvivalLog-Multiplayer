@@ -39,6 +39,8 @@ public class ProtocolTests
         new AgentGone(3_000_000_000_001L),
         new SystemSwitched(7, true),
         new SystemSwitched(-1, false),
+        new FurnitureMoved(3_000_000_000_001L, "Building_Floor2_07 二", Turned),
+        new FurnitureMoved(-4, "", Pose.Origin),
         new GroundItems(true,
             new[]
             {
@@ -197,6 +199,14 @@ public class ProtocolTests
     public void A_made_kind_from_a_newer_version_is_unreadable()
     {
         Assert.IsType<Unreadable>(Protocol.Decode(new byte[] { 29, 2, 99, 0 }));
+    }
+
+    [Fact]
+    public void A_furniture_move_with_a_slot_name_past_the_limit_is_unreadable()
+    {
+        var bytes = Protocol.Encode(new FurnitureMoved(7, new string('a', FurnitureMoved.MostNodeChars + 1), Pose.Origin));
+
+        Assert.IsType<Unreadable>(Protocol.Decode(bytes));
     }
 
     [Fact]
