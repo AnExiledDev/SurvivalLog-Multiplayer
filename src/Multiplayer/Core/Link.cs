@@ -14,6 +14,12 @@ public interface ILink
     /// soon anyway, like poses and pings, and may be lost or arrive late.
     /// </summary>
     void Send(ulong player, byte[] bytes, bool isReliable);
+
+    /// <summary>
+    /// Shuts one player's connection, so nothing more is read from them until they connect again. Does nothing on a
+    /// connection that can't shut out one player.
+    /// </summary>
+    void Close(ulong player) { }
 }
 
 /// <summary>A connection that can also be read from.</summary>

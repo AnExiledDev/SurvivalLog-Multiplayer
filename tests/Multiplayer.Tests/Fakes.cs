@@ -10,12 +10,17 @@ public sealed class FakeLink : ILink
 {
     public List<Outgoing> Sent { get; } = new();
 
+    /// <summary>Every player whose connection was shut, in order.</summary>
+    public List<ulong> Closed { get; } = new();
+
     public void Send(ulong player, byte[] bytes, bool isReliable)
     {
         var message = Assert.IsType<Readable>(Protocol.Decode(bytes)).Message;
 
         Sent.Add(new Outgoing(player, message, isReliable, bytes));
     }
+
+    public void Close(ulong player) => Closed.Add(player);
 
     public List<T> To<T>(ulong player) where T : Message => Sent.Where(s => s.To == player).Select(s => s.Message).OfType<T>().ToList();
 
@@ -176,6 +181,8 @@ public class FakeSteam : ISteamLink
     public Exception? FriendsFail { get; set; }
 
     public void Send(ulong player, byte[] bytes, bool isReliable) => Out.Send(player, bytes, isReliable);
+
+    public void Close(ulong player) => Out.Close(player);
 
     /// <summary>A message from <paramref name="player"/> reaching Steam, read once Steam lets it through.</summary>
     public void Arrive(ulong player, Message message) => _waiting.Add((player, Protocol.Encode(message)));
