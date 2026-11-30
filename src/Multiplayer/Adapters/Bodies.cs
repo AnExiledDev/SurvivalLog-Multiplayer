@@ -24,6 +24,10 @@ internal static class Bodies
 
     private static readonly HashSet<long> Made = new();
 
+    // Dead friends' characters taken out of the world. Their names stay in ByName, so a friend who joins again gets a
+    // new character instead of the old one brought back from the kept file.
+    private static readonly HashSet<long> Removed = new();
+
     // A friend who joins again by the same name gets the same character back, even after the host stopped hosting.
     private static readonly Dictionary<string, long> ByName = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, long> NoNames = new();
@@ -78,6 +82,7 @@ internal static class Bodies
 
         Made.Clear();
         ByName.Clear();
+        Removed.Clear();
         _world = world;
         _agents = agents;
         SavedPlayer = agents._LeadingRoleId_k__BackingField;
@@ -87,6 +92,7 @@ internal static class Bodies
     {
         Made.Clear();
         ByName.Clear();
+        Removed.Clear();
         _agents = null;
         _world = IntPtr.Zero;
         SavedPlayer = 0;
@@ -145,6 +151,34 @@ internal static class Bodies
 
         return made;
     }
+
+    /// <summary>
+    /// Takes a dead friend's character out of the world. The game has no remove call for a player character, so this
+    /// does what AgentManager.RemoveDynamicNpc does for a visitor: out of both agent lists, its parts torn down, its
+    /// action machine stopped, and its model taken off the screen. False when it is no dead friend's character, or it
+    /// sits in the player's seat right now.
+    /// </summary>
+    public static bool Remove(long id)
+    {
+        if (!IsMade(id) || _agents is not { } agents || id == agents._LeadingRoleId_k__BackingField) return false;
+        if (agents.GetAgent(id)?.TryCast<LeadingRole>() is not { IsDead: true } role) return false;
+
+        var show = role._ShowInstanceId_k__BackingField;
+
+        agents._agentList_k__BackingField?.Remove(role);
+        agents._agentDictionary_k__BackingField?.Remove(id);
+        Made.Remove(id);
+        Removed.Add(id);
+        role.OnDestroy();
+        EventDispatcherTools.NotifyGlobal<long>(EnumNotify_Action.KillFsm, id);
+        EventDispatcherTools.NotifyGlobal<long>(EnumNotify_Furniture.DestroyBagFurnitureShow, show);
+        _log($"Character {id} was dead and is out of the world now");
+
+        return true;
+    }
+
+    /// <summary>True when <see cref="Remove"/> took this character out of the loaded world.</summary>
+    public static bool WasRemoved(long id) => IsCurrent && Removed.Contains(id);
 
     private static bool IsCurrent => _agents != null && _world != IntPtr.Zero && Game.WorldPointer == _world;
 

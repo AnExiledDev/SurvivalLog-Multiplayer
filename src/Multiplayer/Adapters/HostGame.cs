@@ -48,6 +48,12 @@ internal sealed class HostGame : IHostGame
     private const string KeepingWorldGoing = "keeping the world running for friends while a screen is open";
     private const string ForgettingLooks = "forgetting the looks kept for a thing taken away";
     private const string SharingGold = "sharing a player's gold";
+    private const string GivingTalent = "giving a talent to the friend who picked it";
+    private const string SharingPlan = "giving a survival plan to every player";
+    private const string SharingWaveMorale = "giving every player the morale for a wave's kills";
+    private const string SharingInsomnia = "giving every player the insomnia from a bad night";
+    private const string SkippingResend = "skipping the queue resend while a player waits for furniture";
+    private const string RemovingDead = "taking a dead friend's character out of the world";
 
     private static HostGame? _hosting;
     private static PatchKit? _hooks;
@@ -57,6 +63,9 @@ internal sealed class HostGame : IHostGame
     private static bool _isDayEnding;
     private static readonly LastMarked Marked = new();
     private static readonly SharedWallet Wallet = new();
+    private static readonly EveryoneElse Plans = new();
+    private static readonly EveryoneElse WaveMorale = new();
+    private static readonly EveryoneElse Insomnia = new();
 
     /// <summary>Which hooked steps only work for the host, by the hooked method, worked out on first use.</summary>
     private static readonly Dictionary<MethodBase, HostOnlyStep> StepsByMethod = new();
@@ -79,6 +88,10 @@ internal sealed class HostGame : IHostGame
     private readonly List<(long Body, NoticeKind Kind)> _notices = new();
     private readonly List<Message> _logChanges = new();
     private readonly FurnitureTurns _turns = new();
+    private readonly WaitingSync _waitingSync = new();
+    private readonly StillAgents _still = new();
+    private readonly List<long> _justDied = new();
+    private readonly DeadBodies _dead = new();
     private readonly List<PlayerDoing> _othersDoing = new();
     private double _nextPoses;
     private double _nextMovers;
@@ -130,6 +143,28 @@ internal sealed class HostGame : IHostGame
                 postfix: nameof(ShareGold), done: $"hooked LeadingRole.{gold}", consequence: "players may not share one pot of gold");
         }
 
+        // Only the host's character hears a talent pick, even when a friend picked it on their screen.
+        hooks.Patch(typeof(HostGame), typeof(LeadingRole), nameof(LeadingRole.OnTalentUpgradeConfirmed), new[] { typeof(int), typeof(int) },
+            prefix: nameof(BuyTalentForSeat), done: "hooked LeadingRole.OnTalentUpgradeConfirmed",
+            consequence: "a talent a friend picks goes to the host's character");
+        hooks.Patch(typeof(HostGame), typeof(LeadingRole), nameof(LeadingRole.OnTalentLevelReverted), new[] { typeof(int), typeof(int) },
+            prefix: nameof(RevertTalentForSeat), done: "hooked LeadingRole.OnTalentLevelReverted",
+            consequence: "a talent a friend takes back comes off the host's character");
+
+        // The game gives these to the character in the player's seat only, so the other players get the same.
+        hooks.Patch(typeof(HostGame), typeof(SurvivalResultsManager), nameof(SurvivalResultsManager.OnBuySurvivalPlan), new[] { typeof(int) },
+            prefix: nameof(NotePlanPoints), postfix: nameof(SharePlan), done: "hooked SurvivalResultsManager.OnBuySurvivalPlan",
+            consequence: "a survival plan works only for the player who bought it");
+        hooks.Patch(typeof(HostGame), typeof(TowerWaveManager), nameof(TowerWaveManager.GrantWaveKillMorale), Type.EmptyTypes,
+            postfix: nameof(ShareWaveMorale), done: "hooked TowerWaveManager.GrantWaveKillMorale",
+            consequence: "only the host gets morale for a wave's kills");
+        hooks.Patch(typeof(HostGame), typeof(GroupAngerManager), nameof(GroupAngerManager.PlayInsomniaBuff), new[] { typeof(int) },
+            postfix: nameof(ShareGroupInsomnia), done: "hooked GroupAngerManager.PlayInsomniaBuff",
+            consequence: "only the host gets insomnia from an angry group");
+        hooks.Patch(typeof(HostGame), typeof(LoanSharkManager), nameof(LoanSharkManager.PlayInsomniaBuff), new[] { typeof(int) },
+            postfix: nameof(ShareLoanInsomnia), done: "hooked LoanSharkManager.PlayInsomniaBuff",
+            consequence: "only the host gets insomnia from the loan shark");
+
         // After the game takes the thing away, so a look it sets on the way out is dropped with the rest.
         foreach (var remove in new[] { nameof(AgentManager.RemoveFurniture), nameof(AgentManager.RemoveBagFurniture), nameof(AgentManager.RemoveDynamicNpc) })
         {
@@ -169,6 +204,9 @@ internal sealed class HostGame : IHostGame
         hooks.Patch(typeof(HostGame), typeof(ActionManager), nameof(ActionManager.PushItemActionMarks), new[] { typeof(AgentActionSource), typeof(bool) },
             prefix: nameof(SendMarksForEachPlayer), done: "hooked ActionManager.PushItemActionMarks",
             consequence: "the marks on items a player queued may stay after the action is done, or not show");
+        hooks.Patch(typeof(HostGame), typeof(ActionManager), nameof(ActionManager.SyncActionList), new[] { typeof(AgentActionSource) },
+            prefix: nameof(SkipResendWhileWaiting), done: "hooked ActionManager.SyncActionList",
+            consequence: "a player waiting for furniture gets the same queue sent again and again until the wait ends");
     }
 
     /// <summary>
@@ -246,6 +284,7 @@ internal sealed class HostGame : IHostGame
         ReportOthers(session, now);
         WorldWatch.Frame(session);
         GroundWatch.Frame(session);
+        TakeAwayDead(now);
 
         if (!isSending)
         {
@@ -262,8 +301,15 @@ internal sealed class HostGame : IHostGame
 
         if (_shows.Count > 0)
         {
-            session.ToEveryone(new Shows(session.HostMs(now), _shows), isReliable: true);
-            _shows.Clear();
+            // Cleared even when the send throws, or the same shows would go out again with the next frame's.
+            try
+            {
+                session.ToEveryone(new Shows(session.HostMs(now), _shows), isReliable: true);
+            }
+            finally
+            {
+                _shows.Clear();
+            }
         }
 
         if (now < _nextPoses) return;
@@ -506,6 +552,43 @@ internal sealed class HostGame : IHostGame
         // Clearing the queue doesn't go through the cancel hook, so the wait for furniture has to be dropped here.
         _turns.Left(body);
         RunOrder(body, new ClearQueued());
+    }
+
+    /// <summary>
+    /// A dead friend's character stops its queue and lets go of any furniture at once, and leaves the world a few
+    /// seconds later. The game never removes a dead player character, so it would stand there for the rest of the run.
+    /// The friend keeps their name, so joining again makes them a new character.
+    /// </summary>
+    private void TakeAwayDead(double now)
+    {
+        foreach (var body in _justDied)
+        {
+            _inUse.Remove(body);
+            _turns.Left(body);
+            RunOrder(body, new ClearQueued());
+            _dead.Died(body, now);
+        }
+
+        _justDied.Clear();
+
+        foreach (var body in _dead.Due(now))
+        {
+            try
+            {
+                if (!Bodies.Remove(body))
+                {
+                    _log($"Character {body} wasn't taken out of the world, since it is no dead friend's character now");
+                    continue;
+                }
+
+                _movers.Remove(body);
+                _bus?.AgentGone(body);
+            }
+            catch (Exception ex)
+            {
+                _hooks?.Fail(RemovingDead, ex);
+            }
+        }
     }
 
     private long? BodyFor(string name)
@@ -764,6 +847,7 @@ internal sealed class HostGame : IHostGame
         if (Game.World?._AgentManager?.GetAllAgent() is not { } all) return;
 
         _seen.Clear();
+        _still.StartSearch();
 
         for (var i = 0; i < all.Count; i++)
         {
@@ -777,6 +861,8 @@ internal sealed class HostGame : IHostGame
                 _moverFailures.Note("read an agent to send how it moves", ex);
             }
         }
+
+        _still.EndSearch();
 
         _gone.Clear();
 
@@ -800,7 +886,17 @@ internal sealed class HostGame : IHostGame
             return;
         }
 
-        if (agent._transformComponent is not { } move || agent.TryCast<Furniture>() != null) return;
+        // A world holds far more furniture than movers, so each piece is looked at once instead of every second.
+        if (_still.IsKnown(id)) return;
+
+        if (agent.TryCast<Furniture>() != null)
+        {
+            _still.Add(id);
+            return;
+        }
+
+        // An agent with no transform yet may still be loading, so it is looked at again next time.
+        if (agent._transformComponent is not { } move) return;
 
         _movers[id] = new Mover(move, agent.GetAgentComponent<UserComponent>(), agent.TryCast<Zombie>());
         _seen.Add(id);
@@ -939,6 +1035,7 @@ internal sealed class HostGame : IHostGame
         if (!IsHostingFor(agent)) return;
 
         _hosting!._notices.Add((agent, NoticeKind.CharacterDied));
+        _hosting._justDied.Add(agent);
     }
 
     /// <summary>Tells every friend once why the world stopped: the game ends a run by holding the world still.</summary>
@@ -1013,6 +1110,7 @@ internal sealed class HostGame : IHostGame
             __0._IsWaitingInterval_k__BackingField = true;
             __0._ActionIntervalTimer_k__BackingField = 0;
             __result = true;
+            hosting._waitingSync.Waited(__0._AgentId_k__BackingField);
         }
         catch (Exception ex)
         {
@@ -1066,6 +1164,182 @@ internal sealed class HostGame : IHostGame
     /// screen alone. It leaves the run's gold record alone, since the change being shared was already counted there.
     /// </summary>
     private static void SetGold(long player, int total) => Game.World?._AgentManager?.GetAgent(player)?.TryCast<LeadingRole>()?.GmSetGold(total);
+
+    private static bool BuyTalentForSeat(LeadingRole __instance, int __0, int __1) =>
+        !SendTalentToSeat(__instance, seat => seat.OnTalentUpgradeConfirmed(__0, __1));
+
+    private static bool RevertTalentForSeat(LeadingRole __instance, int __0, int __1) =>
+        !SendTalentToSeat(__instance, seat => seat.OnTalentLevelReverted(__0, __1));
+
+    /// <summary>
+    /// The talent screen tells only the host's character, so a friend's pick would change the host's talents. When a
+    /// friend's character sits in the player's seat, the same call goes to that character instead. True when it did,
+    /// so the host's character skips it.
+    /// </summary>
+    private static bool SendTalentToSeat(LeadingRole heard, Action<LeadingRole> change)
+    {
+        if (_hosting is not { IsCurrent: true } || heard == null) return false;
+
+        LeadingRole? seat;
+
+        try
+        {
+            var seated = Bodies.Seat;
+
+            if (TalentTargets.For(heard.InstanceId, seated, Bodies.IsMade(seated)) is not { } target) return false;
+
+            seat = Game.World?._AgentManager?.GetAgent(target)?.TryCast<LeadingRole>();
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(GivingTalent, ex);
+
+            return false;
+        }
+
+        if (seat == null) return false;
+
+        try
+        {
+            change(seat);
+        }
+        catch (Exception ex)
+        {
+            // The friend picked it, so the host's character still skips it.
+            _hooks?.Fail(GivingTalent, ex);
+        }
+
+        return true;
+    }
+
+    /// <summary>The seat and the points before a plan buy, so the postfix can tell whether it went through.</summary>
+    private static void NotePlanPoints(SurvivalResultsManager __instance, int __0, out PlanBuy? __state)
+    {
+        __state = null;
+
+        if (_hosting is not { IsCurrent: true } || Bodies.FriendCharacters.Count == 0 || __instance == null) return;
+
+        try
+        {
+            var seat = Bodies.Seat;
+
+            __state = new PlanBuy(seat, __instance._SurvivalPoint_k__BackingField, PlanningOf(seat)?.HasActivated(__0) == true);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(SharingPlan, ex);
+        }
+    }
+
+    /// <summary>
+    /// The game puts a bought plan's buff on the character in the player's seat only. Every other living player gets
+    /// the same buff. A buy shows as points spent, or the plan turning on for a free one.
+    /// </summary>
+    private static void SharePlan(SurvivalResultsManager __instance, int __0, PlanBuy? __state)
+    {
+        if (__state == null || __instance == null) return;
+
+        try
+        {
+            var isBought = __instance._SurvivalPoint_k__BackingField < __state.Points
+                || (!__state.WasActive && PlanningOf(__state.Seat)?.HasActivated(__0) == true);
+
+            if (!isBought) return;
+
+            Plans.Repeat(__state.Seat, Players(), player => AsLivingPlayer(player, role => GivePlan(role, __0)));
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(SharingPlan, ex);
+        }
+    }
+
+    private static void GivePlan(LeadingRole role, int plan)
+    {
+        if (role.GetAgentComponent<SurvivalPlanningComponent>() is not { } planning || role.GetAgentComponent<BuffComponent>() is not { } buffs) return;
+
+        planning.AddBuff(buffs, plan);
+    }
+
+    private static SurvivalPlanningComponent? PlanningOf(long character) =>
+        Game.World?._AgentManager?.GetAgent(character)?.GetAgentComponent<SurvivalPlanningComponent>();
+
+    /// <summary>
+    /// The game gives wave morale to the character in the player's seat, and only when that character has the talent
+    /// for it. Running it again with each other player in the seat checks each one's own talent.
+    /// </summary>
+    private static void ShareWaveMorale(TowerWaveManager __instance)
+    {
+        if (_hosting is not { IsCurrent: true } || Bodies.FriendCharacters.Count == 0 || __instance == null) return;
+
+        try
+        {
+            WaveMorale.Repeat(Bodies.Seat, Players(), player => AsLivingPlayer(player, _ => __instance.GrantWaveKillMorale()));
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(SharingWaveMorale, ex);
+        }
+    }
+
+    private static void ShareGroupInsomnia(GroupAngerManager __instance, int __0)
+    {
+        if (_hosting is not { IsCurrent: true } || Bodies.FriendCharacters.Count == 0 || __instance == null) return;
+
+        try
+        {
+            Insomnia.Repeat(Bodies.Seat, Players(), player => AsLivingPlayer(player, _ => __instance.PlayInsomniaBuff(__0)));
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(SharingInsomnia, ex);
+        }
+    }
+
+    private static void ShareLoanInsomnia(LoanSharkManager __instance, int __0)
+    {
+        if (_hosting is not { IsCurrent: true } || Bodies.FriendCharacters.Count == 0 || __instance == null) return;
+
+        try
+        {
+            Insomnia.Repeat(Bodies.Seat, Players(), player => AsLivingPlayer(player, _ => __instance.PlayInsomniaBuff(__0)));
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(SharingInsomnia, ex);
+        }
+    }
+
+    private static long[] Players() => [Bodies.SavedPlayer, .. Bodies.FriendCharacters];
+
+    /// <summary>Runs <paramref name="run"/> with <paramref name="player"/> in the player's seat, unless that character is dead or gone.</summary>
+    private static void AsLivingPlayer(long player, Action<LeadingRole> run)
+    {
+        if (Game.World?._AgentManager is not { } agents || !IsAlive(agents, player)) return;
+        if (agents.GetAgent(player)?.TryCast<LeadingRole>() is not { } role) return;
+
+        HostBus.RunAs(player, () => run(role));
+    }
+
+    /// <summary>
+    /// The game resends a character's queue after each look at its next action. Right after a wait for furniture the
+    /// queue is the same as last time, so that resend is skipped. A real change to the queue resends it by itself.
+    /// </summary>
+    private static bool SkipResendWhileWaiting(AgentActionSource __0)
+    {
+        if (_hosting is not { IsCurrent: true } hosting || __0 == null) return true;
+
+        try
+        {
+            return !hosting._waitingSync.IsSkipped(__0._AgentId_k__BackingField);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(SkippingResend, ex);
+
+            return true;
+        }
+    }
 
     private static void ForgetLooks(long __0)
     {
@@ -1228,4 +1502,7 @@ internal sealed class HostGame : IHostGame
     private readonly record struct Held(long Body, IntPtr Action, long Target);
 
     private sealed record HiddenEvents(EventDispatcher Dispatcher, Events Events, Listeners? Camera, Listeners? Floor);
+
+    /// <summary>Who sat in the player's seat when a plan was bought, the points then, and whether that plan was already on.</summary>
+    private sealed record PlanBuy(long Seat, int Points, bool WasActive);
 }
