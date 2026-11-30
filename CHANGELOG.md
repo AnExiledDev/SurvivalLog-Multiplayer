@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.12.4
+
+- A talent a friend picks now goes to their own character.
+- Survival plan buffs now reach every player.
+- Morale from a wave's kills, and insomnia from a raid on the house or from the loan shark, now land on every player.
+- A dead friend's character now leaves the world a few seconds after it dies, on every screen. The friend gets a new one when they join again, instead of the old one from the save.
+- Going back to an earlier day now gives friends their characters and bags as they were that day.
+- A new save made from an ending or from the start of a countdown keeps friends' characters from that moment.
+- Furniture the host moves now moves on friends' screens too, swaps included.
+- Zombies that die on the host now fall where they died on friends' screens.
+- Walls and other things the host takes down now go away on friends' screens when their animation plays.
+- A friend who joins now sees furniture as it is, like a plant that grew while they were loading.
+- After a long hitch, friends no longer see a burst of old animations all at once.
+- A friend's character that fails to change floor now tries again.
+- A click that fails to reach the host now tells the player.
+- Friends set to Invisible or Offline on Steam, and players who are no longer your Steam friends, can now join your game.
+- Closing the game while hosting or joined now tells everyone, so nobody waits for a timeout.
+- A friend whose messages stop reaching the host is now told they were dropped, and joins again by themselves.
+- Over Steam, a friend who falls too far behind is now dropped and can join again.
+- The host now closes the connection of anyone who sends broken messages, gives a wrong password, or doesn't finish joining within 10 seconds.
+- After 3 wrong passwords, a player has to wait before trying again. The wait starts at 30 seconds and doubles each time, up to 10 minutes.
+- A friend whose name is empty, longer than 32 characters, or has characters that can't be shown is now turned away and told why.
+- The host's mod list now goes only to friends who give the right password.
+- Friends who join at the same time now share one save, so the host's game pauses to save only once.
+- If one friend's join breaks after the host loads a new world, the others still get in.
+- Half typed addresses like 192.168.1 are now refused right away.
+- IPv6 addresses with a zone, like fe80::1%12, now work.
+- The message when you lose the connection to the host now just says the connection was lost.
+- Taking items from a friend's bag while they're away now moves as much as fits and leaves the rest in their bag.
+- Gold now stays shared between all players when the host turns `ShareScreens` off.
+- If one part of the Multiplayer window fails to load, that part shows empty and the rest of the window still works.
+- The host password box drops spaces at the start and end once you leave it, to match the password the host uses.
+- The host does less work per pickup when there are lots of items on the ground.
+- A friend with many boxes open costs the host less each frame.
+- The host spends less time each frame finding what moves when there is a lot of furniture.
+- The host no longer sends a waiting friend's queued actions again every frame.
+- The log no longer fills with the same failure every frame.
+- For mod makers: a message with a channel name over 256 characters is now refused, like a body over 64 KB.
+- Fixed: stopping hosting or leaving could freeze the game for up to a second.
+- Fixed: the recent hosts list could lose hosts added by a second copy of the game.
+- Fixed: the host's save could be sent to a friend while the game was going back to an earlier day.
+- Fixed: the copy of the host's save on a friend's PC wasn't deleted if an earlier try had failed.
+- Fixed: a friend's character could cut off its own action.
+- Fixed: a friend's screens could show old contents after the host turned `ShareScreens` off and on again.
+- Fixed: a toast from another mod could show more than once for a friend.
+- Made for Survival Log 1.1.22055.
+
 ## 0.12.3
 
 - On the Skin tab, the choice that keeps your own look is now called Default. If your `Skin` setting was `Normal`, it changes to `Default` and keeps your look.

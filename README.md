@@ -35,7 +35,7 @@ How it works:
 - The friend's game shows where everyone is and what they're doing, and sends the friend's clicks to the host's game, which does them.
 - The friend plays a copy of the host's save, kept apart from their own saves. It never shows in their save list or replaces their Continue, and it's deleted once they're back at the title.
 - Everyone needs the same version of Multiplayer and of the game. A friend on a different version is told which one the host has. Other mods can differ, and the Players tab shows which ones do.
-- A friend who joins again with the same name gets the same character back, with their bag, even after the host loads the save again. Two friends in one game can't use the same name. You set the name on the Join tab. Leave it blank to use your Steam name, or your Windows user name without Steam.
+- A friend who joins again with the same name gets the same character back, with their bag, even after the host loads the save again. Going back to an earlier day gives friends their characters and bags as they were that day. Two friends in one game can't use the same name. You set the name on the Join tab. Leave it blank to use your Steam name, or your Windows user name without Steam.
 - When the connection to the host drops, the friend's game joins again by itself for up to a minute. The `Rejoin` setting turns this off.
 - Screens, storage and furniture work for friends the way they do for the host. A screen shows only on the PC of the player using it. The `ShareScreens` setting turns this off.
 - Each player has their own bag, but everyone shares the host's gold. Anyone's loan, reward or purchase changes it, and everyone sees the same number. The vehicle's trunk is shared too, so anyone can put things in or take them out.
@@ -43,9 +43,10 @@ How it works:
 - Everyone hears the sounds of each other's actions, louder the closer they are.
 - A plate over each other player's character shows their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping. Satiety, Morale, Stamina or Life turns red at 20% or less. The ping turns yellow at 120 ms and red at 250 ms. Over the host, the ping is your own ping to the host. The plates update once a second. `NamePlates` turns them off and `NamePlateSize` changes their size.
 - When the host's game unlocks something, like the map or power, it unlocks for everyone.
+- A talent a friend picks goes to their own character. Survival plan buffs, morale from a wave's kills, and insomnia from a raid on the house or from the loan shark reach every player.
 - Toasts from other mods that use Exiled's Toolkit show on the screen of the player whose action made them.
 - Anyone can start a trip or head home, and everyone goes. When the host goes on a trip, heads home or loads another save, friends go back to the title and join again by themselves once the new run has loaded.
-- When a friend's character dies, they're told, and joining again starts them with a new character.
+- When a friend's character dies, they're told, and a few seconds later the character leaves the world on every screen. Joining again starts them with a new character.
 - Only one player can use a piece of furniture at a time. A player who goes to use furniture someone else is using gets a message, and their character waits until it's free.
 - Anyone can use the speed buttons and the pause key, and the speed changes for everyone. The host can turn this off with `FriendsChangeSpeed`.
 - The Daily Log shows for everyone. Only the host can close it.
@@ -74,10 +75,12 @@ Windows may ask whether to let the game through the firewall. Either answer work
 - With `ShareScreens` off on the host or the friend, the friend doesn't see the host's furniture at work, like cooking bars and plant growth, and doesn't hear the sounds of other players' actions.
 - With `ShareScreens` off on the host, toasts from other mods for a friend's action show on the host's screen.
 - A Steam invite or Join Game only works when it starts the game. If your game is already running, it does nothing. Join from the Join tab instead.
+- The day's survival points come only from the host's morale.
+- The defense experience for killing a zombie that wanders up between waves uses the host's talents, whoever killed it.
 
 ## Requirements
 
-- Survival Log 1.1.21671. A game update can break it until the mod is updated.
+- Survival Log 1.1.22055. A game update can break it until the mod is updated.
 - The [BepInEx Pack for Survival Log](https://www.nexusmods.com/survivallog/mods/12), the BepInEx 6 (IL2CPP) build for the game.
 - [Exiled's Toolkit](https://github.com/AnExiledDev/SurvivalLog-ExiledToolkit) 0.25.0 or newer. Multiplayer does not load without it.
 
@@ -97,7 +100,7 @@ Delete `Multiplayer.dll` from the `BepInEx\plugins` folder. Your save stays as i
 
 Your mod can work in a shared game through Exiled's Toolkit 0.23.0 or newer. Its `OtherPlayers` class is the whole API, and the Toolkit's README has an example. Multiplayer connects it like this:
 
-- `SendToHost`, `SendTo` and `SendToEveryone` go over Multiplayer's connection, in order, up to 64 KB a message. The host can send to a friend once that friend has the whole save. A friend can send once their copy is playing. Messages that reach a friend while their copy is still loading wait until it has loaded.
+- `SendToHost`, `SendTo` and `SendToEveryone` go over Multiplayer's connection, in order, up to 64 KB a message, with a channel name of up to 256 characters. The host can send to a friend once that friend has the whole save. A friend can send once their copy is playing. Messages that reach a friend while their copy is still loading wait until it has loaded.
 - `Joined` fires on the host once a friend has the whole save. `Left` fires when they leave. When the host stops hosting, or the world closes for a trip or another save, your mod hears every friend leave, then join again once they're back in.
 - `ActingFor` is the friend's character while the host's game does that friend's action, runs a screen for them, or runs your `RunFor`. While `RunFor` runs, the game treats that friend's character as the player. With `ShareScreens` off on the host, it's set only while the host's game takes in a friend's order and while your `RunFor` runs, so it's `null` while the action itself happens.
 - `HostIdOf` and `LocalIdOf` know characters, furniture, robots, zombies and items on the ground. Items in a bag or in storage get new ids on a friend's copy and aren't paired, so for those they return `null`. The items a friend's screens list already have the host's ids.
