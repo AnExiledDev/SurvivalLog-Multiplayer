@@ -906,8 +906,9 @@ internal sealed partial class Session : IWindowOwner
             case EndReason.HostLeft:
                 return Text.T("The host stopped hosting, or the connection closed.", "主机已停止开主机，或连接已断开。");
 
+            // A friend the host stopped hearing ends this way too, so the text doesn't say the host went quiet.
             case EndReason.HostSilent:
-                return Text.T("The host stopped answering.", "主机没有回应了。");
+                return Text.T("Lost the connection to the host.", "与主机的连接断开了。");
 
             case EndReason.HostMoved:
                 return Text.T("The host went somewhere else. Join again once their next place has loaded.", "主机去了别处。等主机的下一个地点载入后再重新加入。");
@@ -1025,10 +1026,15 @@ internal sealed partial class Session : IWindowOwner
         if (Game.WorldPointer != _leftWorld || Game.World is not { } world)
         {
             _leftWorld = IntPtr.Zero;
+            ExiledToolkit.Game.OtherPlayers.Clear();
             return;
         }
 
         world._IsUpdate_k__BackingField = false;
+
+        // Still the host's world, so other mods keep seeing a guest. One that does more when alone (saves, spawns)
+        // would otherwise do it in a world that isn't the friend's own.
+        ExiledToolkit.Game.OtherPlayers.Report(0, isGuest: true, isAnyBusy: false);
     }
 
     private void CloseOpeningCopy(ClosingCopy closing, double now)
