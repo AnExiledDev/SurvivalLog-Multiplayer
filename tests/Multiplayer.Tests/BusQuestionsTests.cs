@@ -74,6 +74,31 @@ public class BusQuestionsTests
     }
 
     [Fact]
+    public void Answers_are_kept_while_the_host_keeps_sharing()
+    {
+        var answers = new HostAnswers();
+        Assert.False(answers.FollowSharing(1));
+        answers.Ask(QuickStore());
+        answers.Heard(new BusAnswer(QuickStore(), Count(4)));
+
+        Assert.False(answers.FollowSharing(1));
+        Assert.Equal(BusTests.Describe(Count(4)), BusTests.Describe(Answer(answers, QuickStore())));
+    }
+
+    [Fact]
+    public void Answers_are_forgotten_when_the_host_starts_sharing_again()
+    {
+        var answers = new HostAnswers();
+        answers.FollowSharing(1);
+        answers.Ask(QuickStore());
+        answers.Heard(new BusAnswer(QuickStore(), Count(4)));
+
+        Assert.True(answers.FollowSharing(2));
+        Assert.Equal(new HostAnswer(null, IsNew: true), answers.Ask(QuickStore()));
+        Assert.False(answers.FollowSharing(2));
+    }
+
+    [Fact]
     public void An_answer_to_a_question_the_friend_never_asked_is_ignored()
     {
         var answers = new HostAnswers();

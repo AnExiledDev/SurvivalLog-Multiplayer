@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Multiplayer.Core;
 
@@ -76,11 +77,29 @@ public sealed record HostMods(IReadOnlyList<ModEntry> Mods) : Message;
 /// <summary>The host sent this friend out of the game. They can join again.</summary>
 public sealed record Kick : Message;
 
-/// <summary>Items the host took out of this friend's bag, told to the friend while they play or the next time they join.</summary>
-public sealed record ItemsTaken(IReadOnlyList<TakenItem> Items) : Message;
+/// <summary>
+/// Items the host took out of this friend's bag, told to the friend while they play or the next time they join. Each
+/// take is its own note, so the friend can say which ones it has and never shows one twice.
+/// </summary>
+public sealed record ItemsTaken(IReadOnlyList<TakenNote> Notes) : Message
+{
+    /// <summary>Everything in the notes, one line per item, for the friend's toast.</summary>
+    public IReadOnlyList<TakenItem> Items => Notes
+        .SelectMany(note => note.Items)
+        .GroupBy(item => item.Config)
+        .OrderBy(group => group.Key)
+        .Select(group => new TakenItem(group.Key, group.Sum(item => item.Count)))
+        .ToList();
+}
+
+/// <summary>One take from a friend's bag. The id is how the friend says it has it, and how the host forgets it then.</summary>
+public readonly record struct TakenNote(long Id, IReadOnlyList<TakenItem> Items);
 
 /// <summary>Some of one item: its id in the game's item table and how many.</summary>
 public readonly record struct TakenItem(int Config, int Count);
+
+/// <summary>The friend has these notes of <see cref="ItemsTaken"/>, so the host can forget them.</summary>
+public sealed record TakenSeen(IReadOnlyList<long> Notes) : Message;
 
 /// <summary>Who is in the host's game, host first, sent to every friend once a second.</summary>
 public sealed record Roster(IReadOnlyList<RosterEntry> Players) : Message;

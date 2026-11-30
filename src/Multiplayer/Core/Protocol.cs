@@ -63,6 +63,7 @@ public static class Protocol
         SkinPick = 43,
         FurnitureMoved = 44,
         Dropped = 45,
+        TakenSeen = 46,
     }
 
     private enum ShowKind : byte
@@ -121,6 +122,12 @@ public static class Protocol
 
     /// <summary>The fewest bytes one taken item takes: two numbers.</summary>
     private const int LeastTakenBytes = 2;
+
+    /// <summary>The fewest bytes one note of a take takes: its id and an empty item count.</summary>
+    private const int LeastNoteBytes = 9;
+
+    /// <summary>The bytes of one note's id.</summary>
+    private const int NoteIdBytes = 8;
 
     /// <summary>The fewest bytes one roster entry takes: a Steam id, an empty name, a flag, three numbers, the no-stats flag and a look.</summary>
     private const int LeastRosterBytes = 8;
@@ -345,7 +352,15 @@ public static class Protocol
 
             case ItemsTaken taken:
                 wire.Byte((byte)Kind.ItemsTaken);
-                WriteTaken(wire, taken.Items);
+                WriteNotes(wire, taken.Notes);
+                break;
+
+            case TakenSeen seen:
+                wire.Byte((byte)Kind.TakenSeen);
+                wire.VarUInt((ulong)seen.Notes.Count);
+
+                foreach (var id in seen.Notes) wire.ULong((ulong)id);
+
                 break;
 
             case Roster roster:
@@ -422,7 +437,8 @@ public static class Protocol
             Kind.JoinDetails => new JoinDetails(wire.String(JoinDetails.MostPasswordChars), ReadMods(wire)),
             Kind.HostMods => new HostMods(ReadMods(wire)),
             Kind.Kick => new Kick(),
-            Kind.ItemsTaken => new ItemsTaken(ReadTaken(wire)),
+            Kind.ItemsTaken => new ItemsTaken(ReadNotes(wire)),
+            Kind.TakenSeen => new TakenSeen(ReadNoteIds(wire)),
             Kind.Roster => new Roster(ReadRoster(wire)),
             _ => throw new WireException($"message kind {(byte)kind} is not one this version knows"),
         };
@@ -475,6 +491,37 @@ public static class Protocol
         for (var i = 0; i < count; i++) mods.Add(new ModEntry(wire.String(ModEntry.MostIdChars), wire.String(), wire.String(ModEntry.MostIdChars)));
 
         return mods;
+    }
+
+    private static void WriteNotes(WireWriter wire, IReadOnlyList<TakenNote> notes)
+    {
+        wire.VarUInt((ulong)notes.Count);
+
+        foreach (var note in notes)
+        {
+            wire.ULong((ulong)note.Id);
+            WriteTaken(wire, note.Items);
+        }
+    }
+
+    private static List<TakenNote> ReadNotes(WireReader wire)
+    {
+        var count = wire.Items(LeastNoteBytes);
+        var notes = new List<TakenNote>(WireReader.Presize(count));
+
+        for (var i = 0; i < count; i++) notes.Add(new TakenNote((long)wire.ULong(), ReadTaken(wire)));
+
+        return notes;
+    }
+
+    private static List<long> ReadNoteIds(WireReader wire)
+    {
+        var count = wire.Items(NoteIdBytes);
+        var ids = new List<long>(WireReader.Presize(count));
+
+        for (var i = 0; i < count; i++) ids.Add((long)wire.ULong());
+
+        return ids;
     }
 
     private static void WriteTaken(WireWriter wire, IReadOnlyList<TakenItem> items)

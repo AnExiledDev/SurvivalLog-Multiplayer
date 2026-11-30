@@ -55,7 +55,7 @@ public static class BusIds
 
                 return ReferenceEquals(swappedPairs, pairs.Pairs) ? pairs : new PairsValue(swappedPairs);
 
-            case FloatValue or TextValue or NullValue or CallbackValue:
+            case FloatValue or DoubleValue or TextValue or NullValue or CallbackValue:
                 return value;
 
             default:

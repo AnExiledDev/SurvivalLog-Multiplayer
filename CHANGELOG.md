@@ -30,6 +30,8 @@
 - IPv6 addresses with a zone, like fe80::1%12, now work.
 - The message when you lose the connection to the host now just says the connection was lost.
 - Taking items from a friend's bag while they're away now moves as much as fits and leaves the rest in their bag.
+- When the host takes items from your bag, you're told once, even if a message gets lost or you join again.
+- If the host loads an earlier day, you're no longer told about items taken after that day.
 - Gold now stays shared between all players when the host turns `ShareScreens` off.
 - If one part of the Multiplayer window fails to load, that part shows empty and the rest of the window still works.
 - The host password box drops spaces at the start and end once you leave it, to match the password the host uses.
@@ -44,7 +46,8 @@
 - Fixed: the host's save could be sent to a friend while the game was going back to an earlier day.
 - Fixed: the copy of the host's save on a friend's PC wasn't deleted if an earlier try had failed.
 - Fixed: a friend's character could cut off its own action.
-- Fixed: a friend's screens could show old contents after the host turned `ShareScreens` off and on again.
+- Fixed: a friend's screens could show old contents after the host turned `ShareScreens` off and on again, even very quickly.
+- Fixed: some numbers lost a little precision on the way to friends.
 - Fixed: a toast from another mod could show more than once for a friend.
 - Made for Survival Log 1.1.22055.
 

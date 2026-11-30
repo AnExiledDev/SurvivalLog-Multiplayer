@@ -5,11 +5,11 @@ namespace Multiplayer.Tests;
 
 public class CodeStartTests
 {
-    /// <summary>The first bytes of game methods Multiplayer hooks, from game build 1.1.21271.</summary>
+    /// <summary>The first bytes of game methods Multiplayer hooks, from game build 1.1.22055.</summary>
     [Theory]
-    [InlineData("48 89 5c 24 08 57 48 83 ec 20")] // BTEffectManager.RunBtNode
-    [InlineData("48 89 5c 24 10 57 48 83 ec 20")] // EventDispatcher.GetSnapshotByKey
-    [InlineData("48 89 5c 24 10 48 89 6c 24 20")] // BTEffectManager.UpdateNode
+    [InlineData("48 89 5c 24 08 57 48 83 ec 20 80 3d 57 72")] // BTEffectManager.RunBtNode
+    [InlineData("48 89 5c 24 10 57 48 83 ec 20 80 3d da b7")] // EventDispatcher.GetSnapshotByKey
+    [InlineData("48 89 5c 24 10 48 89 6c 24 20 56 48 83 ec")] // BTEffectManager.UpdateNode
     public void A_game_method_nobody_hooked_is_free(string bytes)
     {
         Assert.Null(CodeStart.WhyCantHook(Bytes(bytes)));

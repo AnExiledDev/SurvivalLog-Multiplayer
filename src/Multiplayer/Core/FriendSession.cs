@@ -74,7 +74,8 @@ public sealed class FriendSession
     /// Asks <paramref name="host"/> to join, with <paramref name="hello"/>. The <paramref name="details"/> (the password
     /// and this copy's mods) go just before it.
     /// </summary>
-    public FriendSession(ILink link, IFriendGame game, ulong host, Hello hello, double now, Action<string>? log = null, JoinDetails? details = null)
+    /// <param name="shownTakes">The takes this game already showed. Defaults to the one the whole game shares.</param>
+    public FriendSession(ILink link, IFriendGame game, ulong host, Hello hello, double now, Action<string>? log = null, JoinDetails? details = null, ShownTakes? shownTakes = null)
     {
         _link = link;
         _game = game;
@@ -83,6 +84,7 @@ public sealed class FriendSession
         _failures = new Failures(_log);
         _lastHeard = now;
         _lastPing = now;
+        World = new FriendWorld(shownTakes ?? ShownTakes.InThisGame, TellTakesSeen);
 
         if (details is not null) _link.Send(host, Protocol.Encode(details), isReliable: true);
 
@@ -105,10 +107,16 @@ public sealed class FriendSession
     /// <summary>How long the last ping took to come back, or null before one did.</summary>
     public double? RoundTripSeconds { get; private set; }
 
-    public FriendWorld World { get; } = new();
+    public FriendWorld World { get; }
 
     /// <summary>True while the host says it shares its screens.</summary>
     public bool HostSharesScreens { get; private set; }
+
+    /// <summary>
+    /// How many times the host said it started sharing its screens. Its answers from before a start are gone on the host,
+    /// so a copy that heard off and on in one frame asks its questions again when this changes.
+    /// </summary>
+    public int SharingStarts { get; private set; }
 
     /// <summary>The mods the host has, or null when the host didn't say. It says as soon as it answers.</summary>
     public IReadOnlyList<ModEntry>? HostModList { get; private set; }
@@ -192,6 +200,9 @@ public sealed class FriendSession
             // The host says this as soon as the save is sent, which can be before it finished loading here.
             case ScreenSharing sharing when State is FriendState.Loading or FriendState.Playing:
                 HostSharesScreens = sharing.IsOn;
+
+                if (sharing.IsOn) SharingStarts++;
+
                 break;
             // A friend's bars show only their character's needs.
             case Needs needs when State == FriendState.Playing && needs.Agent == Body:
@@ -344,6 +355,14 @@ public sealed class FriendSession
         if (State != FriendState.Playing) return;
 
         _link.Send(_host, Protocol.Encode(new SkinPick(skin)), isReliable: true);
+    }
+
+    /// <summary>Tells the host this copy has these notes of takes, so it stops keeping them for the next join.</summary>
+    private void TellTakesSeen(IReadOnlyList<long> notes)
+    {
+        if (State == FriendState.Ended || notes.Count == 0) return;
+
+        _link.Send(_host, Protocol.Encode(new TakenSeen(notes)), isReliable: true);
     }
 
     public void Quit()

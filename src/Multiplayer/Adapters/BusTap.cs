@@ -249,7 +249,7 @@ internal static unsafe class BusTap
 
             if (snapshot == 0)
             {
-                log("Couldn't find EventDispatcher.GetSnapshotByKey, so some screen updates reach friends twice");
+                log($"{HookFailure.Prefix} EventDispatcher.GetSnapshotByKey, some screen updates reach friends twice: it isn't in the game");
             }
             else if (CodeStart.WhyCantHook(new ReadOnlySpan<byte>((void*)snapshot, CodeStart.Length)) is { } why)
             {
@@ -782,7 +782,15 @@ internal static unsafe class BusTap
         var count = (int)il2cpp_method_get_param_count(method);
         var owner = il2cpp_method_get_class(method);
 
-        if (count > BusStubs.MostArgs || il2cpp_class_is_valuetype(owner)) return null;
+        if (count > BusStubs.MostArgs)
+        {
+            // No listener in this game build takes more (a GameBuild test checks), so one that does came with an update.
+            LogOnce("too many arguments", $"{HookFailure.Prefix} {FullName(method)}, its screen isn't shared: it takes {count} arguments and at most {BusStubs.MostArgs} can be passed on");
+
+            return null;
+        }
+
+        if (il2cpp_class_is_valuetype(owner)) return null;
         if (il2cpp_type_get_type(il2cpp_method_get_return_type(method)) != TypeVoid) return null;
 
         var kinds = new int[count];
@@ -803,6 +811,14 @@ internal static unsafe class BusTap
 
             // A method shared between generic copies doesn't say what its arguments are.
             if (kind is TypeVar or TypeMethodVar) return null;
+
+            // A raw pointer and the like would reach the host as nothing, so the host would run the listener with the wrong value.
+            if (!GameValues.CanPass(type))
+            {
+                Failed("a listener takes an argument that can't be passed on, so it isn't shared", null, FullName(method));
+
+                return null;
+            }
 
             var klass = il2cpp_class_from_type(type);
 
@@ -861,6 +877,22 @@ internal static unsafe class BusTap
 
     /// <summary>Logs a problem. It runs inside calls from the game's code, so no exception may leave it, not even one from the log itself.</summary>
     private static void Failed(string what, Exception? ex) => Failed(what, ex, null);
+
+    /// <summary>
+    /// Logs <paramref name="message"/> the first time <paramref name="kind"/> happens in a session, and never again then.
+    /// Like <see cref="Failed(string, Exception?)"/>, no exception may leave it.
+    /// </summary>
+    private static void LogOnce(string kind, string message)
+    {
+        try
+        {
+            if (FailureCounts.Note(kind) == 1) _log?.Invoke(message);
+        }
+        catch
+        {
+            // Nowhere left to report it.
+        }
+    }
 
     /// <param name="kind">What failed, counted on its own. Keep anything that changes each time in <paramref name="detail"/>.</param>
     /// <param name="detail">Made into text only when this one is logged.</param>

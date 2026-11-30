@@ -212,38 +212,52 @@ internal static class KeptCharacters
         return count;
     }
 
-    /// <summary>Notes items taken from <paramref name="name"/> while they weren't playing, for the next time they join.</summary>
-    public static void Note(string name, IEnumerable<TakenItem> items) => CurrentBags()?.Unsaved.Add(name, items);
+    /// <summary>
+    /// Notes items taken from <paramref name="name"/>'s character, kept until they say they have it. Outside a host's
+    /// save there is nowhere to keep it, and the note is only told now.
+    /// </summary>
+    public static TakenNote Note(string name, IEnumerable<TakenItem> items) =>
+        CurrentBags() is { } bags ? bags.Unsaved.Add(name, items) : new TakenNotes(run: 0).Add(name, items);
 
     /// <summary>
-    /// Everything taken from <paramref name="name"/> that they haven't been told about, in this world and in saves before
-    /// it, which then counts as told.
+    /// Every take from <paramref name="name"/> they haven't said they have, from this world and from the saves the loaded
+    /// one was made after. A take the game undid by going back a day isn't in them. Each stays until <see cref="Seen"/>.
     /// </summary>
-    public static IReadOnlyList<TakenItem> TakeNotes(string name)
+    public static IReadOnlyList<TakenNote> TakeNotes(string name)
     {
-        if (CurrentBags() is not { } bags) return Array.Empty<TakenItem>();
+        if (CurrentBags() is not { } bags) return Array.Empty<TakenNote>();
 
-        var told = new TakenNotes(bags.File.Run);
-
-        told.Add(name, bags.Unsaved.Take(name));
+        var notes = bags.Unsaved.For(name, bags.Stamp).ToList();
 
         try
         {
-            var saved = ReadNotes(bags.File);
-            var fromSaves = saved.Take(name);
-
-            if (fromSaves.Count > 0)
-            {
-                told.Add(name, fromSaves);
-                WriteWhole(bags.File.Taken, saved.Encode());
-            }
+            notes.AddRange(ReadNotes(bags.File).For(name, bags.Stamp));
         }
         catch (Exception ex)
         {
             _hooks?.Fail(Telling, ex);
         }
 
-        return told.Take(name);
+        return notes;
+    }
+
+    /// <summary><paramref name="name"/> has the notes with these ids, so they are forgotten here and in the notes file.</summary>
+    public static void Seen(string name, IReadOnlyList<long> ids)
+    {
+        try
+        {
+            if (CurrentBags() is not { } bags) return;
+
+            bags.Unsaved.Forget(name, ids);
+
+            var saved = ReadNotes(bags.File);
+
+            if (saved.Forget(name, ids)) WriteNotes(bags.File, saved);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(Telling, ex);
+        }
     }
 
     // ---- Hooks ----
@@ -278,7 +292,10 @@ internal static class KeptCharacters
             var kept = new Dictionary<string, byte[]>(history?.For(file.Run, stamp) ?? new Dictionary<string, byte[]>(), StringComparer.Ordinal);
             var emptied = bags == null ? 0 : LeaveOutTaken(bags, kept, inWorld);
 
-            if (inWorld.Count > 0 || emptied > 0)
+            // New notes need a new stamp too: a note is told only in saves with its stamp or one made after it.
+            var hasNewNotes = bags is { Unsaved.IsEmpty: false };
+
+            if (inWorld.Count > 0 || emptied > 0 || hasNewNotes)
             {
                 // The save is written after this hook, so the new stamp goes into it and both match. When the game goes
                 // back to an earlier day, that day's save has that day's stamp, and this file has its characters too.
@@ -286,11 +303,10 @@ internal static class KeptCharacters
                 var saved = new Kept(file.Run, next, KeptFriends.Merge(kept, inWorld));
 
                 Write(file.Friends, history?.Saved(saved, new KeptAt(file.Run, stamp)) ?? KeptHistory.Of(saved));
+                SaveNotes(file, bags, stamp, next);
 
                 if (bags != null) bags.Stamp = next;
             }
-
-            if (bags != null) SaveNotes(bags);
         }
         catch (Exception ex)
         {
@@ -627,18 +643,28 @@ internal static class KeptCharacters
         return bytes == null ? null : bytes.AsSpan().ToArray();
     }
 
-    /// <summary>Adds this world's notes to the notes file. They are written only with a save, like the takes they tell of.</summary>
-    private static void SaveNotes(WorldBags bags)
+    /// <summary>
+    /// After a save moved the stamp from <paramref name="was"/> to <paramref name="next"/>: adds this world's new notes
+    /// to the notes file with the new stamp, and notes the move, so notes saved before stay told after it. They are
+    /// written only with a save, like the takes they tell of.
+    /// </summary>
+    private static void SaveNotes(SaveFile file, WorldBags? bags, int was, int next)
     {
-        var names = bags.Unsaved.Names.ToList();
+        var added = bags?.Unsaved.TakeAll() ?? Array.Empty<(string Name, TakenNote Note)>();
 
-        if (names.Count == 0) return;
+        if (added.Count == 0 && !File.Exists(file.Taken)) return;
 
-        var notes = ReadNotes(bags.File);
+        var notes = ReadNotes(file);
 
-        foreach (var name in names) notes.Add(name, bags.Unsaved.Take(name));
+        notes.Saved(was, next, added);
+        WriteNotes(file, notes);
+    }
 
-        WriteWhole(bags.File.Taken, notes.Encode());
+    /// <summary>Writes the notes file, or deletes it once every note is told, so the file is there only while one waits.</summary>
+    private static void WriteNotes(SaveFile file, TakenNotes notes)
+    {
+        if (notes.IsEmpty) File.Delete(file.Taken);
+        else WriteWhole(file.Taken, notes.Encode());
     }
 
     private static TakenNotes ReadNotes(SaveFile file) =>

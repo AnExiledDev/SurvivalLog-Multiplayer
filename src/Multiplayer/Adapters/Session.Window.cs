@@ -203,12 +203,19 @@ internal sealed partial class Session
         else if (result.Taken.Count > 0) _window.Notice(Text.T($"Took {ShownNames.Items(result.Taken)}.", $"已拿走 {ShownNames.Items(result.Taken)}。"));
     }
 
+    /// <summary>
+    /// Notes a take from a character in the world, and tells the friend now if they are playing. The note stays until
+    /// the friend says they have it, so a message lost on the way is told again on their next join.
+    /// </summary>
     private void TellTaken(string name, BagTake result)
     {
+        // A take from a kept bag was noted as it was made.
+        if (result.FromBody == null) return;
+
+        var note = KeptCharacters.Note(name, result.Taken);
         var playing = _hosted?.Session.Friends.FirstOrDefault(friend => friend.HasSave && friend.Body == result.FromBody);
 
-        if (playing != null) _hosted?.Session.ToFriend(playing.Body, new ItemsTaken(result.Taken));
-        else if (result.FromBody != null) KeptCharacters.Note(name, result.Taken);
+        if (playing != null && note.Items.Count > 0) _hosted?.Session.ToFriend(playing.Body, new ItemsTaken(new[] { note }));
     }
 
     // ---- What the window shows ----

@@ -15,7 +15,9 @@ public class FriendSessionTests
     private readonly FakeLink _link = new();
     private readonly FakeFriendGame _game = new();
 
-    private FriendSession Ask(double now = 1000) => new(_link, _game, HostId, Hello, now);
+    private readonly ShownTakes _shownTakes = new();
+
+    private FriendSession Ask(double now = 1000) => new(_link, _game, HostId, Hello, now, shownTakes: _shownTakes);
 
     private static byte[] Bytes(Message message) => Protocol.Encode(message);
 
@@ -655,6 +657,26 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void Screens_still_showing_when_the_host_stops_and_starts_sharing_in_one_frame_ask_their_questions_again()
+    {
+        var friend = Playing(Ask());
+        friend.Heard(HostId, Bytes(new ScreenSharing(true)), now: 1001);
+        var question = new BusCall(3059, 0, "QuickStore", new BusValue[] { new IntValue(0), new CallbackValue(0) });
+        var answers = new HostAnswers();
+        answers.FollowSharing(friend.SharingStarts);
+        answers.Ask(question);
+        answers.Heard(new BusAnswer(question, new BusValue[] { new IntValue(4) }));
+
+        // Both land before the next frame, so this copy never stops showing the host's screens.
+        friend.Heard(HostId, Bytes(new ScreenSharing(false)), now: 1002);
+        friend.Heard(HostId, Bytes(new ScreenSharing(true)), now: 1002);
+
+        Assert.True(friend.HostSharesScreens);
+        Assert.True(answers.FollowSharing(friend.SharingStarts));
+        Assert.Equal(new HostAnswer(null, IsNew: true), answers.Ask(question));
+    }
+
+    [Fact]
     public void The_host_sharing_screens_before_the_save_starts_is_ignored()
     {
         var friend = Ask();
@@ -914,7 +936,7 @@ public class FriendSessionTests
     {
         var friend = Ask();
         Receive(friend, SaveBytes);
-        var taken = new ItemsTaken(new[] { new TakenItem(1001, 3) });
+        var taken = new ItemsTaken(new[] { new TakenNote(7, new[] { new TakenItem(1001, 3) }) });
 
         friend.Heard(HostId, Bytes(taken), now: 1001);
 
@@ -927,9 +949,50 @@ public class FriendSessionTests
     {
         var friend = Ask();
 
-        friend.Heard(HostId, Bytes(new ItemsTaken(new[] { new TakenItem(1001, 3) })), now: 1001);
+        friend.Heard(HostId, Bytes(new ItemsTaken(new[] { new TakenNote(7, new[] { new TakenItem(1001, 3) }) })), now: 1001);
 
         Assert.Null(friend.World.TakeItemsTaken());
+    }
+
+    [Fact]
+    public void Showing_a_take_tells_the_host_on_the_reliable_channel_so_it_can_forget_the_note()
+    {
+        var friend = Playing(Ask());
+        friend.Heard(HostId, Bytes(new ItemsTaken(new[] { new TakenNote(7, new[] { new TakenItem(1001, 3) }) })), now: 1001);
+        _link.Take();
+
+        friend.World.TakeItemsTaken();
+
+        var sent = Assert.Single(_link.Sent);
+        Assert.Equal(new long[] { 7 }, Assert.IsType<TakenSeen>(sent.Message).Notes);
+        Assert.True(sent.IsReliable);
+    }
+
+    [Fact]
+    public void A_take_sent_again_is_not_shown_twice_but_the_host_still_hears_it_arrived()
+    {
+        var friend = Playing(Ask());
+        var taken = Bytes(new ItemsTaken(new[] { new TakenNote(7, new[] { new TakenItem(1001, 3) }) }));
+        friend.Heard(HostId, taken, now: 1001);
+        friend.World.TakeItemsTaken();
+        _link.Take();
+
+        friend.Heard(HostId, taken, now: 1002);
+
+        Assert.Null(friend.World.TakeItemsTaken());
+        Assert.Equal(new long[] { 7 }, Assert.IsType<TakenSeen>(Assert.Single(_link.Sent).Message).Notes);
+    }
+
+    [Fact]
+    public void Only_the_new_takes_in_a_note_are_shown()
+    {
+        var friend = Playing(Ask());
+        friend.Heard(HostId, Bytes(new ItemsTaken(new[] { new TakenNote(7, new[] { new TakenItem(1001, 3) }) })), now: 1001);
+        friend.World.TakeItemsTaken();
+
+        friend.Heard(HostId, Bytes(new ItemsTaken(new[] { new TakenNote(7, new[] { new TakenItem(1001, 3) }), new TakenNote(8, new[] { new TakenItem(20345, 1) }) })), now: 1002);
+
+        Assert.Equal(new[] { new TakenItem(20345, 1) }, friend.World.TakeItemsTaken()?.Items);
     }
 
     [Fact]

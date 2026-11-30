@@ -16,6 +16,8 @@ public class BusTests
         new IntValue(long.MaxValue),
         new IntValue(long.MinValue),
         new FloatValue(-2.5f),
+        new DoubleValue(0.1),
+        new DoubleValue(-1e300),
         new TextValue(""),
         new TextValue("水 and \U0001F642"),
         BusValue.Nothing,
@@ -31,6 +33,7 @@ public class BusTests
     {
         IntValue number => $"i{number.Value}",
         FloatValue number => $"f{number.Value.ToString("R", CultureInfo.InvariantCulture)}",
+        DoubleValue number => $"d{number.Value.ToString("R", CultureInfo.InvariantCulture)}",
         TextValue text => $"'{text.Value}'",
         NullValue => "null",
         FieldsValue fields => $"{{{Describe(fields.Fields)}}}",
@@ -73,6 +76,45 @@ public class BusTests
         var back = Decode(Encode(EveryValue));
 
         Assert.Equal(Describe(EveryValue), Describe(back));
+    }
+
+    [Fact]
+    public void A_double_arrives_exactly_where_a_float_would_round_it()
+    {
+        // 0.1 as a float is 0.100000001490116..., and 1e300 doesn't fit a float at all.
+        var sent = new BusValue[] { new DoubleValue(0.1), new DoubleValue(1e300), new DoubleValue(123456789.123456789) };
+
+        var back = Decode(Encode(sent));
+
+        Assert.Equal(0.1, BusNumbers.Fraction(back[0]));
+        Assert.Equal(1e300, BusNumbers.Fraction(back[1]));
+        Assert.Equal(123456789.123456789, BusNumbers.Fraction(back[2]));
+        Assert.NotEqual(0.1, (double)(float)0.1);
+    }
+
+    [Fact]
+    public void A_float_sent_by_an_older_copy_still_reads_as_its_number()
+    {
+        // What a copy from before doubles had their own kind sends for a double field: tag 2, then the float.
+        var wire = new WireWriter();
+        wire.VarUInt(1);
+        wire.Byte(2);
+        wire.Float(2.5f);
+
+        var back = Assert.Single(Decode(wire.ToArray()));
+
+        Assert.Equal(2.5, BusNumbers.Fraction(back));
+        Assert.Equal(2, BusNumbers.Whole(back));
+    }
+
+    [Fact]
+    public void Numbers_convert_to_what_the_field_wants()
+    {
+        Assert.Equal(-3, BusNumbers.Whole(new DoubleValue(-3.9)));
+        Assert.Equal(7, BusNumbers.Whole(new IntValue(7)));
+        Assert.Equal(7.0, BusNumbers.Fraction(new IntValue(7)));
+        Assert.Equal(0, BusNumbers.Whole(new TextValue("7")));
+        Assert.Equal(0.0, BusNumbers.Fraction(BusValue.Nothing));
     }
 
     [Fact]

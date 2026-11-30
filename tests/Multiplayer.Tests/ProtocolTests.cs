@@ -97,8 +97,14 @@ public class ProtocolTests
         new HostMods(new[] { new ModEntry("AnExiledDev.Multiplayer", "Multiplayer", "0.10.0") }),
         new HostMods(Array.Empty<ModEntry>()),
         new Kick(),
-        new ItemsTaken(new[] { new TakenItem(1001, 3), new TakenItem(20345, 1) }),
-        new ItemsTaken(Array.Empty<TakenItem>()),
+        new ItemsTaken(new[]
+        {
+            new TakenNote(4_611_686_018_427_387_905, new[] { new TakenItem(1001, 3), new TakenItem(20345, 1) }),
+            new TakenNote(-77, new[] { new TakenItem(1001, 2) }),
+        }),
+        new ItemsTaken(Array.Empty<TakenNote>()),
+        new TakenSeen(new long[] { 4_611_686_018_427_387_905, -77, 1 }),
+        new TakenSeen(Array.Empty<long>()),
         new Roster(new[] { new RosterEntry(0, "Ann", IsHost: true, -1, 3), new RosterEntry(76561198000000001, "Bo", IsHost: false, 48, 0) }),
         new Roster(new[]
         {
@@ -333,7 +339,12 @@ public class ProtocolTests
                 break;
 
             case (ItemsTaken taken, ItemsTaken back):
-                Assert.Equal(taken.Items, back.Items);
+                Assert.Equal(taken.Notes.Select(note => note.Id), back.Notes.Select(note => note.Id));
+                Assert.Equal(taken.Notes.Select(note => note.Items), back.Notes.Select(note => note.Items));
+                break;
+
+            case (TakenSeen seen, TakenSeen back):
+                Assert.Equal(seen.Notes, back.Notes);
                 break;
 
             case (Roster roster, Roster back):

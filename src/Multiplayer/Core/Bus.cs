@@ -17,7 +17,11 @@ public abstract record BusValue
 /// <summary>Any whole number: an int, a long, an enum or a bool.</summary>
 public sealed record IntValue(long Value) : BusValue;
 
+/// <summary>A float. A double goes as <see cref="DoubleValue"/>.</summary>
 public sealed record FloatValue(float Value) : BusValue;
+
+/// <summary>A double, sent whole, so a number the game keeps as a double never gets rounded to a float on the way.</summary>
+public sealed record DoubleValue(double Value) : BusValue;
 
 public sealed record TextValue(string Value) : BusValue;
 
@@ -80,6 +84,7 @@ public static class BusWire
     private const byte ItemsTag = 5;
     private const byte PairsTag = 6;
     private const byte CallbackTag = 7;
+    private const byte DoubleTag = 8;
 
     private const int LeastValueBytes = 1;
     private const int LeastPairBytes = 2;
@@ -109,6 +114,7 @@ public static class BusWire
     {
         IntValue number => number.Value.ToString(CultureInfo.InvariantCulture),
         FloatValue number => number.Value.ToString(CultureInfo.InvariantCulture),
+        DoubleValue number => number.Value.ToString("R", CultureInfo.InvariantCulture),
         TextValue text => $"\"{text.Value}\"",
         NullValue => "null",
         _ => value.GetType().Name,
@@ -132,6 +138,11 @@ public static class BusWire
             case FloatValue number:
                 wire.Byte(FloatTag);
                 wire.Float(number.Value);
+                break;
+
+            case DoubleValue number:
+                wire.Byte(DoubleTag);
+                wire.ULong((ulong)BitConverter.DoubleToInt64Bits(number.Value));
                 break;
 
             case TextValue text:
@@ -182,6 +193,7 @@ public static class BusWire
             ItemsTag => new ItemsValue(ReadList(wire, Inside(depth))),
             PairsTag => new PairsValue(ReadPairs(wire, Inside(depth))),
             CallbackTag => new CallbackValue(wire.Int()),
+            DoubleTag => new DoubleValue(BitConverter.Int64BitsToDouble((long)wire.ULong())),
             _ => throw new WireException($"unknown bus value {tag}"),
         };
     }
@@ -195,6 +207,7 @@ public static class BusWire
     {
         IntValue => 11,
         FloatValue => 5,
+        DoubleValue => 9,
         TextValue text => 6 + text.Value.Length * 3,
         NullValue => 1,
         FieldsValue fields => 6 + SizeOf(fields.Fields),

@@ -89,27 +89,27 @@ internal static unsafe class GameValues
         switch (il2cpp_type_get_type(type))
         {
             case TypeBoolean or TypeI1 or TypeU1:
-                *data = (byte)WholeNumber(value);
+                *data = (byte)BusNumbers.Whole(value);
                 break;
 
             case TypeI2 or TypeU2 or TypeChar:
-                *(short*)data = (short)WholeNumber(value);
+                *(short*)data = (short)BusNumbers.Whole(value);
                 break;
 
             case TypeI4 or TypeU4:
-                *(int*)data = (int)WholeNumber(value);
+                *(int*)data = (int)BusNumbers.Whole(value);
                 break;
 
             case TypeI8 or TypeU8 or TypeI or TypeU:
-                *(long*)data = WholeNumber(value);
+                *(long*)data = BusNumbers.Whole(value);
                 break;
 
             case TypeR4:
-                *(float*)data = Fraction(value);
+                *(float*)data = (float)BusNumbers.Fraction(value);
                 break;
 
             case TypeR8:
-                *(double*)data = Fraction(value);
+                *(double*)data = BusNumbers.Fraction(value);
                 break;
 
             case TypeValueType or TypeGenericInst when IsValueType(type):
@@ -156,7 +156,7 @@ internal static unsafe class GameValues
                 return new FloatValue(*(float*)data);
 
             case TypeR8:
-                return new FloatValue((float)*(double*)data);
+                return new DoubleValue(*(double*)data);
 
             case TypeValueType or TypeGenericInst when IsValueType(type):
                 return ReadStruct(il2cpp_class_from_type(type), data, depth, ref reading);
@@ -386,20 +386,6 @@ internal static unsafe class GameValues
         if (owner == 0) *(nint*)data = value;
         else SetReference(owner, (nint*)data, value);
     }
-
-    private static long WholeNumber(BusValue value) => value switch
-    {
-        IntValue number => number.Value,
-        FloatValue number => (long)number.Value,
-        _ => 0,
-    };
-
-    private static float Fraction(BusValue value) => value switch
-    {
-        FloatValue number => number.Value,
-        IntValue number => number.Value,
-        _ => 0,
-    };
 
     /// <summary>
     /// False for a raw pointer, a function pointer or a kind the mod doesn't know. Such a value is held as an empty

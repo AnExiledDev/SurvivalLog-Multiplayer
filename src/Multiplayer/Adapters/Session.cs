@@ -333,6 +333,7 @@ internal sealed partial class Session : IWindowOwner
             FriendsChangeSpeed = _settings.FriendsChangeSpeed.Value,
             Password = Cut(_settings.Password.Value.Trim(), Joining.LongestPassword),
             Mods = ModList.Loaded,
+            TakesSeen = KeptCharacters.Seen,
         };
 
     private string HostingNote(LanHost? lan, bool isOverSteam)

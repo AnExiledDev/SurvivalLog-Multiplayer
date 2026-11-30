@@ -221,7 +221,7 @@ public class ScreenKeysGameBuildTests
         return events;
     }
 
-    private static string Above(params string[] parts)
+    internal static string Above(params string[] parts)
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Multiplayer.Core;
 
@@ -45,6 +46,19 @@ public sealed class FriendWorld
 
     /// <summary>The newest host time heard, in seconds.</summary>
     private double _newestHost = double.NegativeInfinity;
+
+    private readonly ShownTakes _shownTakes;
+    private readonly Action<IReadOnlyList<long>> _takesSeen;
+
+    public FriendWorld() : this(new ShownTakes(), _ => { }) { }
+
+    /// <param name="shownTakes">The notes of takes already shown, so one the host sends again stays quiet.</param>
+    /// <param name="takesSeen">Tells the host which notes this copy has, so it forgets them.</param>
+    public FriendWorld(ShownTakes shownTakes, Action<IReadOnlyList<long>> takesSeen)
+    {
+        _shownTakes = shownTakes;
+        _takesSeen = takesSeen;
+    }
 
     public HostClock Clock { get; } = new();
 
@@ -212,8 +226,25 @@ public sealed class FriendWorld
 
     public void Heard(ItemsTaken taken) => _taken.Enqueue(taken);
 
-    /// <summary>The next note of what the host took from this friend's bag, or null when there is none.</summary>
-    public ItemsTaken? TakeItemsTaken() => _taken.Count > 0 ? _taken.Dequeue() : null;
+    /// <summary>
+    /// The next takes from this friend's bag to show, or null when there are none. The host hears about every note that
+    /// comes out, shown now or before, so it stops sending them. A note shown before is left out, so no take is shown
+    /// twice.
+    /// </summary>
+    public ItemsTaken? TakeItemsTaken()
+    {
+        while (_taken.Count > 0)
+        {
+            var notes = _taken.Dequeue().Notes;
+            var fresh = notes.Where(note => _shownTakes.Show(note.Id)).ToList();
+
+            _takesSeen(notes.Select(note => note.Id).ToList());
+
+            if (fresh.Count > 0) return new ItemsTaken(fresh);
+        }
+
+        return null;
+    }
 
     /// <summary>A message from another mod's copy on the host. They wait here until the world is in, and come out in order.</summary>
     public void Heard(ModMessage mod) => _mods.Enqueue(mod);

@@ -24,6 +24,7 @@ internal sealed class FriendBus : IBusListener
     private readonly Action<IReadOnlyList<BusCall>> _send;
     private readonly Action<IReadOnlyList<BusCall>> _ask;
     private readonly FriendWorld _world;
+    private readonly Func<int> _sharingStarts;
     private readonly GameValues.CallbackReader _keepCallback;
     private readonly GameValues.CallbackReader _noteQuestion;
     private readonly BusBatches<BusCall> _calls = new(BusBatches<BusCall>.SizeOfCall);
@@ -54,6 +55,8 @@ internal sealed class FriendBus : IBusListener
         _send = session.SendCalls;
         _ask = session.SendQuestions;
         _world = session.World;
+        _sharingStarts = () => session.SharingStarts;
+        _answers.FollowSharing(session.SharingStarts);
         _keepCallback = KeepCallback;
         _noteQuestion = NoteQuestion;
     }
@@ -103,6 +106,7 @@ internal sealed class FriendBus : IBusListener
     /// </summary>
     public void Frame()
     {
+        if (_answers.FollowSharing(_sharingStarts())) _isAskedUpFront = false;
         if (!_isAskedUpFront) AskUpFront();
         if (!_calls.IsEmpty) _calls.Send(_send);
         if (!_questions.IsEmpty) _questions.Send(_ask);

@@ -27,6 +27,7 @@ public sealed class HostAnswers
     public const int MostQuestions = 256;
 
     private readonly Newest<IReadOnlyList<BusValue>?> _answers = new(MostQuestions);
+    private int? _sharingStarts;
 
     /// <summary>The host's answer, or null when none came yet. The first ask keeps the question for the host's answer.</summary>
     public HostAnswer Ask(BusCall question)
@@ -45,6 +46,21 @@ public sealed class HostAnswers
 
     /// <summary>Forgets every question, for when the screens start or stop showing the host's.</summary>
     public void Clear() => _answers.Clear();
+
+    /// <summary>
+    /// Takes <see cref="FriendSession.SharingStarts"/> each frame. When the host started sharing again since the last
+    /// call, it forgot every question this copy asked, so the answers here are forgotten too and this returns true: the
+    /// questions asked up front need asking again. The first call only notes the count.
+    /// </summary>
+    public bool FollowSharing(int sharingStarts)
+    {
+        var isRestarted = _sharingStarts is { } seen && seen != sharingStarts;
+        _sharingStarts = sharingStarts;
+
+        if (isRestarted) Clear();
+
+        return isRestarted;
+    }
 }
 
 /// <summary>

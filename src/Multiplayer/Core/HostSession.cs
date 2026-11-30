@@ -257,6 +257,12 @@ public sealed class HostSession
     /// <summary>The host's mods, sent to each friend who asks to join so both can see what differs.</summary>
     public IReadOnlyList<ModEntry> Mods { get; set; } = Array.Empty<ModEntry>();
 
+    /// <summary>
+    /// Called with a friend's name and the notes of <see cref="ItemsTaken"/> they say they have, so the host can forget
+    /// them. Until a friend says so, the host keeps a note and sends it again the next time they join.
+    /// </summary>
+    public Action<string, IReadOnlyList<long>>? TakesSeen { get; set; }
+
     /// <summary>True when at least one friend has the whole save, so there is someone to send updates to.</summary>
     public bool AnyoneHasSave
     {
@@ -384,6 +390,9 @@ public sealed class HostSession
                 break;
             case SkinPick pick:
                 PickSkin(friend, pick.Skin);
+                break;
+            case TakenSeen seen when friend.HasSave:
+                TakesSeen?.Invoke(friend.Name, seen.Notes);
                 break;
             case Orders orders when friend.HasSave:
                 foreach (var step in orders.Steps)
