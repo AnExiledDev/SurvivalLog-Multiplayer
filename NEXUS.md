@@ -95,7 +95,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 [/list]
 
 [size=5]Uninstall[/size]
-Delete [font=Courier New]Multiplayer.dll[/font] from the [font=Courier New]BepInEx\plugins[/font] folder. Your save stays as it is. Friends' characters and their bags are kept in a file next to the save, with the same name plus [font=Courier New].friends[/font]. The game doesn't read it, so you can delete it or leave it. A file ending in [font=Courier New].friends.bad[/font] is a copy the mod kept of a [font=Courier New].friends[/font] file it couldn't read, and you can delete it too. The hosts you joined lately are in [font=Courier New]BepInEx\config\multiplayer-recent.txt[/font], which you can delete too.
+Delete [font=Courier New]Multiplayer.dll[/font] from the [font=Courier New]BepInEx\plugins[/font] folder. Your save stays as it is. Friends' characters and their bags are kept in a file next to the save, with the same name plus [font=Courier New].friends[/font]. The game doesn't read it, so you can delete it or leave it. A file ending in [font=Courier New].friends.bad[/font] is a copy the mod kept of a [font=Courier New].friends[/font] file it couldn't read, and you can delete it too. A file with the save's name plus [font=Courier New].taken[/font] lists what you took from friends' bags while they were away, so they can be told when they join. You can delete that one as well. The hosts you joined lately are in [font=Courier New]BepInEx\config\multiplayer-recent.txt[/font], which you can delete too.
 
 [size=5]Configuration[/size]
 To change settings, edit [font=Courier New]BepInEx\config\com.dev.survivallog.multiplayer.cfg[/font] while the game is closed, or do it in game on the Mod Manager's Mods screen.
@@ -217,7 +217,7 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [/list]
 
 [size=5]卸载[/size]
-从 [font=Courier New]BepInEx\plugins[/font] 文件夹中删除 [font=Courier New]Multiplayer.dll[/font]。你的存档保持原样。朋友的角色和背包保存在存档旁边的一个文件里，文件名是存档名加上 [font=Courier New].friends[/font]。游戏不会读取它，删掉或留着都可以。以 [font=Courier New].friends.bad[/font] 结尾的文件，是模组读不出 [font=Courier New].friends[/font] 文件时留下的副本，也可以删掉。最近加入过的主机记在 [font=Courier New]BepInEx\config\multiplayer-recent.txt[/font] 里，也可以删掉。
+从 [font=Courier New]BepInEx\plugins[/font] 文件夹中删除 [font=Courier New]Multiplayer.dll[/font]。你的存档保持原样。朋友的角色和背包保存在存档旁边的一个文件里，文件名是存档名加上 [font=Courier New].friends[/font]。游戏不会读取它，删掉或留着都可以。以 [font=Courier New].friends.bad[/font] 结尾的文件，是模组读不出 [font=Courier New].friends[/font] 文件时留下的副本，也可以删掉。存档名加上 [font=Courier New].taken[/font] 的文件，记着朋友不在时你从他们背包里取走的东西，好在他们加入时告诉他们，这个也可以删掉。最近加入过的主机记在 [font=Courier New]BepInEx\config\multiplayer-recent.txt[/font] 里，也可以删掉。
 
 [size=5]配置[/size]
 要修改设置，可以在关闭游戏后编辑 [font=Courier New]BepInEx\config\com.dev.survivallog.multiplayer.cfg[/font]，也可以在游戏里的 Mod Manager「模组」页面修改。
