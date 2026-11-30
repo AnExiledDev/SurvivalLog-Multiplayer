@@ -414,6 +414,21 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void Furniture_the_host_moved_waits_in_line_with_what_it_made()
+    {
+        var friend = Ask();
+
+        Receive(friend, SaveBytes);
+        friend.Heard(HostId, Bytes(new AgentMade(40, MadeKind.Robot, new byte[] { 5 })), now: 1000);
+        friend.Heard(HostId, Bytes(new FurnitureMoved(40, "Slot_3", new Pose(1, 2, 3, 0, 0, 0, 1))), now: 1000);
+
+        Assert.Equal(40, Assert.IsType<AgentMade>(friend.World.TakeChange()).Agent);
+        var moved = Assert.IsType<FurnitureMoved>(friend.World.TakeChange());
+        Assert.Equal(40, moved.Agent);
+        Assert.Equal("Slot_3", moved.Node);
+    }
+
+    [Fact]
     public void What_the_host_made_reaches_a_friend_who_is_playing()
     {
         var friend = Playing(Ask());

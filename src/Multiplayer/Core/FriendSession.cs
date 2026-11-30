@@ -214,6 +214,9 @@ public sealed class FriendSession
             case GroundItems ground when State is FriendState.Loading or FriendState.Playing:
                 World.Heard(ground);
                 break;
+            case FurnitureMoved moved when State is FriendState.Loading or FriendState.Playing:
+                World.Heard(moved);
+                break;
             // The host's mods can send as soon as the save is out. They are kept until the world is in, so none is lost.
             case ModMessage mod when State is FriendState.Loading or FriendState.Playing:
                 World.Heard(mod);

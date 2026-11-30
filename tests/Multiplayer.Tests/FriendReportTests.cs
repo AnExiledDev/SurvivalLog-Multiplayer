@@ -29,6 +29,8 @@ public class FriendReportTests
         report.Skipped();
         report.ShowFailed();
         report.MoveFailed();
+        report.ClickLost();
+        report.ClickLost();
         report.Sent(3);
         report.Sent(1);
         report.ZombieMade();
@@ -40,7 +42,7 @@ public class FriendReportTests
 
         var line = report.Line(FriendReport.EverySeconds, new long[] { 7, 8 }, _ => true, NoPoses, 0.004);
 
-        Assert.Equal("Last 30 s: characters sent: 2, moving here: 2; poses heard: 0, too late: 0, shown 100 ms behind the host; animations played: 2, no model here: 1, failed: 1; moves failed: 1; orders sent: 4; zombies made: 3, gone: 1, failed: 2; round trip: 4 ms", line);
+        Assert.Equal("Last 30 s: characters sent: 2, moving here: 2; poses heard: 0, too late: 0, shown 100 ms behind the host; animations played: 2, no model here: 1, failed: 1; moves failed: 1; clicks lost: 2; orders sent: 4; zombies made: 3, gone: 1, failed: 2; round trip: 4 ms", line);
     }
 
     [Fact]

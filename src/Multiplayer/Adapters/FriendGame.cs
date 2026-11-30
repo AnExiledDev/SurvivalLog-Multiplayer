@@ -928,6 +928,8 @@ internal sealed class FriendGame : IFriendGame
     /// </summary>
     private void TellClickLost()
     {
+        _report.ClickLost();
+
         try
         {
             TellSometimes(Text.T("That click didn't reach the host", "这次点击没有发到主机"),

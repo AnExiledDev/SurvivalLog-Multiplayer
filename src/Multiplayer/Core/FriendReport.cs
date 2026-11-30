@@ -27,6 +27,7 @@ public sealed class FriendReport
     private int _skipped;
     private int _showFailures;
     private int _moveFailures;
+    private int _clicksLost;
     private int _orders;
     private int _zombiesMade;
     private int _zombiesGone;
@@ -42,6 +43,9 @@ public sealed class FriendReport
     public void ShowFailed() => _showFailures++;
 
     public void MoveFailed() => _moveFailures++;
+
+    /// <summary>A click or pick-up that failed on its way to the host, so it did nothing.</summary>
+    public void ClickLost() => _clicksLost++;
 
     public void Sent(int orders) => _orders += orders;
 
@@ -70,7 +74,7 @@ public sealed class FriendReport
 
         if (now - since < EverySeconds) return null;
 
-        var line = $"Last {Math.Round(now - since)} s: {Characters(heard, isMoving)}; {Poses(timing)}; {Shows()}; moves failed: {_moveFailures}; orders sent: {_orders}; {Zombies()}; {RoundTrip(roundTripSeconds)}";
+        var line = $"Last {Math.Round(now - since)} s: {Characters(heard, isMoving)}; {Poses(timing)}; {Shows()}; moves failed: {_moveFailures}; clicks lost: {_clicksLost}; orders sent: {_orders}; {Zombies()}; {RoundTrip(roundTripSeconds)}";
 
         Restart(now, timing);
 
@@ -125,6 +129,7 @@ public sealed class FriendReport
         _skipped = 0;
         _showFailures = 0;
         _moveFailures = 0;
+        _clicksLost = 0;
         _orders = 0;
         _zombiesMade = 0;
         _zombiesGone = 0;
