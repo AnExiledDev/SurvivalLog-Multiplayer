@@ -80,7 +80,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 
 ## Requirements
 
-- Survival Log 1.1.22055. A game update can break it until the mod is updated.
+- Survival Log 1.1.22650. A game update can break it until the mod is updated.
 - The [BepInEx Pack for Survival Log](https://www.nexusmods.com/survivallog/mods/12), the BepInEx 6 (IL2CPP) build for the game.
 - [Exiled's Toolkit](https://github.com/AnExiledDev/SurvivalLog-ExiledToolkit) 0.25.0 or newer. Multiplayer does not load without it.
 

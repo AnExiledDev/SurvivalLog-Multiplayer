@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.5
+
+- Made for Survival Log 1.1.22650.
+- Friends can now use what Survival Log 1.1.22650 added: locking an item, giving up a wish, moving a group on a Material Rack, reordering storage tabs and setting the Workbench Drawer's tags. A friend's click on these used to do nothing.
+
 ## 0.12.4
 
 - A talent a friend picks now goes to their own character.
