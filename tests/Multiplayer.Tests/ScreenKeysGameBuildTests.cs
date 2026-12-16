@@ -20,10 +20,9 @@ public class ScreenKeysGameBuildTests
 {
     /// <summary>
     /// Keys the list sends that the decomp doesn't show a screen raising. The world view raises the dye target when the
-    /// player picks one, and the hotkey manager raises the Tab pick up list. The animal pen screen raises moving an egg to a
-    /// pen, but through a jump the decomp may show without the key.
+    /// player picks one, and the hotkey manager raises the Tab pick up list.
     /// </summary>
-    private static readonly int[] AddedByHand = { BusKeys.DyeTargetSelected, BusKeys.CtrlPickup, BusKeys.HusbandryMoveEggToPen };
+    private static readonly int[] AddedByHand = { BusKeys.DyeTargetSelected, BusKeys.CtrlPickup };
 
     /// <summary>The calls that stay on the friend's copy, by their game names, so a key the game moves or renames fails here.</summary>
     private static readonly Dictionary<int, string> KeptHere = new()
@@ -60,8 +59,9 @@ public class ScreenKeysGameBuildTests
         [43019] = "EnumNotify_Renovation.DyeTargetSelected",
     };
 
-    private static readonly Regex RaisedForAll = new(@"EventDispatcherTools::NotifyGlobal(?:<[^(]*>)?\(\s*([^,)]+)", RegexOptions.Compiled);
-    private static readonly Regex RaisedForOne = new(@"EventDispatcherTools::NotifyInstance(?:<[^(]*>)?\(\s*[^,)]+,\s*([^,)]+)", RegexOptions.Compiled);
+    // An argument may start with a cast, like (int64_t)id. Builds of the decomp differ in which casts they print.
+    private static readonly Regex RaisedForAll = new(@"EventDispatcherTools::NotifyGlobal(?:<[^(]*>)?\(\s*((?:\([^()]*\))?[^,)]+)", RegexOptions.Compiled);
+    private static readonly Regex RaisedForOne = new(@"EventDispatcherTools::NotifyInstance(?:<[^(]*>)?\(\s*(?:\([^()]*\))?[^,)]+,\s*((?:\([^()]*\))?[^,)]+)", RegexOptions.Compiled);
     private static readonly Regex Listened = new(@"EventDispatcher::RegisterNotify_(?:Global|Instance)(?:<[^(]*>)?\(\s*[^,]+,\s*[^,]+,\s*([^,]+)", RegexOptions.Compiled);
     private static readonly Regex NamedKey = new(@"EnumNotify_[A-Za-z0-9]+__Enum_[A-Za-z0-9_]+", RegexOptions.Compiled);
     private static readonly Regex NumberedKey = new(@"__Enum\)(0x[0-9A-Fa-f]+|[0-9]+)", RegexOptions.Compiled);

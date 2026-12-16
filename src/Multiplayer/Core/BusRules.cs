@@ -324,14 +324,13 @@ public static class BusKeys
     /// <summary>
     /// Every key a screen raises that the game's logic listens to, from the game's code (build 1.2.24311), plus the dye
     /// target the world view raises when the player picks one and the Tab pick up list the hotkey manager raises.
-    /// Moving an egg to a pen is in that code too, but the scan of it can't follow the jump that raises it.
     /// </summary>
     private static readonly HashSet<int> SentByScreens = new()
     {
         1002, 1030, 1038, 1039, 1040, 1047, 1048, 1050, 1051, 1057, 1063, 1066,
         1070, 1071, 1072, 1073, 1082, 1083, 1090, 1091, 1092, 1094, 1096, 1097,
         1098, 1099, 1104, 1105, 1113, 1116, 1117, 1152, 1153, 1154, 1155, 1156,
-        1157, 1159, 1163, 1164, 1166, 1169, 1170, 1171, 1172, HusbandryMoveEggToPen, 1174, 1175,
+        1157, 1159, 1163, 1164, 1166, 1167, 1168, 1169, 1170, 1171, 1172, HusbandryMoveEggToPen, 1174, 1175,
         1176, 1191, 1195, 1198, 1201, 1205, 1206, 1207, 1210, 1211, 1213, 1214,
         1215, 1216, 1217, 1221, 1225, 1228, 1229, 1231, 1251, 2024, 2052, 2083,
         2093, 3002, 3007, 3012, 3013, 3015, 3016, 3017, 3025, 3026, 3028, 3029,

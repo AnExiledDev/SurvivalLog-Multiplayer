@@ -402,6 +402,8 @@ public class BusRulesTests
     [InlineData(3063)] // SplitStackMoves
     [InlineData(3071)] // CookingQuickMoveSilent, its number since 1.2
     [InlineData(1152)] // HusbandryPutItem
+    [InlineData(1167)] // HusbandryMoveAnimal
+    [InlineData(1168)] // HusbandryMoveEgg
     [InlineData(BusKeys.HusbandryMoveEggToPen)]
     [InlineData(1205)] // BartendStart
     [InlineData(12048)] // Logistics_Send
