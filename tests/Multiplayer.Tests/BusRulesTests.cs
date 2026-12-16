@@ -396,4 +396,30 @@ public class BusRulesTests
     {
         Assert.Equal(CallPlan.SendToHost, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback: true));
     }
+
+    [Theory]
+    [InlineData(3062)] // SplitStackMove, which was the silent cooking move before 1.2
+    [InlineData(3063)] // SplitStackMoves
+    [InlineData(3071)] // CookingQuickMoveSilent, its number since 1.2
+    [InlineData(1152)] // HusbandryPutItem
+    [InlineData(BusKeys.HusbandryMoveEggToPen)]
+    [InlineData(1205)] // BartendStart
+    [InlineData(12048)] // Logistics_Send
+    [InlineData(60003)] // TowerModInstall
+    public void A_friends_clicks_on_the_screens_added_in_1_2_go_to_the_host(int key)
+    {
+        Assert.Equal(CallPlan.SendToHost, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback: false));
+    }
+
+    [Theory]
+    [InlineData(BusKeys.BatchLayoutBegin, false)]
+    [InlineData(BusKeys.BatchLayoutCancel, false)]
+    [InlineData(BusKeys.BatchLayoutQuery, true)]
+    [InlineData(BusKeys.BatchLayoutConfirm, true)]
+    [InlineData(BusKeys.BatchLayoutUndo, false)]
+    [InlineData(BusKeys.BatchLayoutPlanSummary, true)]
+    public void Moving_furniture_in_bulk_is_planned_on_the_friends_copy_and_reaches_the_host_as_queued_moves(int key, bool hasCallback)
+    {
+        Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback));
+    }
 }

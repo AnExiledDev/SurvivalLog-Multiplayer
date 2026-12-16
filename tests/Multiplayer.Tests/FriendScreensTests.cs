@@ -60,6 +60,10 @@ public class FriendScreensTests
     [InlineData("AE_OpenBag")]
     [InlineData("AE_OpenCookingPanel")]
     [InlineData("AE_OpenTrashCanPanel")]
+    [InlineData("AE_OpenHusbandryPanel")]
+    [InlineData("AE_OpenBartendPanel")]
+    [InlineData("AE_OpenDroneUpgrade")]
+    [InlineData("AE_OpenTowerFuelPanel")]
     [InlineData("AE_TriggerUI")]
     public void Screens_and_story_popups_are_caught_on_their_own_step(string step)
     {
@@ -95,6 +99,17 @@ public class FriendScreensTests
     public void A_step_that_starts_with_a_jump_is_never_hooked()
     {
         foreach (var hook in FriendScreens.Hooks) Assert.DoesNotContain(hook.Class, FriendScreens.CantHook);
+    }
+
+    [Theory]
+    [InlineData("AE_OpenVetCityMap")]
+    [InlineData("AE_OpenVetPlan")]
+    [InlineData("AE_OpenVetScout")]
+    public void A_step_that_changes_the_game_before_its_screen_opens_still_runs_on_the_host(string step)
+    {
+        Assert.True(FriendScreens.IsKnown(step));
+        Assert.Contains(step, FriendScreens.ChangeTheGame);
+        Assert.DoesNotContain(FriendScreens.Hooks, hook => hook.Class == step);
     }
 
     [Fact]

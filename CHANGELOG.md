@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.6
+
+- Made for Survival Log 1.2.24311.
+- Friends can now use what Survival Log 1.2 added, like splitting a stack, moving an egg to a pen and moving furniture in bulk. A friend's click on these used to do nothing.
+- Items on the ground, and in the bags of friends who are away, now stay wet and keep their animal state.
+- A friend going to another map no longer moves the host's view.
+
 ## 0.12.5
 
 - Made for Survival Log 1.1.22650.

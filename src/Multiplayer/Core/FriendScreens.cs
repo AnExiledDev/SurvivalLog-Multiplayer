@@ -64,18 +64,29 @@ public static class FriendScreens
         Run("AE_OpenAddFertilizer"),
         Run("AE_OpenAidDispatch"),
         Run("AE_OpenBag"),
+        Run("AE_OpenBartendPanel"),
+        Run("AE_OpenBilliardsPanel"),
         Run("AE_OpenBrewPanel"),
         Run("AE_OpenBuildShop"),
+        Run("AE_OpenCodeLockPanel"),
         Run("AE_OpenCompressorPanel"),
         Run("AE_OpenCookingPanel"),
+        Run("AE_OpenDartsPanel"),
         Run("AE_OpenDroneHubPanel"),
+        Run("AE_OpenDronePref"),
+        Run("AE_OpenDroneUpgrade"),
         Run("AE_OpenDyePanel"),
+        Run("AE_OpenFeedMillPanel"),
         Run("AE_OpenFuelGeneratorPanel"),
+        Run("AE_OpenFurniturePlan"),
         Run("AE_OpenGreenhouseBuild"),
         Run("AE_OpenHandMade"),
         Run("AE_OpenHeaterPanel"),
+        Run("AE_OpenHusbandryPanel"),
+        Run("AE_OpenHusbandryUpgrade"),
         Run("AE_OpenMap"),
         Run("AE_OpenMaterialRackPanel"),
+        Run("AE_OpenModWindow"),
         Run("AE_OpenMusicPanel"),
         Run("AE_OpenPhoneSMS"),
         Run("AE_OpenPlantPanel"),
@@ -88,6 +99,7 @@ public static class FriendScreens
         Run("AE_OpenSurvivalLogs"),
         Run("AE_OpenTVGamePanel"),
         Run("AE_OpenTillSoilFertSelect"),
+        Run("AE_OpenTowerFuelPanel"),
         Run("AE_OpenTradeMap"),
         Run("AE_OpenTrashCanPanel"),
         Run("AE_OpenTruthRecorderPanel"),
@@ -107,10 +119,23 @@ public static class FriendScreens
         "AE_OpenFeedUI",
         FadeToBlack,
         "AE_OpenLiveStream",
+        "AE_OpenLogisticsRadio",
         "AE_OpenPawnShop",
         "AE_OpenVehicleTrunk",
         "AE_OpenVeteranRescueFeed",
         "AE_OpenWorkbenchDrawer",
+    };
+
+    /// <summary>
+    /// Steps that change the game before they open their screen, so skipping them would lose that change. Taking the
+    /// vet's city map adds a story tag, scouting sends a drone out, and both vet steps count as a finished action for
+    /// events. They aren't hooked, so a friend using one of these opens its screen on the host's game.
+    /// </summary>
+    public static IReadOnlyList<string> ChangeTheGame { get; } = new[]
+    {
+        "AE_OpenVetCityMap",
+        "AE_OpenVetPlan",
+        "AE_OpenVetScout",
     };
 
     public static HostOnlyStep StepFor(string? className)
@@ -124,11 +149,12 @@ public static class FriendScreens
     }
 
     /// <summary>
-    /// True when the step is on one of the lists here: hooked, can't be hooked, works for anyone, or the camp supply. A
-    /// step that a game update adds is on none of them until someone sorts it into one.
+    /// True when the step is on one of the lists here: hooked, can't be hooked, changes the game, works for anyone, or
+    /// the camp supply. A step that a game update adds is on none of them until someone sorts it into one.
     /// </summary>
     public static bool IsKnown(string className) =>
-        className == CampSupply || WorkForAnyone.Contains(className) || CantHook.Contains(className) || Hooks.Any(hook => hook.Class == className);
+        className == CampSupply || WorkForAnyone.Contains(className) || CantHook.Contains(className) || ChangeTheGame.Contains(className)
+        || Hooks.Any(hook => hook.Class == className);
 
     /// <summary>The notice the friend gets for a skipped step, or null when the friend doesn't need to hear about it.</summary>
     public static NoticeKind? NoticeFor(HostOnlyStep step) => step switch

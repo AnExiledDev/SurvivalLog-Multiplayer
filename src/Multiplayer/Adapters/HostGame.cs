@@ -813,7 +813,7 @@ internal sealed class HostGame : IHostGame
         {
             case QueueAction queue when actions != null:
                 actions._PendingClickedFuncId_k__BackingField = queue.Func;
-                actions.AddAction(queue.ActionId, queue.Target, Game.SpotOf(queue.Spot), Game.FacingOf(queue.Spot), queue.JumpMap, 0);
+                actions.AddAction(queue.ActionId, queue.Target, Game.SpotOf(queue.Spot), Game.FacingOf(queue.Spot), queue.JumpMap, 0, 0, Vector3.zero, 0);
                 break;
 
             case StartQueued when actions != null:
@@ -825,7 +825,7 @@ internal sealed class HostGame : IHostGame
                 break;
 
             case GoToMap go when IsMap(go.Map):
-                role.JumpMap(go.Map, Game.MapOf(role));
+                JumpQuietly(role, go.Map);
                 break;
 
             case GoToMap go:
@@ -1462,6 +1462,33 @@ internal sealed class HostGame : IHostGame
         catch (Exception ex)
         {
             _hooks?.Fail(HidingFloorEvents, ex);
+        }
+    }
+
+    /// <summary>
+    /// Since 1.2 the game sets the map inside JumpMap and then tells everyone the player changed map, which moves the
+    /// host's view. Nobody hears that while a friend's character changes map. The hook on SetMapConfigId still covers
+    /// the other ways a character changes map.
+    /// </summary>
+    private static void JumpQuietly(LeadingRole role, int map)
+    {
+        if (GameSingleton.Existing<EventDispatcher>() is not { source_0: { } events } dispatcher)
+        {
+            role.JumpMap(map, Game.MapOf(role));
+
+            return;
+        }
+
+        var key = (int)EnumNotify_MapJump.UpdateMapConfigId;
+        var hidden = Take(events, key);
+
+        try
+        {
+            role.JumpMap(map, Game.MapOf(role));
+        }
+        finally
+        {
+            PutBack(new HiddenEvents(dispatcher, events, null, null), key, hidden);
         }
     }
 

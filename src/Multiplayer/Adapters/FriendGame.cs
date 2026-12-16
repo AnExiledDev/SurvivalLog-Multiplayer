@@ -137,7 +137,7 @@ internal sealed class FriendGame : IFriendGame
         hooks.Patch(typeof(FriendGame), typeof(PowerManager), nameof(PowerManager.RemapInstanceIds), new[] { typeof(MapSearcher) },
             prefix: nameof(FillIds), done: "hooked PowerManager.RemapInstanceIds", consequence: "a friend's copy can't tell which agent the host means");
         hooks.Patch(typeof(FriendGame), typeof(ActionCacheComponent), nameof(ActionCacheComponent.AddAction),
-            new[] { typeof(int), typeof(long), typeof(Vector3), typeof(Quaternion), typeof(int), typeof(long) },
+            new[] { typeof(int), typeof(long), typeof(Vector3), typeof(Quaternion), typeof(int), typeof(long), typeof(int), typeof(Vector3), typeof(int) },
             prefix: nameof(SendAction), done: "hooked ActionCacheComponent.AddAction", consequence: "a friend's clicks do nothing");
         hooks.Patch(typeof(FriendGame), typeof(ActionCacheComponent), nameof(ActionCacheComponent.DoActionCache), new[] { typeof(ActionSourceType) },
             prefix: nameof(SendStart), done: "hooked ActionCacheComponent.DoActionCache", consequence: "a friend's clicks do nothing");
@@ -191,8 +191,11 @@ internal sealed class FriendGame : IFriendGame
             new[] { typeof(long), typeof(Vector3), typeof(int), typeof(long).MakeByRefType() },
             prefix: nameof(KeepHostsGroundBool), done: "hooked DropItemManager.DropItemFromBagAt", consequence: Ghosts);
         hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.DropItemAtPosition),
-            new[] { typeof(Vector3), typeof(int), typeof(int), typeof(int), typeof(int), typeof(int) },
+            new[] { typeof(Vector3), typeof(int), typeof(int), typeof(int), typeof(int), typeof(int), typeof(bool), typeof(float), typeof(bool) },
             prefix: nameof(KeepHostsGroundBool), done: "hooked DropItemManager.DropItemAtPosition", consequence: Ghosts);
+        hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.DropItemAtPosition),
+            new[] { typeof(Vector3), typeof(int), typeof(int), typeof(int), typeof(int), typeof(int), typeof(long).MakeByRefType(), typeof(bool), typeof(float), typeof(bool) },
+            prefix: nameof(KeepHostsGroundBool), done: "hooked DropItemManager.DropItemAtPosition with a drop id", consequence: Ghosts);
         hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.DropItemAtPosition),
             new[] { typeof(int), typeof(int), typeof(int), typeof(int), typeof(Vector3) },
             prefix: nameof(KeepHostsGroundBool), done: "hooked DropItemManager.DropItemAtPosition", consequence: Ghosts);

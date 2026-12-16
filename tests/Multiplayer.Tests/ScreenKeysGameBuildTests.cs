@@ -19,14 +19,21 @@ namespace Multiplayer.Tests;
 public class ScreenKeysGameBuildTests
 {
     /// <summary>
-    /// Keys the list sends that no screen raises. The world view raises the dye target when the player picks one, and the
-    /// hotkey manager raises the Tab pick up list.
+    /// Keys the list sends that the decomp doesn't show a screen raising. The world view raises the dye target when the
+    /// player picks one, and the hotkey manager raises the Tab pick up list. The animal pen screen raises moving an egg to a
+    /// pen, but through a jump the decomp may show without the key.
     /// </summary>
-    private static readonly int[] AddedByHand = { BusKeys.DyeTargetSelected, BusKeys.CtrlPickup };
+    private static readonly int[] AddedByHand = { BusKeys.DyeTargetSelected, BusKeys.CtrlPickup, BusKeys.HusbandryMoveEggToPen };
 
     /// <summary>The calls that stay on the friend's copy, by their game names, so a key the game moves or renames fails here.</summary>
     private static readonly Dictionary<int, string> KeptHere = new()
     {
+        [1214] = "EnumNotify_Furniture.BatchLayoutBegin",
+        [1215] = "EnumNotify_Furniture.BatchLayoutCancel",
+        [1216] = "EnumNotify_Furniture.BatchLayoutQuery",
+        [1217] = "EnumNotify_Furniture.BatchLayoutConfirm",
+        [1221] = "EnumNotify_Furniture.BatchLayoutUndo",
+        [1225] = "EnumNotify_Furniture.BatchLayoutPlanSummary",
         [6000] = "EnumNotify_Action.AddLeadingRoleAction",
         [6006] = "EnumNotify_Action.ClearLeadingRoleAction",
         [6007] = "EnumNotify_Action.DoLeadingRoleActionCache",

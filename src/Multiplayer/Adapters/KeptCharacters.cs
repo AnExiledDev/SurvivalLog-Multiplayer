@@ -748,13 +748,10 @@ internal static class KeptCharacters
             instanceVD: item._InstanceVD_k__BackingField, instanceEffectEnd: item._InstanceEffectEnd_k__BackingField,
             maxUseTimes: item._MaxUseTimes_k__BackingField, instanceBurnValue: item._InstanceBurnValue_k__BackingField,
             polluted: item._Polluted_k__BackingField, isMapPreset: item._IsMapPreset_k__BackingField, noPackage: item._NoPackage_k__BackingField,
-            instanceWeight: item._InstanceWeight_k__BackingField);
+            instanceWeight: item._InstanceWeight_k__BackingField, animalState: item._AnimalState_k__BackingField,
+            soaked: item._Soaked_k__BackingField, originalTimeLeft: item._OriginalTimeLeft_k__BackingField);
 
-        if (added == null) return false;
-
-        added._OriginalTimeLeft_k__BackingField = item._OriginalTimeLeft_k__BackingField;
-
-        return true;
+        return added != null;
     }
 
     /// <summary>
@@ -770,7 +767,8 @@ internal static class KeptCharacters
         return items.TryAddItemToBag(owner, item._ItemConfigId_k__BackingField, count, item._StartTime_k__BackingField, timeLeft,
             item._UseTimes_k__BackingField, scale, null, item._MaxUseTimes_k__BackingField, item._InstanceVD_k__BackingField,
             item._InstanceEffectEnd_k__BackingField, item._OriginalTimeLeft_k__BackingField, item._InstanceBurnValue_k__BackingField,
-            item._Polluted_k__BackingField, item._IsMapPreset_k__BackingField, item._NoPackage_k__BackingField, false, item._InstanceWeight_k__BackingField);
+            item._Polluted_k__BackingField, item._IsMapPreset_k__BackingField, item._NoPackage_k__BackingField, false, item._InstanceWeight_k__BackingField,
+            item._AnimalState_k__BackingField, item._Soaked_k__BackingField);
     }
 
     private static KeptHistory? Read(string path)

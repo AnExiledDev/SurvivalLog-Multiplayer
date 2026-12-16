@@ -209,6 +209,17 @@ public static class BusKeys
     public const int SwitchFloor = 13011;
     public const int ChangeGameSpeed = 10001;
 
+    /// <summary>Moving furniture in bulk from the build tips: start, cancel, check, confirm, undo and the plan's summary.</summary>
+    public const int BatchLayoutBegin = 1214;
+    public const int BatchLayoutCancel = 1215;
+    public const int BatchLayoutQuery = 1216;
+    public const int BatchLayoutConfirm = 1217;
+    public const int BatchLayoutUndo = 1221;
+    public const int BatchLayoutPlanSummary = 1225;
+
+    /// <summary>Moving an egg to a pen on the animal pen screen.</summary>
+    public const int HusbandryMoveEggToPen = 1173;
+
     /// <summary>The countdown to the disaster, sent with what is left of it and how long it was in all.</summary>
     public const int CountDownTimerStart = 11003;
 
@@ -293,13 +304,15 @@ public static class BusKeys
 
     /// <summary>
     /// Calls that stay on the friend's copy. The action queue, map changes and the speed already reach the host as
-    /// orders; pausing only pauses this copy's screens; plan mode and the floor view are this player's own view.
+    /// orders; pausing only pauses this copy's screens; plan mode and the floor view are this player's own view. Moving
+    /// furniture in bulk is planned on this copy too, and confirming the plan adds the moves to the action queue.
     /// </summary>
     private static readonly HashSet<int> KeptHere = new()
     {
         AddLeadingRoleAction, ClearLeadingRoleAction, DoLeadingRoleActionCache, EnterPlanMode, ExitPlanMode,
         FloorMoveRequest, MapJumpRequest, SwitchFloor, ChangeGameSpeed, DaySettlementCommitted,
         PauseBattleLogic, RequestInitialState, ResumeBattleLogic, UserUIPauseHoldBegin, UserUIPauseHoldEnd,
+        BatchLayoutBegin, BatchLayoutCancel, BatchLayoutQuery, BatchLayoutConfirm, BatchLayoutUndo, BatchLayoutPlanSummary,
     };
 
     /// <summary>Calls that pass a callback the host's game can answer over the connection, since nothing waits on the answer.</summary>
@@ -309,38 +322,46 @@ public static class BusKeys
     };
 
     /// <summary>
-    /// Every key a screen raises that the game's logic listens to, from the game's code (build 1.1.22650), plus the dye
+    /// Every key a screen raises that the game's logic listens to, from the game's code (build 1.2.24311), plus the dye
     /// target the world view raises when the player picks one and the Tab pick up list the hotkey manager raises.
+    /// Moving an egg to a pen is in that code too, but the scan of it can't follow the jump that raises it.
     /// </summary>
     private static readonly HashSet<int> SentByScreens = new()
     {
         1002, 1030, 1038, 1039, 1040, 1047, 1048, 1050, 1051, 1057, 1063, 1066,
         1070, 1071, 1072, 1073, 1082, 1083, 1090, 1091, 1092, 1094, 1096, 1097,
-        1098, 1099, 1104, 1105, 1113, 1116, 1117, 1191, 1210, 1211, 2024, 2052,
-        3002, 3007, 3012, 3013, 3015, 3016, 3017, 3025, 3026, 3028, 3029, 3032,
-        3035, 3036, 3038, 3039, 3041, 3043, 3045, 3047, 3049, 3051, 3052, 3054,
-        3056, 3057, 3058, 3059, 3060, 3062, 3070, 3080, 3081, 3082, 3100, 4002,
-        4009, 4011, 4014, 4015, 4016, 4019, 4031, 4034, 4036, 4037, 4039, 4040,
-        4041, 4042, 4043, 5001, 5002, 5004, 5017, 5018, 5026, 5027, 5028, 5031,
-        5032, 5035, 5036, 5037, 5041, 6000, 6002, 6006, 6007, 6008, 6009, 6010,
-        6011, 6019, 6023, 6025, 6026, 6027, 7004, 7013, 7015, 7017, 7020, 7025,
-        8000, 8011, 8012, 8017, 8020, 9014, 10001, 10008, 10016, 10018, 11013, 11014,
-        11015, 11020, 12000, 12002, 12003, 12005, 12006, 12007, 12009, 12010, 12011, 12015,
-        12016, 12017, 12018, 12020, 12021, 12027, 12028, 12029, 12030, 12031, 12032, 12035,
-        12037, 12039, 12041, 12042, 12043, 12045, 12060, 13000, 13001, 13002, 13004, 13007,
-        13008, 13010, 13011, 13013, 13014, 15001, 15002, 15003, 15005, 15012, 15013, 15014,
-        15017, 16004, 16008, 16009, 16010, 16012, 17001, 17002, 17006, 17008, 17013, 18004,
-        18005, 18006, 18007, 18012, 18015, 18016, 18017, 18018, 18020, 18021, 19003, 19004,
-        19005, 19007, 19011, 19012, 21000, 21005, 21011, 21013, 21014, 21016, 21017, 22002,
-        22004, 22005, 22007, 22008, 22010, CtrlPickup, 24003, 24004, 24005, 24008, 24012, 24013,
-        24014, 24015, 24016, 25005, 26001, 26002, 26006, 26009, 26010, 26011, 26013, 26016,
-        26017, 27000, 27001, 27002, 27003, 27004, 27007, 27008, 28004, 28009, 29003, 29004,
-        29007, 29008, 30000, 30001, 30007, 30009, 30013, 31004, 32001, 32003, 32004, 32010,
-        32012, 32015, 32016, 33000, 35006, 35007, 35012, 35021, 35025, 35029, 35030, 35037,
-        35038, 35045, 37000, 37002, 37005, 38000, 38001, 38002, 38003, 38006, 39002, 39003,
-        39004, 39005, 40000, 40004, 40005, 40006, 40007, 40008, 40009, 41005, 41006, 41008,
-        41010, 41011, 42004, 42005, 42006, 42007, 42008, 43000, 43012, 43013, 43019, 43023,
-        43024, 44001, 45101, 45103, 45107, 45300, 45400,
+        1098, 1099, 1104, 1105, 1113, 1116, 1117, 1152, 1153, 1154, 1155, 1156,
+        1157, 1159, 1163, 1164, 1166, 1169, 1170, 1171, 1172, HusbandryMoveEggToPen, 1174, 1175,
+        1176, 1191, 1195, 1198, 1201, 1205, 1206, 1207, 1210, 1211, 1213, 1214,
+        1215, 1216, 1217, 1221, 1225, 1228, 1229, 1231, 1251, 2024, 2052, 2083,
+        2093, 3002, 3007, 3012, 3013, 3015, 3016, 3017, 3025, 3026, 3028, 3029,
+        3032, 3035, 3036, 3038, 3039, 3041, 3043, 3045, 3047, 3049, 3051, 3052,
+        3054, 3056, 3057, 3058, 3059, 3060, 3062, 3063, 3070, 3071, 3073, 3080,
+        3081, 3082, 3090, 3100, 4002, 4009, 4011, 4014, 4015, 4016, 4019, 4031,
+        4034, 4036, 4037, 4039, 4040, 4041, 4042, 4043, 5001, 5002, 5004, 5017,
+        5018, 5026, 5027, 5028, 5031, 5032, 5035, 5036, 5037, 5041, 5043, 6000,
+        6002, 6006, 6007, 6008, 6009, 6010, 6011, 6019, 6023, 6025, 6026, 6027,
+        7004, 7013, 7015, 7017, 7020, 7025, 8000, 8011, 8012, 8017, 8020, 8024,
+        8032, 9014, 10001, 10008, 10016, 10018, 11013, 11014, 11015, 11020, 12000, 12002,
+        12003, 12005, 12006, 12007, 12009, 12010, 12011, 12015, 12016, 12017, 12018, 12020,
+        12021, 12027, 12028, 12029, 12030, 12031, 12032, 12035, 12037, 12039, 12041, 12042,
+        12043, 12045, 12048, 12049, 12051, 12055, 12056, 12057, 12060, 13000, 13001, 13002,
+        13004, 13007, 13008, 13010, 13011, 13013, 13014, 13024, 15001, 15002, 15003, 15005,
+        15012, 15013, 15014, 15017, 15019, 15020, 15022, 16004, 16008, 16009, 16010, 16012,
+        17001, 17002, 17006, 17008, 17013, 18004, 18005, 18006, 18007, 18012, 18015, 18016,
+        18017, 18018, 18020, 18021, 19003, 19004, 19005, 19007, 19011, 19012, 21000, 21005,
+        21011, 21013, 21014, 21016, 21017, 22002, 22004, 22005, 22007, 22008, 22010, CtrlPickup,
+        24003, 24004, 24005, 24008, 24012, 24013, 24014, 24015, 24016, 25005, 26001, 26002,
+        26006, 26009, 26010, 26011, 26013, 26016, 26017, 27000, 27001, 27002, 27003, 27004,
+        27007, 27008, 28004, 28009, 29003, 29004, 29007, 29008, 30000, 30001, 30007, 30009,
+        30013, 31004, 32001, 32003, 32004, 32010, 32012, 32015, 32016, 33000, 35006, 35007,
+        35012, 35021, 35025, 35029, 35030, 35037, 35038, 35045, 37000, 37002, 37005, 38000,
+        38001, 38002, 38003, 38006, 39002, 39003, 39004, 39005, 40000, 40004, 40005, 40006,
+        40007, 40008, 40009, 41005, 41006, 41008, 41010, 41011, 42004, 42005, 42006, 42007,
+        42008, 42009, 42010, 43000, 43012, 43013, 43019, 43023, 43024, 43029, 44001, 45101,
+        45103, 45107, 45300, 45400, 46002, 46004, 46006, 46007, 46008, 47003, 47006, 47007,
+        47008, 47012, 52001, 52004, 52005, 53006, 53011, 55000, 55001, 55002, 58001, 58003,
+        58004, 58006, 60000, 60003, 60004,
     };
 
     /// <summary>The item list goes to everyone, and so does a sound at a place in the world, heard by everyone near it.</summary>

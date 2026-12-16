@@ -139,6 +139,8 @@ internal static class Ground
             Polluted = item.Polluted,
             IsMapPreset = item.IsMapPreset,
             NoPackage = item.NoPackage,
+            AnimalState = item.AnimalState,
+            Soaked = item.Soaked,
         };
 
         return MemoryPackToolsExpand.SerializeObject<ItemSave>(save)?.AsSpan().ToArray() ?? Array.Empty<byte>();
@@ -162,5 +164,7 @@ internal static class Ground
         item.Polluted = save.Polluted;
         item.IsMapPreset = save.IsMapPreset;
         item.NoPackage = save.NoPackage;
+        item.AnimalState = save.AnimalState;
+        item.Soaked = save.Soaked;
     }
 }
