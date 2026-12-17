@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.7
+
+- Made for Survival Log 1.2.24330.
+- Furniture the host moves shows up in its new spot for friends again.
+- Friends see the Daily Log again, and the game stops for everyone while it's open.
+
 ## 0.12.6
 
 - Made for Survival Log 1.2.24311.

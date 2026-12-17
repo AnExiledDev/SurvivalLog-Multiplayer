@@ -9,6 +9,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Multiplayer.Core;
 using UnityEngine;
 using BattleMain = GameCore.HotUpdate.Battle.BattleMain;
+using BuffState = GameCore.HotUpdate.ReduxUI.State_Data_Buff;
 using DailyLogClose = GameCore.HotUpdate.ReduxUI.Ac_DailySettlement_WebClose;
 using DailyLogOpen = GameCore.HotUpdate.ReduxUI.Ac_DailySettlement_WebOpen;
 using DailyLogScreen = GameCore.HotUpdate.ReduxUI.Reducer_Web_DailySettlement;
@@ -183,12 +184,12 @@ internal sealed class HostGame : IHostGame
                 consequence: "a friend taking the stairs may move the host's camera");
         }
 
-        hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState) },
+        hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState), typeof(BuffState) },
             postfix: nameof(ShareDailyLog), done: "hooked Reducer_Web_DailySettlement.RA_Open", consequence: "friends won't see the Daily Log");
         hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Close), new[] { typeof(DailyLogClose), typeof(DailyLogState) },
             prefix: nameof(ShareDailyLogClosed), done: "hooked Reducer_Web_DailySettlement.RA_Close", consequence: "the Daily Log may stay open on friends' screens");
 
-        hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState) },
+        hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState), typeof(BuffState) },
             prefix: nameof(StartDayEnd), finalizer: nameof(EndDayEnd), done: "marked the Daily Log as a pause for everyone",
             consequence: "with friends playing, the Daily Log won't stop the world");
         hooks.Patch(typeof(HostGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnPause), Type.EmptyTypes,

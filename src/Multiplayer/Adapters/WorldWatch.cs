@@ -51,7 +51,7 @@ internal static class WorldWatch
             consequence: "a part of the game unlocked while friends play stays locked on their copies");
 
         hooks.Patch(typeof(WorldWatch), typeof(InstallPlanManager), nameof(InstallPlanManager.RelocateFurniture),
-            new[] { typeof(Furniture), typeof(string), typeof(Vector3), typeof(Quaternion) },
+            new[] { typeof(Furniture), typeof(string), typeof(Vector3), typeof(Quaternion), typeof(bool) },
             postfix: nameof(Moved), done: "hooked InstallPlanManager.RelocateFurniture",
             consequence: "furniture moved while friends play stays at its old spot on their copies");
     }

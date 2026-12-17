@@ -83,7 +83,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 
 [size=5]Requirements[/size]
 [list]
-[*]Survival Log 1.2.24311. A game update can break it until the mod is updated.[/*]
+[*]Survival Log 1.2.24330. A game update can break it until the mod is updated.[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]. Install it first.[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.25.0 or newer. Multiplayer does not load without it.[/*]
 [/list]
@@ -208,7 +208,7 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 
 [size=5]需求[/size]
 [list]
-[*]《Survival Log》1.2.24311。游戏更新后，在模组更新之前可能无法使用。[/*]
+[*]《Survival Log》1.2.24330。游戏更新后，在模组更新之前可能无法使用。[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]，请先安装它。[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.25.0 或更新版本。没有它本模组不会加载。[/*]
 [/list]
