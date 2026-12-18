@@ -5,6 +5,7 @@
 - Made for Survival Log 1.2.24510.
 - Fixed: on 1.2.24510, a friend who joined a loaded run couldn't get their saved character and bag back. The game update changed how items get added.
 - A friend who reads the new Husbandry Guide is told it only opens for the host for now, like the oven's screen.
+- A friend who puts a game cartridge into a TV or takes one out now does it on the host, so everyone sees the same TV.
 
 ## 0.12.7
 
