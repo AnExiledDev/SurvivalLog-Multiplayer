@@ -61,6 +61,7 @@ public class FriendScreensTests
     [InlineData("AE_OpenCookingPanel")]
     [InlineData("AE_OpenTrashCanPanel")]
     [InlineData("AE_OpenHusbandryPanel")]
+    [InlineData("AE_OpenHusbandryManual")]
     [InlineData("AE_OpenBartendPanel")]
     [InlineData("AE_OpenDroneUpgrade")]
     [InlineData("AE_OpenTowerFuelPanel")]

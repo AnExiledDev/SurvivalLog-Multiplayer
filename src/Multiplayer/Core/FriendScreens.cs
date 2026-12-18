@@ -82,6 +82,7 @@ public static class FriendScreens
         Run("AE_OpenGreenhouseBuild"),
         Run("AE_OpenHandMade"),
         Run("AE_OpenHeaterPanel"),
+        Run("AE_OpenHusbandryManual"),
         Run("AE_OpenHusbandryPanel"),
         Run("AE_OpenHusbandryUpgrade"),
         Run("AE_OpenMap"),
