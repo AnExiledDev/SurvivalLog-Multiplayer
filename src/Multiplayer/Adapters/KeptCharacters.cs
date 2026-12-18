@@ -749,7 +749,8 @@ internal static class KeptCharacters
             maxUseTimes: item._MaxUseTimes_k__BackingField, instanceBurnValue: item._InstanceBurnValue_k__BackingField,
             polluted: item._Polluted_k__BackingField, isMapPreset: item._IsMapPreset_k__BackingField, noPackage: item._NoPackage_k__BackingField,
             instanceWeight: item._InstanceWeight_k__BackingField, animalState: item._AnimalState_k__BackingField,
-            soaked: item._Soaked_k__BackingField, originalTimeLeft: item._OriginalTimeLeft_k__BackingField);
+            soaked: item._Soaked_k__BackingField, originalTimeLeft: item._OriginalTimeLeft_k__BackingField,
+            plannedLoadPos: new Il2CppSystem.Nullable<Vector2Int>());
 
         return added != null;
     }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.9
+
+- Fixed: a friend who joined a loaded run still couldn't get their saved character and bag back on 1.2.24510 in 0.12.8.
+
 ## 0.12.8
 
 - Made for Survival Log 1.2.24510.
