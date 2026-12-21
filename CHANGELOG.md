@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.11
+
+- Made for Survival Log 1.2.24510. Needs Exiled's Toolkit 0.38.0 or newer.
+- After too many wrong passwords, the wait message says "1 second" where it said "1 seconds".
+
 ## 0.12.10
 
 - Made for Survival Log 1.2.24510. Needs Exiled's Toolkit 0.37.0 or newer.

@@ -79,7 +79,7 @@ public static class Texts
         public static readonly Phrase WrongPassword = new("The password is wrong. Type the host's password and join again.", "密码不对。请输入主机的密码后重新加入。");
         public static readonly Phrase NameNotAllowed = new("Your name can't be used. Pick a name of up to 32 characters in the Multiplayer window and join again.", "你的名字无法使用。请在多人联机窗口里换一个不超过 32 个字符的名字后重新加入。");
         /// <summary>{0} how many seconds to wait.</summary>
-        public static readonly Phrase TooManyTries = new("Too many wrong passwords. Wait {0} seconds, then join again with the host's password.", "密码错误次数太多。请等 {0} 秒后，再输入主机的密码重新加入。");
+        public static readonly Counted TooManyTries = new(new("Too many wrong passwords. Wait {0} second, then join again with the host's password.", "密码错误次数太多。请等 {0} 秒后，再输入主机的密码重新加入。"), new("Too many wrong passwords. Wait {0} seconds, then join again with the host's password.", "密码错误次数太多。请等 {0} 秒后，再输入主机的密码重新加入。"));
         public static readonly Phrase TurnedAway = new("The host turned you away.", "主机拒绝了你。");
         public static readonly Phrase BrokenSave = new("The host's save arrived broken. Try joining again.", "主机的存档收到时已损坏。请重新加入。");
         public static readonly Phrase ClosedUnanswered = new("The host closed the connection before answering. Wait a minute, then join again.", "主机在回应之前关闭了连接。请等一分钟后再重新加入。");

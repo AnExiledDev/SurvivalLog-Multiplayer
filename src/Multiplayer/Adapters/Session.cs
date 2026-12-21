@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -890,7 +891,9 @@ internal sealed partial class Session : IWindowOwner
                     RefuseReason.NameTaken => Text.Say(Texts.Ended.NameTaken, PlayerName()),
                     RefuseReason.WrongPassword => Text.Say(Texts.Ended.WrongPassword),
                     RefuseReason.NameNotAllowed => Text.Say(Texts.Ended.NameNotAllowed),
-                    RefuseReason.TooManyTries => Text.Say(Texts.Ended.TooManyTries, refusal.HostHas),
+                    RefuseReason.TooManyTries => int.TryParse(refusal.HostHas, NumberStyles.None, CultureInfo.InvariantCulture, out var wait)
+                        ? Text.Say(Texts.Ended.TooManyTries, wait)
+                        : Text.Say(Texts.Ended.TooManyTries.Many, refusal.HostHas),
                     _ => Text.Say(Texts.Ended.TurnedAway),
                 };
 
