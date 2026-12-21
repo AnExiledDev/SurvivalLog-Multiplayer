@@ -19,7 +19,6 @@ internal static class HostileView
     public static WindowView Of(WindowTab tab, WindowRole role, JoinProgress? progress = null) => new(
         tab,
         role,
-        IsChinese: false,
         Hotkey: "F7",
         new HostPanel(true, Text, 27960, new[] { Text }, new PublicAddress.Found(Text), Text, HasSteam: true, Friends: 1, MostFriends: 3),
         new JoinPanel(

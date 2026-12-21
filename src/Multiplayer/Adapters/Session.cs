@@ -96,8 +96,8 @@ internal sealed partial class Session : IWindowOwner
 
     public void AddButtons()
     {
-        GameMenu.Add(new GameMenuButton("multiplayer.window.title", "Multiplayer", GameMenuPlace.Title, () => _window.Open()) { ChineseLabel = "多人联机" });
-        GameMenu.Add(new GameMenuButton("multiplayer.window", "Multiplayer", GameMenuPlace.PauseTop, Closing(() => _window.Open())) { ChineseLabel = "多人联机" });
+        GameMenu.Add(new GameMenuButton("multiplayer.window.title", Texts.Window.Button.En, GameMenuPlace.Title, () => _window.Open()) { ChineseLabel = Texts.Window.Button.Zh });
+        GameMenu.Add(new GameMenuButton("multiplayer.window", Texts.Window.Button.En, GameMenuPlace.PauseTop, Closing(() => _window.Open())) { ChineseLabel = Texts.Window.Button.Zh });
     }
 
     public void WatchSettings()
@@ -260,13 +260,13 @@ internal sealed partial class Session : IWindowOwner
     /// <summary>Why hosting can't start right now, or null when it can.</summary>
     private string? WhyCantHost()
     {
-        if (_joined != null || _following != null || _closingCopy != null) return Text.T("Leave the host's game first.", "请先离开主机的游戏。");
+        if (_joined != null || _following != null || _closingCopy != null) return Text.Say(Texts.Host.LeaveFirst);
 
-        if (!HostGame.CanHost) return Text.T("Multiplayer doesn't work with this version of the game. multiplayer.log in the BepInEx folder says why.", "多人联机不支持这个版本的游戏。BepInEx 文件夹里的 multiplayer.log 写明了原因。");
+        if (!HostGame.CanHost) return Text.Say(Texts.Host.WrongGameVersion);
 
-        if (!Game.IsInRun) return Text.T("Load a run first. Friends join the run you have open.", "请先载入一局游戏。朋友会加入你打开的这一局。");
+        if (!Game.IsInRun) return Text.Say(Texts.Host.LoadRunFirst);
 
-        if (_leftWorld != IntPtr.Zero && Game.WorldPointer == _leftWorld) return Text.T("This is the host's world. Quit to the title to play your own saves.", "这是主机的世界。退回标题画面即可玩你自己的存档。");
+        if (_leftWorld != IntPtr.Zero && Game.WorldPointer == _leftWorld) return Text.Say(Texts.Host.InHostsWorld);
 
         return null;
     }
@@ -283,7 +283,7 @@ internal sealed partial class Session : IWindowOwner
 
         if (HostGame.Start(_log, _tellInfo, _players) is not { } game)
         {
-            _window.Notice(Text.T("Load a run first.", "请先载入一局游戏。"), isError: true);
+            _window.Notice(Text.Say(Texts.Bags.LoadRunFirst), isError: true);
             return;
         }
 
@@ -312,9 +312,9 @@ internal sealed partial class Session : IWindowOwner
         KeepRunningInBackground();
         _log($"Hosting {(lan == null ? "without the local network" : $"on port {lan.Port}")}, {(steam == null ? "without Steam" : "over Steam too")}");
 
-        if (lan == null) _window.Notice(Text.T($"{PortProblem(port)} Friends can still join over Steam.", $"{PortProblem(port)}朋友仍可以通过 Steam 加入。"), isError: true);
+        if (lan == null) _window.Notice(Text.Sentences(PortProblem(port), Text.Say(Texts.Host.SteamStillWorks)), isError: true);
 
-        Tell(ToastKind.Success, Text.T("Hosting", "正在开主机"), HostingNote(lan, steam != null));
+        Tell(ToastKind.Success, Text.Say(Texts.Host.Hosting), HostingNote(lan, steam != null));
     }
 
     /// <summary>Hosting over Steam, with the local network as well when its port opened, or over the local network alone.</summary>
@@ -338,17 +338,17 @@ internal sealed partial class Session : IWindowOwner
 
     private string HostingNote(LanHost? lan, bool isOverSteam)
     {
-        var steam = Text.T("Steam friends can see your game in their Multiplayer window.", "Steam 好友可以在他们的多人联机窗口里看到你的游戏。");
+        var steam = Text.Say(Texts.Host.SteamFriendsSeeIt);
 
         if (lan == null) return steam;
 
-        var addresses = string.Join(", ", LanAddresses);
-        var local = Text.T($"Friends join at {addresses}, port {lan.Port}. A second copy on this PC joins at 127.0.0.1.", $"朋友通过 {addresses} 加入，端口 {lan.Port}。这台电脑上的第二个游戏用 127.0.0.1 加入。");
+        var addresses = Text.List(LanAddresses);
+        var local = Text.Say(Texts.Host.JoinAt, addresses, lan.Port);
 
-        return isOverSteam ? local + " " + steam : local;
+        return isOverSteam ? Text.Sentences(local, steam) : local;
     }
 
-    private static string PortProblem(int port) => Text.T($"Port {port} can't be used. Another program may be using it. Try another port on the Host tab.", $"端口 {port} 无法使用，可能被其他程序占用。请在「开主机」页换一个端口。");
+    private static string PortProblem(int port) => Text.Say(Texts.Host.PortInUse, port);
 
     private void Host(Hosted hosted, double now)
     {
@@ -402,7 +402,7 @@ internal sealed partial class Session : IWindowOwner
         hosted.MoveStarted = now;
         hosted.SawLoading = false;
         _toldFriends.Clear();
-        Tell(ToastKind.Info, Text.T("Still hosting", "仍在开主机"), Text.T("Friends join you again once the next place has loaded.", "下一个地点载入后，朋友们会重新加入你。"));
+        Tell(ToastKind.Info, Text.Say(Texts.Host.StillHosting), Text.Say(Texts.Host.FriendsRejoin));
     }
 
     private void WaitForNewWorld(Hosted hosted, double now)
@@ -412,7 +412,7 @@ internal sealed partial class Session : IWindowOwner
 
         if (now - hosted.MoveStarted > LongestMove)
         {
-            StopHosting(Text.T("Stopped hosting", "已停止开主机"), Text.T("No run was loaded for 5 minutes after the last one closed.", "上一局关闭后 5 分钟内没有载入新的一局。"));
+            StopHosting(Text.Say(Texts.Host.Stopped), Text.Say(Texts.Host.NoRunLoaded));
             return;
         }
 
@@ -444,7 +444,7 @@ internal sealed partial class Session : IWindowOwner
             if (!friend.HasSave || _toldFriends.ContainsKey(friend.Player)) continue;
 
             _toldFriends[friend.Player] = friend.Name;
-            Tell(ToastKind.Info, Text.T($"{friend.Name} joined", $"{friend.Name} 已加入"), Text.T("Their character is next to yours.", "他们的角色就在你旁边。"));
+            Tell(ToastKind.Info, Text.Say(Texts.Host.FriendJoined, friend.Name), Text.Say(Texts.Host.NextToYou));
             TellWhatWasTaken(session, friend);
         }
 
@@ -457,7 +457,7 @@ internal sealed partial class Session : IWindowOwner
 
         foreach (var player in _goneFriends)
         {
-            Tell(ToastKind.Info, Text.T($"{_toldFriends[player]} left", $"{_toldFriends[player]} 已离开"), Text.T("Their character stays where it is.", "他们的角色留在原地。"));
+            Tell(ToastKind.Info, Text.Say(Texts.Host.FriendLeft, _toldFriends[player]), Text.Say(Texts.Host.StaysPut));
             _toldFriends.Remove(player);
         }
     }
@@ -526,7 +526,7 @@ internal sealed partial class Session : IWindowOwner
     }
 
     private void StopHostingByHand() =>
-        StopHosting(Text.T("Stopped hosting", "已停止开主机"), Text.T("Friends are no longer connected to your game.", "朋友们已和你的游戏断开连接。"));
+        StopHosting(Text.Say(Texts.Host.Stopped), Text.Say(Texts.Host.FriendsDisconnected));
 
     /// <summary>This PC's local network addresses, read when hosting starts or the window first needs them.</summary>
     private IReadOnlyList<string> LanAddresses => _lanAddresses ??= ReadLanAddresses();
@@ -567,14 +567,14 @@ internal sealed partial class Session : IWindowOwner
     /// <summary>Why a join can't start right now, or null when it can.</summary>
     private string? WhyCantJoin()
     {
-        if (_hosted != null) return Text.T("Stop hosting first.", "请先停止开主机。");
+        if (_hosted != null) return Text.Say(Texts.Join.StopHostingFirst);
 
-        if (!IsIdle) return Text.T("You're already in a game. Leave it first.", "你已经在一局游戏里了，请先离开。");
+        if (!IsIdle) return Text.Say(Texts.Join.AlreadyInGame);
 
         // The game doesn't count a save as open until it has finished loading, so this is the only sign of one opening.
-        if (_closingCopy != null) return Text.T("The host's save from your last join is still opening. Wait until your game is back at the title, then join.", "上次加入时主机的存档还在打开。请等游戏回到标题画面后再加入。");
+        if (_closingCopy != null) return Text.Say(Texts.Join.LastSaveOpening);
 
-        if (Game.IsInRun) return Text.T("Quit to the title to join a friend.", "退回标题画面后才能加入朋友。");
+        if (Game.IsInRun) return Text.Say(Texts.Join.QuitToTitle);
 
         return null;
     }
@@ -629,12 +629,12 @@ internal sealed partial class Session : IWindowOwner
         BagWindows.LogAgain();
         KeepRunningInBackground();
         _log($"Joining {target.Where} as {hello.Name}");
-        Tell(ToastKind.Info, Text.T("Joining", "正在加入"), Text.T($"Connecting to {target.Where}.", $"正在连接 {target.Where}。"), JoinToast);
+        Tell(ToastKind.Info, Text.Say(Texts.Join.Joining), Text.Say(Texts.Join.Connecting, target.Where), JoinToast);
 
         return null;
     }
 
-    private static string NoSteam => Text.T("Steam isn't running, so you can't join over Steam.", "Steam 没有运行，无法通过 Steam 加入。");
+    private static string NoSteam => Text.Say(Texts.Join.NoSteam);
 
     /// <summary>A game started from a Steam invite or Join Game joins that host once the title has settled.</summary>
     private void JoinFromLaunch(double now)
@@ -657,14 +657,14 @@ internal sealed partial class Session : IWindowOwner
             if (now - openedAt < LaunchWaitSeconds) return;
 
             _launchHost = null;
-            Tell(ToastKind.Warning, Text.T("Can't join", "无法加入"), NoSteam, JoinToast);
+            Tell(ToastKind.Warning, Text.Say(Texts.Join.CantJoin), NoSteam, JoinToast);
             return;
         }
 
         _launchHost = null;
         _log($"Joining {host} from the Steam invite");
 
-        if (JoinTo(new JoinTarget.Steam(host, link.NameOf(host)), "", now, rejoinUntil: null) is { } problem) Tell(ToastKind.Warning, Text.T("Can't join", "无法加入"), problem, JoinToast);
+        if (JoinTo(new JoinTarget.Steam(host, link.NameOf(host)), "", now, rejoinUntil: null) is { } problem) Tell(ToastKind.Warning, Text.Say(Texts.Join.CantJoin), problem, JoinToast);
     }
 
     private void Visit(Joined joined, double now)
@@ -697,14 +697,14 @@ internal sealed partial class Session : IWindowOwner
 
             var percent = (int)(session.SaveProgress * 100);
 
-            Tell(ToastKind.Info, Text.T("Joining", "正在加入"), Text.T($"Getting the host's save: {percent}%", $"正在接收主机的存档：{percent}%"), JoinToast);
+            Tell(ToastKind.Info, Text.Say(Texts.Join.Joining), Text.Say(Texts.Join.GettingSave, percent), JoinToast);
         }
 
         if (session.State == joined.LastState) return;
 
         joined.LastState = session.State;
 
-        if (session.State == FriendState.Loading) Tell(ToastKind.Info, Text.T("Joining", "正在加入"), Text.T("Opening the host's save.", "正在打开主机的存档。"), JoinToast);
+        if (session.State == FriendState.Loading) Tell(ToastKind.Info, Text.Say(Texts.Join.Joining), Text.Say(Texts.Join.OpeningSave), JoinToast);
     }
 
     private void WhilePlaying(Joined joined, FriendSession session)
@@ -719,7 +719,7 @@ internal sealed partial class Session : IWindowOwner
         RememberHost(joined, session);
         ShowFromRoster(joined, session);
 
-        if (session.World.TakeItemsTaken() is { } taken) Tell(ToastKind.Warning, Text.T("The host took items from your bag", "主机从你的背包里拿走了物品"), ShownNames.Items(taken.Items));
+        if (session.World.TakeItemsTaken() is { } taken) Tell(ToastKind.Warning, Text.Say(Texts.Bags.HostTookItems), ShownNames.Items(taken.Items));
     }
 
     /// <summary>
@@ -777,7 +777,7 @@ internal sealed partial class Session : IWindowOwner
             _following = null;
             StopRunningInBackground();
             _log("Stopped following the host");
-            Tell(ToastKind.Info, Text.T("Left multiplayer", "已离开联机"), Text.T("You stopped following the host.", "你已不再跟随主机。"), JoinToast);
+            Tell(ToastKind.Info, Text.Say(Texts.Join.LeftMultiplayer), Text.Say(Texts.Join.StoppedFollowing), JoinToast);
             return;
         }
 
@@ -818,11 +818,9 @@ internal sealed partial class Session : IWindowOwner
             _window.Open(WindowTab.Join);
         }
 
-        var title = ended == EndReason.Quit ? Text.T("Left the host's game", "已离开主机的游戏") : Text.T("Multiplayer ended", "联机已结束");
-        var body = why;
-
-        if (_leftWorld != IntPtr.Zero) body += Text.T(" Quit to the title to play your own saves.", " 退回标题画面即可玩你自己的存档。");
-        else if (_closingCopy != null) body += Text.T(" Your game goes back to the title once the host's save has opened.", " 主机的存档打开后，你的游戏会回到标题画面。");
+        var title = ended == EndReason.Quit ? Text.Say(Texts.Ended.LeftTitle) : Text.Say(Texts.Ended.EndedTitle);
+        var next = _leftWorld != IntPtr.Zero ? Text.Say(Texts.Ended.QuitForOwnSaves) : _closingCopy != null ? Text.Say(Texts.Ended.BackToTitleSoon) : "";
+        var body = Text.Sentences(why, next);
 
         Tell(ended == EndReason.Quit ? ToastKind.Info : ToastKind.Warning, title, body, JoinToast);
     }
@@ -884,46 +882,46 @@ internal sealed partial class Session : IWindowOwner
             case EndReason.Refused when session.Refusal is { } refusal:
                 return refusal.Reason switch
                 {
-                    RefuseReason.DifferentModVersion => Text.T($"The host has Multiplayer {refusal.HostHas} and you have {_version}. Both need the same version.", $"主机的多人联机是 {refusal.HostHas}，你的是 {_version}。双方需要同一个版本。"),
-                    RefuseReason.DifferentGameBuild => Text.T($"The host's game is version {refusal.HostHas} and yours is {Application.version}.", $"主机的游戏版本是 {refusal.HostHas}，你的是 {Application.version}。"),
-                    RefuseReason.Full => Text.T("The host's game is full.", "主机的游戏已满。"),
-                    RefuseReason.NoCharacter => Text.T("The host's game couldn't make a character for you.", "主机的游戏无法为你创建角色。"),
-                    RefuseReason.NoSave => Text.T("The host's game couldn't save, so there was nothing to send.", "主机的游戏无法存档，所以没有可发送的存档。"),
-                    RefuseReason.NameTaken => Text.T($"Someone named {PlayerName()} is already in the host's game. Pick a different name in the Multiplayer window, or try again in a moment if you just lost your connection.", $"主机的游戏里已经有名叫「{PlayerName()}」的玩家。请在多人联机窗口里换一个名字；如果你刚刚掉线，请稍后再试。"),
-                    RefuseReason.WrongPassword => Text.T("The password is wrong. Type the host's password and join again.", "密码不对。请输入主机的密码后重新加入。"),
-                    RefuseReason.NameNotAllowed => Text.T("Your name can't be used. Pick a name of up to 32 characters in the Multiplayer window and join again.", "你的名字无法使用。请在多人联机窗口里换一个不超过 32 个字符的名字后重新加入。"),
-                    RefuseReason.TooManyTries => Text.T($"Too many wrong passwords. Wait {refusal.HostHas} seconds, then join again with the host's password.", $"密码错误次数太多。请等 {refusal.HostHas} 秒后，再输入主机的密码重新加入。"),
-                    _ => Text.T("The host turned you away.", "主机拒绝了你。"),
+                    RefuseReason.DifferentModVersion => Text.Say(Texts.Ended.DifferentModVersion, refusal.HostHas, _version),
+                    RefuseReason.DifferentGameBuild => Text.Say(Texts.Ended.DifferentGameBuild, refusal.HostHas, Application.version),
+                    RefuseReason.Full => Text.Say(Texts.Ended.Full),
+                    RefuseReason.NoCharacter => Text.Say(Texts.Ended.NoCharacter),
+                    RefuseReason.NoSave => Text.Say(Texts.Ended.NoSave),
+                    RefuseReason.NameTaken => Text.Say(Texts.Ended.NameTaken, PlayerName()),
+                    RefuseReason.WrongPassword => Text.Say(Texts.Ended.WrongPassword),
+                    RefuseReason.NameNotAllowed => Text.Say(Texts.Ended.NameNotAllowed),
+                    RefuseReason.TooManyTries => Text.Say(Texts.Ended.TooManyTries, refusal.HostHas),
+                    _ => Text.Say(Texts.Ended.TurnedAway),
                 };
 
             case EndReason.BrokenWelcome or EndReason.BrokenSave:
-                return Text.T("The host's save arrived broken. Try joining again.", "主机的存档收到时已损坏。请重新加入。");
+                return Text.Say(Texts.Ended.BrokenSave);
 
             // Someone is hosting there, but they closed the connection before answering. "Nobody answered" would send
             // the friend to check an address that is right.
             case EndReason.HostLeft when joined.LastState == FriendState.Asking && joined.Lan is { WasClosedUnanswered: true }:
-                return Text.T("The host closed the connection before answering. Wait a minute, then join again.", "主机在回应之前关闭了连接。请等一分钟后再重新加入。");
+                return Text.Say(Texts.Ended.ClosedUnanswered);
 
             case EndReason.HostLeft or EndReason.HostSilent when joined.LastState == FriendState.Asking:
                 return joined.Target is JoinTarget.Steam
-                    ? Text.T($"{joined.Target.Where} didn't answer. Check they're still hosting.", $"{joined.Target.Where} 没有回应。请确认对方仍在开主机。")
-                    : Text.T($"Nobody answered at {joined.Target.Where}. Check the host is hosting, and that the address and port are right.", $"{joined.Target.Where} 没有回应。请确认对方正在开主机，并且地址和端口正确。");
+                    ? Text.Say(Texts.Ended.SteamNoAnswer, joined.Target.Where)
+                    : Text.Say(Texts.Ended.AddressNoAnswer, joined.Target.Where);
 
             case EndReason.HostLeft:
-                return Text.T("The host stopped hosting, or the connection closed.", "主机已停止开主机，或连接已断开。");
+                return Text.Say(Texts.Ended.HostLeft);
 
             // A friend the host stopped hearing ends this way too, so the text doesn't say the host went quiet.
             case EndReason.HostSilent:
-                return Text.T("Lost the connection to the host.", "与主机的连接断开了。");
+                return Text.Say(Texts.Ended.HostSilent);
 
             case EndReason.HostMoved:
-                return Text.T("The host went somewhere else. Join again once their next place has loaded.", "主机去了别处。等主机的下一个地点载入后再重新加入。");
+                return Text.Say(Texts.Ended.HostMoved);
 
             case EndReason.Kicked:
-                return Text.T("The host removed you from their game.", "主机把你移出了游戏。");
+                return Text.Say(Texts.Ended.Kicked);
 
             default:
-                return Text.T("You left the host's game.", "你离开了主机的游戏。");
+                return Text.Say(Texts.Ended.YouLeft);
         }
     }
 
@@ -954,8 +952,8 @@ internal sealed partial class Session : IWindowOwner
 
         _following = new Following(joined.Target, joined.Password, isInCopy, isLeavingRun, Clock.Now, deadline, isRejoin);
 
-        if (isRejoin) Tell(ToastKind.Warning, Text.T("Lost the connection to the host", "与主机的连接断开了"), Text.T("Joining again. This keeps trying for a minute.", "正在重新加入，会持续尝试一分钟。"), JoinToast);
-        else Tell(ToastKind.Info, Text.T("Following the host", "正在跟随主机"), Text.T("Everyone is going somewhere else. You'll go back to the title and join again once the next place has loaded.", "大家正在前往别处。你会回到标题画面，等下一个地点载入后重新加入。"), JoinToast);
+        if (isRejoin) Tell(ToastKind.Warning, Text.Say(Texts.Follow.LostTitle), Text.Say(Texts.Follow.Rejoining), JoinToast);
+        else Tell(ToastKind.Info, Text.Say(Texts.Follow.FollowingTitle), Text.Say(Texts.Follow.Following), JoinToast);
     }
 
     private void Follow(Following following, double now)
@@ -966,8 +964,8 @@ internal sealed partial class Session : IWindowOwner
             if (following.IsLeavingRun && !following.AskedForTitle && !following.WasLoaded) _closingCopy = new ClosingCopy(following.Since, following.SawLoading);
 
             StopFollowing(following.IsRejoin
-                ? Text.T("Couldn't get back into the host's game. Join again from the Multiplayer window.", "无法回到主机的游戏。请在多人联机窗口里重新加入。")
-                : Text.T("Couldn't follow the host. Quit to the title and join again.", "无法跟随主机。请退回标题画面后重新加入。"));
+                ? Text.Say(Texts.Follow.CouldntRejoin)
+                : Text.Say(Texts.Follow.CouldntFollow));
             return;
         }
 
@@ -1013,14 +1011,14 @@ internal sealed partial class Session : IWindowOwner
 
         // The copy stays open, so it's stopped until the friend quits to the title.
         _leftWorld = Game.WorldPointer;
-        StopFollowing(Text.T("Couldn't go back to the title to follow the host. Quit to the title and join again.", "无法回到标题画面跟随主机。请退回标题画面后重新加入。"));
+        StopFollowing(Text.Say(Texts.Follow.CouldntGoToTitle));
     }
 
     private void StopFollowing(string why)
     {
         _following = null;
         StopRunningInBackground();
-        Tell(ToastKind.Warning, Text.T("Multiplayer ended", "联机已结束"), why, JoinToast);
+        Tell(ToastKind.Warning, Text.Say(Texts.Ended.EndedTitle), why, JoinToast);
     }
 
     // ---- After joining ----
@@ -1072,7 +1070,7 @@ internal sealed partial class Session : IWindowOwner
 
         _log($"Couldn't go back to the title from the host's save: {problem}");
         _leftWorld = Game.WorldPointer;
-        Tell(ToastKind.Warning, Text.T("Left the host's game", "已离开主机的游戏"), Text.T("The host's save opened after you left. Quit to the title to play your own saves.", "你离开后主机的存档才打开。退回标题画面即可玩你自己的存档。"), JoinToast);
+        Tell(ToastKind.Warning, Text.Say(Texts.Ended.LeftTitle), Text.Say(Texts.Ended.SaveOpenedLate), JoinToast);
     }
 
     /// <summary>The copy of the host's save goes once the friend is back at the title, and once at startup in case a crash left one.</summary>

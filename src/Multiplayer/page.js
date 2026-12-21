@@ -18,110 +18,6 @@
   const FONTS_ID = 'slmultiplayer-fonts';
   const FONTS = `@font-face{font-family:"SL MP Sans";src:url("${WEBUI}Res/GameResult/SourceHanSansSC-Regular-2.otf");font-weight:400 600}@font-face{font-family:"SL MP Sans";src:url("${WEBUI}Res/GameResult/SourceHanSansSC-Heavy-2.otf");font-weight:700 900}`;
 
-  // ---------- words ----------
-  const TEXT = {
-    en: {
-      brand: 'Multiplayer', brandSub: 'Play together',
-      tabHost: 'Host', tabJoin: 'Join', tabPlayers: 'Players', tabBags: 'Bags', tabSkin: 'Skin',
-      subHost: 'Open your world to friends.', subJoin: 'Play in a friend\'s world.', subPlayers: 'Everyone in this game.', subBags: 'Get items back from friends\' bags.',
-      subSkin: 'How everyone sees your character while you host or play in a friend\'s world.',
-      alone: 'Not connected', aloneSub: 'Host or join to play together',
-      hosting: 'Hosting', hostingSub: '{n} of {m} friends',
-      joining: 'Joining', joined: 'Playing together', joinedSub: 'In {host}\'s world',
-      hotkey: 'Hotkey', noHotkey: 'No hotkey set', close: 'Close',
-      heroTitle: 'Host this world', heroText: 'Friends join your game and play their own character. The save stays yours.',
-      startHosting: 'Start hosting', settings: 'Before you start',
-      port: 'Port', portHint: 'Friends outside your home need this port forwarded on your router. Steam friends don\'t.',
-      badPort: 'Pick a port from 1024 to 65535.',
-      password: 'Password', passwordPh: 'No password', passwordHint: 'Leave it empty to let in anyone who has your address.',
-      seats: 'Up to {m} friends', seatsHint: 'Change it in the mod\'s settings.',
-      share: 'Share your address', lan: 'Local network', internet: 'Internet',
-      noLan: 'No network address found',
-      showInternet: 'Show internet address', internetNote: 'Looks it up on api.ipify.org. It stays hidden until you ask, so it never shows on stream by accident.',
-      looking: 'Looking it up...', tryAgain: 'Try again',
-      copy: 'Copy', copied: 'Copied',
-      steamOn: 'Steam friends see you in their Join tab, and can use Join Game on your Steam profile.',
-      steamOff: 'Steam isn\'t running, so friends can only join by address.',
-      invite: 'Invite friends', friends: 'Friends', friendsIn: 'friends in your world',
-      stopHosting: 'Stop hosting', sure: 'Click again to confirm',
-      inOther: 'You\'re in someone else\'s game. Leave it to host your own.',
-      hostingNow: 'You\'re hosting. Stop hosting to join someone else.',
-      byAddress: 'Join by address', yourName: 'Your name', namePh: 'Your Steam or PC name',
-      address: 'Host address', paste: 'Paste', joinPassword: 'Password', joinPasswordPh: 'Only if the host set one',
-      join: 'Join', needAddress: 'Type the host\'s address first, like 192.168.1.20:27960.',
-      recent: 'Recent', forget: 'Remove',
-      steamHosts: 'Steam friends hosting', listening: 'Looking for friends who are hosting...', listeningSub: 'A friend shows up here a few seconds after they start hosting.',
-      noSteam: 'Steam isn\'t running. You can still join by address.',
-      sameVersion: 'Same version', hostHas: 'You need Multiplayer {v}',
-      joiningHost: 'Joining {host}', stepAsk: 'Asking the host', stepSave: 'Getting the save', stepLoad: 'Loading the world',
-      rejoining: 'Lost the connection. Joining again...', cancel: 'Cancel',
-      joinedTitle: 'You\'re in {host}\'s world', joinedText: 'The host keeps your character for next time.', leave: 'Leave game',
-      you: 'You', host: 'Host', playing: 'Playing', joiningPart: 'Joining {p}%',
-      kick: 'Kick', kickSure: 'Kick?',
-      modsSame: 'Same mods', modsDiff: '{n} mods differ', modsDiff1: '1 mod differs',
-      onlyMine: 'Only you have', onlyTheirs: 'Only they have', versions: 'Different versions', none: 'None',
-      players: '{n} players', nobody: 'Nobody here yet', nobodySub: 'Host or join a game to play together.',
-      onlyHost: 'Only the host can open friends\' bags, in their own world.',
-      noFriends: 'No friend has played in this world yet', noFriendsSub: 'When friends join and leave, their bags show up here.',
-      online: 'Online', away: 'Away', saved: 'Saved', items: '{n} items',
-      sendTo: 'Send to', takeAll: 'Take all', take: 'Take',
-      pickFriend: 'Pick a friend to see their bag.', emptyBag: 'Their bag is empty.',
-      noteOnline: 'They see what you took right away.', noteAway: 'They see a list of what you took the next time they join.',
-      skinAsk: 'Pick how your character looks. You can change it here any time.',
-      skinDefault: 'Default', skinDefaultSub: 'Your own character',
-    },
-    zh: {
-      brand: '多人联机', brandSub: '一起玩',
-      tabHost: '开主机', tabJoin: '加入', tabPlayers: '玩家', tabBags: '背包', tabSkin: '外观',
-      subHost: '让朋友进入你的世界。', subJoin: '进入朋友的世界。', subPlayers: '这局游戏里的所有人。', subBags: '从朋友的背包里取回物品。',
-      subSkin: '你开主机或在朋友的世界里玩时，所有人看到的你的角色样子。',
-      alone: '未连接', aloneSub: '开主机或加入，一起玩',
-      hosting: '正在开主机', hostingSub: '{n}/{m} 位朋友',
-      joining: '加入中', joined: '联机中', joinedSub: '在 {host} 的世界',
-      hotkey: '快捷键', noHotkey: '未设置快捷键', close: '关闭',
-      heroTitle: '用这个世界开主机', heroText: '朋友加入你的游戏，操控自己的角色。存档仍然归你。',
-      startHosting: '开主机', settings: '开始之前',
-      port: '端口', portHint: '家以外的朋友需要你在路由器上转发这个端口。Steam 好友不需要。',
-      badPort: '请填写 1024 到 65535 之间的端口。',
-      password: '密码', passwordPh: '无密码', passwordHint: '留空则任何知道地址的人都能加入。',
-      seats: '最多 {m} 位朋友', seatsHint: '可在模组设置中修改。',
-      share: '分享你的地址', lan: '局域网', internet: '外网',
-      noLan: '未找到网络地址',
-      showInternet: '显示外网地址', internetNote: '通过 api.ipify.org 查询。你点之前不会显示，直播时不会意外露出。',
-      looking: '查询中...', tryAgain: '重试',
-      copy: '复制', copied: '已复制',
-      steamOn: 'Steam 好友能在「加入」页看到你，也可以在你的 Steam 资料上点「加入游戏」。',
-      steamOff: 'Steam 未运行，朋友只能通过地址加入。',
-      invite: '邀请好友', friends: '朋友', friendsIn: '位朋友在你的世界',
-      stopHosting: '停止开主机', sure: '再点一次确认',
-      inOther: '你正在别人的游戏中。离开后才能用自己的游戏开主机。',
-      hostingNow: '你正在开主机。停止开主机后才能加入别人。',
-      byAddress: '通过地址加入', yourName: '你的名字', namePh: 'Steam 或电脑用户名',
-      address: '主机地址', paste: '粘贴', joinPassword: '密码', joinPasswordPh: '主机设置了密码才需要',
-      join: '加入', needAddress: '请先填写主机地址，例如 192.168.1.20:27960。',
-      recent: '最近加入', forget: '移除',
-      steamHosts: '正在开主机的 Steam 好友', listening: '正在寻找开主机的好友...', listeningSub: '好友开主机几秒后会出现在这里。',
-      noSteam: 'Steam 未运行。你仍然可以通过地址加入。',
-      sameVersion: '版本相同', hostHas: '你需要多人联机 {v}',
-      joiningHost: '正在加入 {host}', stepAsk: '请求主机', stepSave: '接收存档', stepLoad: '载入世界',
-      rejoining: '与主机断开，正在重新加入...', cancel: '取消',
-      joinedTitle: '你在 {host} 的世界中', joinedText: '主机会为你保留角色，下次接着玩。', leave: '离开游戏',
-      you: '你', host: '主机', playing: '游戏中', joiningPart: '加入中 {p}%',
-      kick: '踢出', kickSure: '确定？',
-      modsSame: '模组相同', modsDiff: '{n} 处模组不同', modsDiff1: '1 处模组不同',
-      onlyMine: '只有你有', onlyTheirs: '只有对方有', versions: '版本不同', none: '无',
-      players: '{n} 名玩家', nobody: '还没有人', nobodySub: '开主机或加入游戏后就能一起玩。',
-      onlyHost: '只有主机能在自己的世界里打开朋友的背包。',
-      noFriends: '还没有朋友在这个世界玩过', noFriendsSub: '朋友加入并离开后，他们的背包会出现在这里。',
-      online: '在线', away: '离开', saved: '已保存', items: '{n} 件物品',
-      sendTo: '放到', takeAll: '全部取出', take: '取出',
-      pickFriend: '选择一位朋友查看背包。', emptyBag: '背包是空的。',
-      noteOnline: '对方会立刻看到你取走了什么。', noteAway: '对方下次加入时会看到你取走的物品清单。',
-      skinAsk: '选择你的角色外观。之后随时可以在这里更改。',
-      skinDefault: '默认', skinDefaultSub: '你自己的角色',
-    },
-  };
-
   // ---------- icons ----------
   const svg = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
   const ICON = {
@@ -514,14 +410,17 @@ button { font: inherit; }
   // Fields the plugin keeps: sent when the box is left or Enter is pressed, and after a short pause in typing.
   const KEPT = { name: 'name', password: 'password', port: 'port' };
 
-  const t = (key, vars) => {
-    const words = TEXT[state.view && state.view.lang === 'zh' ? 'zh' : 'en'];
-    let text = words[key] != null ? words[key] : TEXT.en[key] || key;
+  // ---------- words ----------
+  // The plugin sends the words in the game's language (Core/PageTexts.cs) before it draws the window, and the page
+  // reads them by name. A missing word shows its name, so a gap is easy to spot.
+  const words = () => window.__slmultiplayerWords || {};
+  const fill = (text, args) => String(text).replace(/\{(\d+)\}/g, (slot, i) => (i < args.length ? String(args[i]) : slot));
 
-    if (vars) Object.keys(vars).forEach((k) => { text = text.split('{' + k + '}').join(String(vars[k])); });
+  // A word by name, with {0}, {1}... filled from the rest of the arguments.
+  const t = (name, ...args) => fill(Object.prototype.hasOwnProperty.call(words(), name) ? words()[name] : name, args);
 
-    return text;
-  };
+  // A line that changes with a count, such as "1 friend" and "2 friends". The count is {0}, the rest {1} and on.
+  const counted = (name, count, ...more) => window.ExiledText.countNamed(words(), name, count, ...more);
 
   const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c]));
 
@@ -558,9 +457,9 @@ ${status(view)}
     const hostName = hostOf(view);
     const lines = {
       alone: [t('alone'), t('aloneSub')],
-      hosting: [t('hosting'), t('hostingSub', { n: view.host.friends, m: view.host.most })],
+      hosting: [t('hosting'), counted('hostingSub', view.host.most, view.host.friends)],
       joining: [t('joining'), view.join.progress ? view.join.progress.host : ''],
-      joined: [t('joined'), t('joinedSub', { host: hostName })],
+      joined: [t('joined'), t('joinedSub', hostName)],
     }[view.role] || [view.role, ''];
     const isLive = view.role !== 'alone';
 
@@ -610,7 +509,7 @@ ${status(view)}
     </section>
     <section class="card">
       <h3>${ICON.players}${esc(t('friends'))}</h3>
-      <div class="seat-note"><b>${esc(t('seats', { m: panel.most }))}</b></div>
+      <div class="seat-note"><b>${esc(counted('seats', panel.most))}</b></div>
       <p class="hint">${esc(t('seatsHint'))}</p>
     </section>
   </div>
@@ -718,14 +617,14 @@ ${status(view)}
 
     return `<div class="hosts">${panel.steamHosts.map((h) => `<div class="host-card" data-mk="sh-${esc(h.id)}">
   ${avatar(h.id, h.name)}
-  <div class="grow"><b>${esc(h.name)}</b><span class="ver ${h.sameVersion ? 'ok' : 'bad'}">${esc(h.sameVersion ? t('sameVersion') : t('hostHas', { v: h.version }))}</span></div>
+  <div class="grow"><b>${esc(h.name)}</b><span class="ver ${h.sameVersion ? 'ok' : 'bad'}">${esc(h.sameVersion ? t('sameVersion') : t('hostHas', h.version))}</span></div>
   <button class="btn primary" data-act="joinsteam" data-id="${esc(h.id)}"${h.sameVersion ? '' : ' disabled'}>${esc(t('join'))}</button>
 </div>`).join('')}</div>`;
   }
 
   function joining(progress) {
     if (progress.step === 'rejoining') {
-      return `<div class="connect"><div class="beacon blue"><i></i><i></i><i></i><span>${ICON.join}</span></div><h2>${esc(t('joiningHost', { host: progress.host }))}</h2><div class="again"><i class="spin"></i>${esc(t('rejoining'))}</div><button class="btn ghost" data-act="leave">${esc(t('cancel'))}</button></div>`;
+      return `<div class="connect"><div class="beacon blue"><i></i><i></i><i></i><span>${ICON.join}</span></div><h2>${esc(t('joiningHost', progress.host))}</h2><div class="again"><i class="spin"></i>${esc(t('rejoining'))}</div><button class="btn ghost" data-act="leave">${esc(t('cancel'))}</button></div>`;
     }
 
     const order = ['asking', 'receiving', 'loading'];
@@ -739,13 +638,13 @@ ${status(view)}
     }).join('');
     const filled = now <= 0 ? 4 : now === 1 ? 8 + part * 0.8 : 92;
 
-    return `<div class="connect"><div class="beacon blue"><i></i><i></i><i></i><span>${ICON.join}</span></div><h2>${esc(t('joiningHost', { host: progress.host }))}</h2><ol class="steps">${steps}</ol><div class="bar"><i style="width:${filled.toFixed(1)}%"></i></div><button class="btn ghost" data-act="leave">${esc(t('cancel'))}</button></div>`;
+    return `<div class="connect"><div class="beacon blue"><i></i><i></i><i></i><span>${ICON.join}</span></div><h2>${esc(t('joiningHost', progress.host))}</h2><ol class="steps">${steps}</ol><div class="bar"><i style="width:${filled.toFixed(1)}%"></i></div><button class="btn ghost" data-act="leave">${esc(t('cancel'))}</button></div>`;
   }
 
   function joinedNow(view) {
     const name = hostOf(view);
 
-    return `<section class="card joined">${avatar(hostIdOf(view), name)}<div class="grow"><b>${esc(t('joinedTitle', { host: name }))}</b><span>${esc(t('joinedText'))}</span></div>${armedButton('leave', 'btn danger', ICON.leave, t('leave'))}</section>`;
+    return `<section class="card joined">${avatar(hostIdOf(view), name)}<div class="grow"><b>${esc(t('joinedTitle', name))}</b><span>${esc(t('joinedText'))}</span></div>${armedButton('leave', 'btn danger', ICON.leave, t('leave'))}</section>`;
   }
 
   // ---------- players ----------
@@ -764,7 +663,7 @@ ${status(view)}
     const where = badges || place ? `<div class="p-where">${badges}${place}</div>` : '';
     const stateCell = isPlaying
       ? `<span class="live"><i></i>${esc(t('playing'))}</span>`
-      : `<div class="p-join"><span>${esc(t('joiningPart', { p: Math.round(p.part * 100) }))}</span><div class="bar"><i style="width:${(p.part * 100).toFixed(1)}%"></i></div></div>`;
+      : `<div class="p-join"><span>${esc(t('joiningPart', Math.round(p.part * 100)))}</span><div class="bar"><i style="width:${(p.part * 100).toFixed(1)}%"></i></div></div>`;
     const ping = p.ping == null ? '' : `${signal(p.ping)}<span>${p.ping} ms</span>`;
     const kick = canKick && !p.isMe && !p.isHost ? armedButton('kick-' + p.id, 'btn danger sm', ICON.x, t('kick'), { id: p.id }, t('kickSure')) : '';
     const isOpen = !!state.modsOpen[p.id];
@@ -786,7 +685,7 @@ ${status(view)}
 
     if (!count) return `<span class="pill same">${ICON.check}${esc(t('modsSame'))}</span>`;
 
-    return `<button class="pill diff${isOpen ? ' open' : ''}" data-act="mods" data-id="${esc(p.id)}">${ICON.layers}${esc(count === 1 ? t('modsDiff1') : t('modsDiff', { n: count }))}</button>`;
+    return `<button class="pill diff${isOpen ? ' open' : ''}" data-act="mods" data-id="${esc(p.id)}">${ICON.layers}${esc(counted('modsDiff', count))}</button>`;
   }
 
   function modsDetail(mods) {
@@ -887,12 +786,12 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
   }
 
   function initials(name) {
-    const words = String(name || '?').trim().split(/\s+/).filter(Boolean);
+    const parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
 
-    if (!words.length) return '?';
-    if (/[　-鿿]/.test(words[0][0])) return words[0][0];
+    if (!parts.length) return '?';
+    if (/[\u3000-\u9fff]/.test(parts[0][0])) return parts[0][0];
 
-    return (words[0][0] + (words.length > 1 ? words[1][0] : '')).toUpperCase();
+    return (parts[0][0] + (parts.length > 1 ? parts[1][0] : '')).toUpperCase();
   }
 
   function hue(name) {

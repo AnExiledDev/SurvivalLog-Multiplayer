@@ -419,7 +419,7 @@ internal sealed class FriendGame : IFriendGame
         }
 
         _isLoading = false;
-        _tell(Text.T("Couldn't open the host's save", "无法打开主机的存档"), problem);
+        _tell(Text.Say(Texts.Ended.CouldntOpenSave), problem);
         _log($"Couldn't open the host's save: {problem}");
         _session?.Quit();
     }
@@ -477,7 +477,7 @@ internal sealed class FriendGame : IFriendGame
         if (Game.WorldPointer != _world || Game.World is not { } world || world._AgentManager is not { } agents)
         {
             _log("The host's world was closed here");
-            _tell(Text.T("Left the host's game", "已离开主机的游戏"), Text.T("Your game left the host's world.", "你的游戏离开了主机的世界。"));
+            _tell(Text.Say(Texts.Ended.LeftTitle), Text.Say(Texts.Ended.LeftWorld));
             session.Quit();
             return;
         }
@@ -769,7 +769,7 @@ internal sealed class FriendGame : IFriendGame
         _log($"Playing as character {local} (the host's {body})");
 
         if (!Game.ShowScreensFor(local)) _log("Can't point the screens at this player's character, so the bag button may open the host's bag");
-        _tell(Text.T("Joined", "已加入"), Text.T("You are in the host's game.", "你已进入主机的游戏。"));
+        _tell(Text.Say(Texts.Join.Joined), Text.Say(Texts.Join.InHostsGame));
     }
 
     /// <summary>Shows the time and weather the host sent, and the friend's needs.</summary>
@@ -869,7 +869,7 @@ internal sealed class FriendGame : IFriendGame
         DailyLogClose.SendAction();
         DayTips.SendAction(shown.Day);
 
-        if (shown.SurvivalPlans.Count > 0) _tell(Text.T("The host is picking a plan", "主机正在选择生存规划"), Text.T("The new day starts once they pick one.", "主机选好后，新的一天就开始了。"));
+        if (shown.SurvivalPlans.Count > 0) _tell(Text.Say(Texts.Friend.HostPickingPlan), Text.Say(Texts.Friend.DayStartsAfterPlan));
     }
 
     /// <summary>Other mods' messages from the host, held while the save loaded so none is lost.</summary>
@@ -898,26 +898,26 @@ internal sealed class FriendGame : IFriendGame
         switch (kind)
         {
             case NoticeKind.ScreenNotShared:
-                TellSometimes(Text.T("This screen isn't shared yet", "这个界面还不能共享"),
-                    Text.T("Screens like the oven's only open for the host for now, so your character moved on to the next thing.", "烤箱这类界面目前只会在主机上打开，所以你的角色接着做下一件事。"));
+                TellSometimes(Text.Say(Texts.Friend.ScreenNotShared),
+                    Text.Say(Texts.Friend.ScreenNotSharedWhy));
                 break;
 
             case NoticeKind.PopupNotShared:
-                TellSometimes(Text.T("A story popup was skipped", "跳过了一个剧情弹窗"), Text.T("Story popups don't work for friends yet.", "剧情弹窗暂时不支持朋友。"));
+                TellSometimes(Text.Say(Texts.Friend.StorySkipped), Text.Say(Texts.Friend.StorySkippedWhy));
                 break;
 
             case NoticeKind.WaitingForTurn:
-                TellSometimes(Text.T("Waiting for a turn", "等待轮到你"), Text.T("Someone else is using that, so your character will start once they're done.", "有人正在用它，等对方用完你的角色就会开始。"));
+                TellSometimes(Text.Say(Texts.Friend.WaitingForTurn), Text.Say(Texts.Friend.SomeoneUsingIt));
                 break;
 
             case NoticeKind.CharacterDied:
-                _tell(Text.T("Your character died", "你的角色死了"),
-                    Text.T("The game goes on for everyone else. Leave and join again to start with a new character.", "其他人的游戏会继续。退出后重新加入，就能用新角色开始。"));
+                _tell(Text.Say(Texts.Friend.Died),
+                    Text.Say(Texts.Friend.DiedWhy));
                 break;
 
             case NoticeKind.RunOver:
-                _tell(Text.T("The run is over", "本局已结束"),
-                    Text.T("The host's game ended the run, so the world stays still until the host leaves.", "主机的这一局结束了，主机离开前世界会一直停着。"));
+                _tell(Text.Say(Texts.Friend.RunOver),
+                    Text.Say(Texts.Friend.RunOverWhy));
                 break;
 
             default:
@@ -935,8 +935,8 @@ internal sealed class FriendGame : IFriendGame
 
         try
         {
-            TellSometimes(Text.T("That click didn't reach the host", "这次点击没有发到主机"),
-                Text.T("Try it again. If it keeps happening, the log says why.", "请再试一次。如果一直这样，日志里会写明原因。"));
+            TellSometimes(Text.Say(Texts.Friend.ClickLost),
+                Text.Say(Texts.Friend.ClickLostWhy));
         }
         catch (Exception ex)
         {
@@ -1435,8 +1435,8 @@ internal sealed class FriendGame : IFriendGame
             if (session.World.LastSpeed is { FriendsMayChange: false })
             {
                 game._log($"Didn't ask the host for speed {__0}: the host doesn't let friends change the speed");
-                game.TellSometimes(Text.T("Only the host can change the speed", "只有主机可以调整速度"),
-                    Text.T("The host turned this off in Multiplayer's settings.", "主机在多人联机的设置里关掉了这个选项。"));
+                game.TellSometimes(Text.Say(Texts.Friend.HostOnlySpeed),
+                    Text.Say(Texts.Friend.HostOnlySpeedWhy));
             }
             else
             {
@@ -1570,7 +1570,7 @@ internal sealed class FriendGame : IFriendGame
         try
         {
             __result = __1;
-            game.TellSometimes(Text.T("Only the host can close the Daily Log", "只有主机可以关闭每日记录"), Text.T("It closes here when the host closes it.", "主机关闭后，你这边也会关闭。"));
+            game.TellSometimes(Text.Say(Texts.Friend.HostOnlyDailyLog), Text.Say(Texts.Friend.HostOnlyDailyLogWhy));
 
             return false;
         }

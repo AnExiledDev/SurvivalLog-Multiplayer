@@ -13,7 +13,6 @@ public class WindowViewEscapingTests
     private static string Json(string name) => new WindowView(
         WindowTab.Players,
         WindowRole.Hosting,
-        IsChinese: false,
         Hotkey: "None",
         new HostPanel(true, null, 27960, new[] { "192.168.1.20:27960" }, new PublicAddress.Hidden(), name, HasSteam: true, Friends: 1, MostFriends: 3),
         new JoinPanel("", name, new RecentHost[0], HasSteam: true, new SteamHostRow[0], null, null),
@@ -22,7 +21,7 @@ public class WindowViewEscapingTests
             new PlayerRow(76561198000000001, name, IsHost: false, IsMe: false, PingMs: 48, "Home", PlayerState.Playing, 1, null, null),
         },
         null,
-        SkinPanel.For("Ask", false)).ToJson();
+        SkinPanel.For("Ask", look => look.Name.En)).ToJson();
 
     [Fact]
     public void A_players_name_cant_close_the_pages_script_tag()

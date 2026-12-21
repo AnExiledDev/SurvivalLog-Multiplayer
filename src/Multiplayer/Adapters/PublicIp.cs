@@ -58,6 +58,6 @@ internal sealed class PublicIp
 
         _log($"Couldn't look up the internet address: {why}");
 
-        return new PublicAddress.Failed(Text.T("Couldn't reach api.ipify.org", "无法连接 api.ipify.org"));
+        return new PublicAddress.Failed(Text.Say(Texts.Window.NoPublicIp));
     }
 }

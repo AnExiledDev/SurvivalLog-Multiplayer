@@ -11,7 +11,6 @@ public class WindowViewTests
     private static WindowView View(PublicAddress? address = null, BagsPanel? bags = null, string skin = "Ask", bool isChinese = false) => new(
         WindowTab.Players,
         WindowRole.Hosting,
-        isChinese,
         Hotkey: "None",
         new HostPanel(true, null, 27960, new[] { "192.168.1.20:27960" }, address ?? new PublicAddress.Hidden(), "pw \"quoted\"", HasSteam: true, Friends: 1, MostFriends: 3),
         new JoinPanel("", "Ann", new RecentHost[0], HasSteam: true, new SteamHostRow[0], null, null),
@@ -20,7 +19,7 @@ public class WindowViewTests
             new PlayerRow(SteamFriend, "Bo", IsHost: false, IsMe: false, PingMs: 48, "Home", PlayerState.Playing, 1, null, null),
         },
         bags,
-        SkinPanel.For(skin, isChinese));
+        SkinPanel.For(skin, look => look.Name.Pick(isChinese)));
 
     [Fact]
     public void A_Steam_id_reaches_the_page_exactly()
@@ -99,7 +98,7 @@ public class WindowViewTests
         var veteran = chinese.RootElement.GetProperty("skin").GetProperty("options").EnumerateArray().Single(option => option.GetProperty("id").GetInt32() == 1004);
 
         Assert.Equal(Skins.All.Select(s => s.Row), options.Select(option => option.GetProperty("id").GetInt32()));
-        Assert.Equal(Skins.All.Select(s => s.English), options.Select(option => option.GetProperty("name").GetString()));
+        Assert.Equal(Skins.All.Select(s => s.Name.En), options.Select(option => option.GetProperty("name").GetString()));
         Assert.Equal("退伍军人", veteran.GetProperty("name").GetString());
     }
 
@@ -130,7 +129,7 @@ public class WindowViewTests
         var skin = WindowView.Part<SkinPanel>(failures, "show the skin panel", () => throw new InvalidOperationException("no skins"), SkinPanel.Empty);
         var players = WindowView.Part<IReadOnlyList<PlayerRow>>(failures, "show the players", () => new[] { new PlayerRow(SteamFriend, "Bo", false, false, 48, "Home", PlayerState.Playing, 1, null, null) }, Array.Empty<PlayerRow>());
 
-        var view = new WindowView(WindowTab.Host, WindowRole.Hosting, false, "", host, join, players, null, skin);
+        var view = new WindowView(WindowTab.Host, WindowRole.Hosting, "", host, join, players, null, skin);
 
         using var json = JsonDocument.Parse(view.ToJson());
 

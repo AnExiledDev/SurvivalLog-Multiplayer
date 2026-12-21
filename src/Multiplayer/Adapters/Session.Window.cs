@@ -33,15 +33,13 @@ internal sealed partial class Session
         var hasSteam = _steam.Link(now) != null;
         var hotkey = _window.Key == KeyCode.None ? "" : _window.Key.ToString();
 
-        var isChinese = GameLanguage.IsChinese();
-
         var host = WindowView.Part(_windowFailures, "show the host panel", () => HostPanel(hasSteam), Core.HostPanel.Empty);
         var join = WindowView.Part(_windowFailures, "show the join panel", () => JoinPanel(hasSteam), Core.JoinPanel.Empty);
         var players = WindowView.Part<IReadOnlyList<PlayerRow>>(_windowFailures, "show the players", Players, Array.Empty<PlayerRow>());
         var bags = WindowView.Part<BagsPanel?>(_windowFailures, "show friends' bags", Bags, null);
-        var skin = WindowView.Part(_windowFailures, "show the skin panel", () => SkinPanel.For(_settings.Skin.Value, isChinese), SkinPanel.Empty);
+        var skin = WindowView.Part(_windowFailures, "show the skin panel", () => SkinPanel.For(_settings.Skin.Value, ShownNames.SkinName), SkinPanel.Empty);
 
-        return new WindowView(tab, Role, isChinese, hotkey, host, join, players, bags, skin);
+        return new WindowView(tab, Role, hotkey, host, join, players, bags, skin);
     }
 
     public string? Avatar(ulong player) => _steam.Avatar(player, Clock.Now);
@@ -113,14 +111,14 @@ internal sealed partial class Session
     {
         if (port < HostAddress.LeastPort || port > HostAddress.MostPort)
         {
-            _window.Notice(Text.T($"Pick a port from {HostAddress.LeastPort} to {HostAddress.MostPort}.", $"请选择 {HostAddress.LeastPort} 到 {HostAddress.MostPort} 之间的端口。"), isError: true);
+            _window.Notice(Text.Say(Texts.Window.PortRange, HostAddress.LeastPort, HostAddress.MostPort), isError: true);
             return;
         }
 
         _settings.Port.Value = port;
 
         // Moving the port would drop every friend on the local network, so a running game keeps the one it opened.
-        if (_hosted != null) _window.Notice(Text.T("The new port is used the next time you host.", "新端口会在下次开主机时使用。"));
+        if (_hosted != null) _window.Notice(Text.Say(Texts.Window.PortNextTime));
     }
 
     private void JoinAddress(string text, string password, double now)
@@ -129,7 +127,7 @@ internal sealed partial class Session
         {
             var typed = text.Trim();
 
-            _window.Notice(Text.T($"\"{typed}\" isn't an address. Type it like 192.168.1.20:{_settings.Port.Value}.", $"「{typed}」不是地址。请按 192.168.1.20:{_settings.Port.Value} 这样的格式输入。"), isError: true);
+            _window.Notice(Text.Say(Texts.Window.NotAnAddress, typed, _settings.Port.Value), isError: true);
             return;
         }
 
@@ -154,13 +152,13 @@ internal sealed partial class Session
     {
         if (_hosted is not { IsOverSteam: true })
         {
-            _window.Notice(Text.T("Invites only work while you host with Steam running. Start hosting again with Steam open.", "只有在 Steam 运行时开主机才能发邀请。请打开 Steam 后重新开主机。"), isError: true);
+            _window.Notice(Text.Say(Texts.Window.InvitesNeedSteam), isError: true);
             return;
         }
 
         if (_steam.Link(now) is not { CanInvite: true } link)
         {
-            _window.Notice(Text.T("Turn on the Steam overlay to invite friends.", "请打开 Steam 游戏内界面才能邀请好友。"), isError: true);
+            _window.Notice(Text.Say(Texts.Window.NeedOverlay), isError: true);
             return;
         }
 
@@ -175,13 +173,13 @@ internal sealed partial class Session
 
         if (name == null || !hosted.Session.Kick(player))
         {
-            _window.Notice(Text.T("They already left.", "对方已经离开了。"));
+            _window.Notice(Text.Say(Texts.Window.AlreadyLeft));
             return;
         }
 
         // The notice says it, so there is no "left" message on top.
         _toldFriends.Remove(player);
-        _window.Notice(Text.T($"{name} was kicked.", $"{name} 已被踢出。"));
+        _window.Notice(Text.Say(Texts.Window.Kicked, name));
     }
 
     /// <summary>Moves items out of the open bag, and tells the friend: now if they are playing, else on their next join.</summary>
@@ -191,7 +189,7 @@ internal sealed partial class Session
 
         if (_hosted?.Session.Friends.FirstOrDefault(friend => friend.Name == name) is { HasSave: false })
         {
-            _window.Notice(Text.T("Wait until they've finished joining.", "请等对方加入完成。"), isError: true);
+            _window.Notice(Text.Say(Texts.Window.StillJoining), isError: true);
             return;
         }
 
@@ -200,7 +198,7 @@ internal sealed partial class Session
         if (result.Taken.Count > 0) TellTaken(name, result);
 
         if (result.Problem != null) _window.Notice(result.Problem, isError: true);
-        else if (result.Taken.Count > 0) _window.Notice(Text.T($"Took {ShownNames.Items(result.Taken)}.", $"已拿走 {ShownNames.Items(result.Taken)}。"));
+        else if (result.Taken.Count > 0) _window.Notice(Text.Say(Texts.Bags.Took, ShownNames.Items(result.Taken)));
     }
 
     /// <summary>

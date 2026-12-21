@@ -85,7 +85,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 [list]
 [*]Survival Log 1.2.24510. A game update can break it until the mod is updated.[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]. Install it first.[/*]
-[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.25.0 or newer. Multiplayer does not load without it.[/*]
+[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.37.0 or newer. Multiplayer does not load without it.[/*]
 [/list]
 
 [size=5]Installation[/size]
@@ -136,8 +136,8 @@ Open source under MIT. The icons on the plates over each player are from Microso
 
 [b]开主机：[/b]
 [list=1]
-[*]载入一局游戏，打开多人联机窗口，在「开主机」页点「开主机」按钮。[/*]
-[*]「开主机」页会显示朋友加入用的地址。点地址旁边的「复制」，发给你的朋友。同一个家庭网络里的朋友用局域网地址。别处的朋友用你的外网地址，你还需要在路由器上转发端口。你点「显示外网地址」之前，外网地址不会显示，直播时不会意外露出。[/*]
+[*]载入一局游戏，打开多人联机窗口，在「主机」页点「开主机」按钮。[/*]
+[*]「主机」页会显示朋友加入用的地址。点地址旁边的「复制」，发给你的朋友。同一个家庭网络里的朋友用局域网地址。别处的朋友用你的外网地址，你还需要在路由器上转发端口。你点「显示外网地址」之前，外网地址不会显示，直播时不会意外露出。[/*]
 [*]Steam 运行时，Steam 好友不需要地址和端口。你会出现在他们的「加入」页里，他们也可以在你的 Steam 资料上点「加入游戏」，点「邀请好友」可以给他们发 Steam 邀请。[/*]
 [*]设置一个「密码」，不知道密码的人就进不来。[/*]
 [*]结束时点「停止开主机」，再点一次确认。[/*]
@@ -210,7 +210,7 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [list]
 [*]《Survival Log》1.2.24510。游戏更新后，在模组更新之前可能无法使用。[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]，请先安装它。[/*]
-[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.25.0 或更新版本。没有它本模组不会加载。[/*]
+[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.37.0 或更新版本。没有它本模组不会加载。[/*]
 [/list]
 
 [size=5]安装[/size]

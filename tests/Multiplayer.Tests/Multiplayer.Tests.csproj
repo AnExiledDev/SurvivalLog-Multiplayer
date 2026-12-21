@@ -9,18 +9,29 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!-- Exiled's Toolkit's source folder, the one its built DLL sits two folders under (bin\Release). -->
+    <ToolkitSrc>$([System.IO.Path]::GetDirectoryName($([System.IO.Path]::GetDirectoryName($([System.IO.Path]::GetDirectoryName('$(ToolkitDll)'))))))</ToolkitSrc>
+  </PropertyGroup>
+
   <!-- The pure core is compiled straight in, so the tests need none of the game or BepInEx assemblies. -->
   <ItemGroup>
     <Compile Include="..\..\src\Multiplayer\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+    <Compile Include="$(ToolkitSrc)\Core\JsText.cs" Link="Toolkit\JsText.cs" />
+    <Compile Include="$(ToolkitSrc)\Core\Phrase.cs" Link="Toolkit\Phrase.cs" />
+    <Compile Include="$(ToolkitSrc)\Core\TextsCheck.cs" Link="Toolkit\TextsCheck.cs" />
+    <Compile Include="$(ToolkitSrc)\Core\JoinTexts.cs" Link="Toolkit\JoinTexts.cs" />
+    <Compile Include="$(ToolkitSrc)\Core\PageWords.cs" Link="Toolkit\PageWords.cs" />
     <!-- The local network link uses plain sockets and no game code, so it is tested over real loopback connections. -->
     <Compile Include="..\..\src\Multiplayer\Adapters\Lan.cs" Link="Adapters\Lan.cs" />
     <!-- The runtime calls are only declared here, never called, so their argument widths can be checked against Il2CppInterop's. -->
     <Compile Include="..\..\src\Multiplayer\Adapters\Il2CppApi.cs" Link="Adapters\Il2CppApi.cs" />
   </ItemGroup>
 
-  <!-- The window's page as the plugin ships it, run in Jint on a fake game page. -->
+  <!-- The window's page as the plugin ships it, run in Jint on a fake game page with the Toolkit's text helpers. -->
   <ItemGroup>
     <EmbeddedResource Include="..\..\src\Multiplayer\page.js" LogicalName="Multiplayer.page.js" Link="web\page.js" />
+    <EmbeddedResource Include="$(ToolkitSrc)\text.js" LogicalName="Multiplayer.Tests.text.js" Link="web\text.js" />
     <EmbeddedResource Include="PageFake.js" LogicalName="Multiplayer.Tests.PageFake.js" />
   </ItemGroup>
 

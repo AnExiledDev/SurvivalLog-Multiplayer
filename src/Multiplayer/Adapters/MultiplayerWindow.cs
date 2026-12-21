@@ -53,7 +53,12 @@ internal sealed class MultiplayerWindow
     {
         _owner = owner;
         _log = log;
-        _page = new WebPage(typeof(Plugin).Assembly, "Multiplayer.page.js", "window.__slmultiplayer", WindowCommand.Prefix + "noscript", log) { Name = "window" };
+        _page = new WebPage(typeof(Plugin).Assembly, "Multiplayer.page.js", "window.__slmultiplayer", WindowCommand.Prefix + "noscript", log)
+        {
+            Name = "window",
+            Words = PageTexts.Words.Script,
+            ToolkitScripts = new[] { WebPage.Text },
+        };
     }
 
     public KeyCode Key { get; set; } = KeyCode.None;
@@ -78,7 +83,7 @@ internal sealed class MultiplayerWindow
             catch (Exception ex)
             {
                 _log($"The window's \"{message}\" failed: {ex}");
-                Notice(Text.T("That didn't work. multiplayer.log in the BepInEx folder says why.", "操作失败。BepInEx 文件夹里的 multiplayer.log 写明了原因。"), isError: true);
+                Notice(Text.Say(Texts.Window.DidntWork), isError: true);
             }
         }
 

@@ -1058,8 +1058,8 @@ internal sealed class HostGame : IHostGame
             return;
         }
 
-        _tell(Text.T("Waiting for a turn", "等待轮到你"),
-            Text.T("A friend is using that, so your character will start once they're done.", "朋友正在用它，等朋友用完你的角色就会开始。"));
+        _tell(Text.Say(Texts.Friend.WaitingForTurn),
+            Text.Say(Texts.Host.FriendUsingIt));
     }
 
     // ---- Hooks ----

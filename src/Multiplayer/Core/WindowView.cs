@@ -131,11 +131,12 @@ public sealed record SkinPanel(int Chosen, bool IsAsking, IReadOnlyList<SkinOpti
     /// <summary>What the Skin tab shows when reading it failed.</summary>
     public static SkinPanel Empty { get; } = new(Skins.Normal, false, Array.Empty<SkinOption>());
 
-    public static SkinPanel For(string setting, bool isChinese)
+    /// <param name="nameOf">A look's name in the player's language.</param>
+    public static SkinPanel For(string setting, Func<Skin, string> nameOf)
     {
         var options = new List<SkinOption>(Skins.All.Count);
 
-        foreach (var skin in Skins.All) options.Add(new SkinOption(skin.Row, isChinese ? skin.Chinese : skin.English));
+        foreach (var skin in Skins.All) options.Add(new SkinOption(skin.Row, nameOf(skin)));
 
         return new SkinPanel(Skins.FromSetting(setting), Skins.IsAsking(setting), options);
     }
@@ -145,7 +146,6 @@ public sealed record SkinPanel(int Chosen, bool IsAsking, IReadOnlyList<SkinOpti
 public sealed record WindowView(
     WindowTab Tab,
     WindowRole Role,
-    bool IsChinese,
     string Hotkey,
     HostPanel Host,
     JoinPanel Join,
@@ -181,7 +181,6 @@ public sealed record WindowView(
             json.WriteStartObject();
             json.WriteString("tab", WindowCommand.TabName(Tab));
             json.WriteString("role", Name(Role));
-            json.WriteString("lang", IsChinese ? "zh" : "en");
             json.WriteString("hotkey", Hotkey);
             WriteHost(json, Host);
             WriteJoin(json, Join);

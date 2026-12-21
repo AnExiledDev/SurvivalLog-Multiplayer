@@ -67,10 +67,28 @@ public class PageTests
         Assert.Contains(Sent + "password|my%20pass", page.Sends());
     }
 
+    [Fact]
+    public void The_page_shows_the_words_it_was_sent_in_the_game_s_language_with_the_counts_filled_in()
+    {
+        var english = new Page();
+        var chinese = new Page(isChinese: true);
+
+        english.Open(Hosting(password: "") with { Role = WindowRole.Alone });
+        english.Update(Hosting(password: ""));
+        chinese.Open(Hosting(password: "") with { Role = WindowRole.Alone });
+        chinese.Update(Hosting(password: ""));
+
+        Assert.Contains("Up to 3 friends", english.Text("drawn()"));
+        Assert.Contains("0 of 3 friends", english.Text("drawn()"));
+        Assert.Contains("Start hosting", english.Text("drawn()"));
+        Assert.Contains("最多 3 位朋友", chinese.Text("drawn()"));
+        Assert.Contains("0/3 位朋友", chinese.Text("drawn()"));
+        Assert.DoesNotContain("Start hosting", chinese.Text("drawn()"));
+    }
+
     private static WindowView Hosting(string password) => new(
         WindowTab.Host,
         WindowRole.Hosting,
-        IsChinese: false,
         Hotkey: "F7",
         new HostPanel(true, null, 27960, new[] { "192.168.1.20:27960" }, new PublicAddress.Hidden(), password, HasSteam: true, Friends: 0, MostFriends: 3),
         JoinPanel.Empty,
@@ -82,9 +100,11 @@ public class PageTests
     {
         private readonly Engine _engine = new();
 
-        public Page()
+        public Page(bool isChinese = false)
         {
             _engine.Execute(Resource("Multiplayer.Tests.PageFake.js"));
+            _engine.Execute(Resource("Multiplayer.Tests.text.js"));
+            _engine.Execute(PageTexts.Words.Script(isChinese));
             _engine.Execute(Resource("Multiplayer.page.js"));
         }
 

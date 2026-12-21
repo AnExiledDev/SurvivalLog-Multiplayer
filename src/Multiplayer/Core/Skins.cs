@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
+using ExiledToolkit.Kit;
 
 namespace Multiplayer.Core;
 
 /// <summary>
 /// One look a player can pick for their character: a row of the game's player table, the setting value that picks it,
-/// the model the game shows for that row, and its name in English and Chinese.
+/// the model the game shows for that row, and its name.
 /// </summary>
-public sealed record Skin(int Row, string Key, string Model, string English, string Chinese);
+public sealed record Skin(int Row, string Key, string Model, Phrase Name);
 
 /// <summary>The looks players can pick, and which look each character in this PC's world gets.</summary>
 public static class Skins
@@ -28,22 +29,22 @@ public static class Skins
     /// </summary>
     public static IReadOnlyList<Skin> All { get; } = new[]
     {
-        new Skin(1, "WageSlave", "Player/PF_WorkingBoy", "Wage Slave", "打工仔"),
-        new Skin(1002, "Student", "Player/PF_NeighborGirl", "Student", "大学生"),
-        new Skin(1003, "WarehouseManager", "Player/PF_WarehouseManager", "Warehouse Manager", "仓库管理员"),
-        new Skin(1004, "Veteran", "Player/PF_Veteran", "Veteran", "退伍军人"),
-        new Skin(26, "MiddleAgedCustomer", "Player/NPC1", "Middle-Aged Customer", "市场中年顾客"),
-        new Skin(12, "Neighbor", "Player/NPC2", "Neighbor", "邻居中年男性"),
-        new Skin(14, "SalesAssistant", "Player/NPC3", "Sales Assistant", "超市女售货员"),
-        new Skin(15, "Cashier", "Player/NPC4", "Cashier", "超市女促销员"),
-        new Skin(29, "HoardingMan", "Player/NPC5", "Hoarding Middle-Aged Man", "超市囤货中年男"),
-        new Skin(17, "Repairman", "Player/NPC6", "Repairman", "装修男工人"),
-        new Skin(18, "LittleGirl", "Player/NPC7", "Little Girl", "小女孩"),
-        new Skin(19, "Schoolboy", "Player/NPC8", "Schoolboy", "背书包的学生"),
-        new Skin(20, "YoungWoman", "Player/NPC9", "Young Woman", "年轻女顾客"),
-        new Skin(21, "YoungMan", "Player/NPC10", "Young Man", "年轻男顾客"),
-        new Skin(22, "PoliceOfficer", "Player/NPC11", "Police Officer", "警察"),
-        new Skin(33, "ReturnsCounterGirl", "Player/NPC12", "Returns Counter Girl", "回收专柜女店员"),
+        new Skin(1, "WageSlave", "Player/PF_WorkingBoy", Texts.Skins.WageSlave),
+        new Skin(1002, "Student", "Player/PF_NeighborGirl", Texts.Skins.Student),
+        new Skin(1003, "WarehouseManager", "Player/PF_WarehouseManager", Texts.Skins.WarehouseManager),
+        new Skin(1004, "Veteran", "Player/PF_Veteran", Texts.Skins.Veteran),
+        new Skin(26, "MiddleAgedCustomer", "Player/NPC1", Texts.Skins.MiddleAgedCustomer),
+        new Skin(12, "Neighbor", "Player/NPC2", Texts.Skins.Neighbor),
+        new Skin(14, "SalesAssistant", "Player/NPC3", Texts.Skins.SalesAssistant),
+        new Skin(15, "Cashier", "Player/NPC4", Texts.Skins.Cashier),
+        new Skin(29, "HoardingMan", "Player/NPC5", Texts.Skins.HoardingMan),
+        new Skin(17, "Repairman", "Player/NPC6", Texts.Skins.Repairman),
+        new Skin(18, "LittleGirl", "Player/NPC7", Texts.Skins.LittleGirl),
+        new Skin(19, "Schoolboy", "Player/NPC8", Texts.Skins.Schoolboy),
+        new Skin(20, "YoungWoman", "Player/NPC9", Texts.Skins.YoungWoman),
+        new Skin(21, "YoungMan", "Player/NPC10", Texts.Skins.YoungMan),
+        new Skin(22, "PoliceOfficer", "Player/NPC11", Texts.Skins.PoliceOfficer),
+        new Skin(33, "ReturnsCounterGirl", "Player/NPC12", Texts.Skins.ReturnsCounterGirl),
     };
 
     /// <summary>Every value the setting takes: Default, Ask, then one per look.</summary>
@@ -73,6 +74,22 @@ public static class Skins
 
     /// <summary>The setting value for a row. A row that isn't a look gives <see cref="DefaultKey"/>.</summary>
     public static string SettingFor(int row) => Of(row)?.Key ?? DefaultKey;
+
+    /// <summary>
+    /// A look's name from a translation pack's player table (<paramref name="shown"/>), or null when the pack has none
+    /// for it. <paramref name="english"/> is the game's English for the same row and <paramref name="name"/> the
+    /// look's English name here. The pack's name is used only when those two match: the game calls two of the looks
+    /// "Customer", and the pack's word for that would give both the same name. The player characters' names start with
+    /// "Player - ", so the part before the first dash is cut off for them.
+    /// </summary>
+    public static string? PackName(string? shown, string? english, string name)
+    {
+        if (string.IsNullOrWhiteSpace(shown) || english == null || shown == english) return null;
+
+        var hasPrefix = english.Contains(" - ", StringComparison.Ordinal);
+
+        return AfterPrefix(english, hasPrefix) == name ? AfterPrefix(shown, hasPrefix) : null;
+    }
 
     public static bool IsAsking(string value) => string.Equals(value, AskKey, StringComparison.OrdinalIgnoreCase);
 
@@ -115,6 +132,13 @@ public static class Skins
         if (myBody is { } body && mySkin != Normal && localOf(body) is { } mine) looks[mine] = mySkin;
 
         return looks;
+    }
+
+    private static string AfterPrefix(string text, bool hasPrefix)
+    {
+        var dash = text.IndexOf('-');
+
+        return hasPrefix && dash >= 0 ? text[(dash + 1)..].Trim() : text.Trim();
     }
 
     private static string[] MakeSettingValues()

@@ -136,7 +136,27 @@ public class SkinsTests
     {
         var folder = SourceFolder("src", "Multiplayer", "Skins");
 
-        Assert.All(Skins.All, skin => Assert.True(File.Exists(Path.Combine(folder, $"{skin.Row}.png")), $"no picture for {skin.English}"));
+        Assert.All(Skins.All, skin => Assert.True(File.Exists(Path.Combine(folder, $"{skin.Row}.png")), $"no picture for {skin.Name.En}"));
+    }
+
+    [Theory]
+    [InlineData("Игрок - Заведующий складом", "Player - Warehouse Manager", "Warehouse Manager", "Заведующий складом")]
+    [InlineData("학생", "Student", "Student", "학생")]
+    [InlineData("Продавщица-консультант", "Sales Assistant", "Sales Assistant", "Продавщица-консультант")]
+    [InlineData("중년-손님", "Middle-Aged Customer", "Middle-Aged Customer", "중년-손님")]
+    public void A_translation_pack_names_a_look_without_the_player_prefix(string shown, string english, string name, string expected)
+    {
+        Assert.Equal(expected, Skins.PackName(shown, english, name));
+    }
+
+    [Theory]
+    [InlineData("Student", "Student", "Student")]
+    [InlineData("", "Student", "Student")]
+    [InlineData("학생", null, "Student")]
+    [InlineData("손님", "Customer", "Young Woman")]
+    public void The_pack_s_name_is_skipped_when_the_pack_has_no_line_for_the_look_or_names_another_person(string shown, string? english, string name)
+    {
+        Assert.Null(Skins.PackName(shown, english, name));
     }
 
     private static Func<long, long?> Local(Dictionary<long, long> ids) => host => ids.TryGetValue(host, out var local) ? local : null;
@@ -168,16 +188,27 @@ public class SkinsGameBuildTests
 
         Assert.All(Skins.All, skin =>
         {
-            Assert.True(models.TryGetValue(skin.Row, out var model), $"no row {skin.Row} ({skin.English}) in Config_Player");
+            Assert.True(models.TryGetValue(skin.Row, out var model), $"no row {skin.Row} ({skin.Name.En}) in Config_Player");
             Assert.Equal(skin.Model, model);
         });
+    }
+
+    [Fact]
+    public void Every_look_but_the_two_customers_has_the_game_s_English_name_so_a_translation_pack_names_it()
+    {
+        using var english = JsonDocument.Parse(File.ReadAllText(DataDump("lang-en.json")));
+        var fromPack = Skins.All
+            .Where(skin => Skins.PackName("pack", english.RootElement.GetProperty($"Player_Name_{skin.Row}").GetString(), skin.Name.En) != null)
+            .Select(skin => skin.Row);
+
+        Assert.Equal(Skins.All.Select(skin => skin.Row).Except(new[] { 20, 21 }), fromPack);
     }
 
     private static Dictionary<int, string> PlayerModels()
     {
         var models = new Dictionary<int, string>();
 
-        foreach (var line in File.ReadLines(PlayerTable()))
+        foreach (var line in File.ReadLines(DataDump("Config_Player.jsonl")))
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
 
@@ -188,15 +219,15 @@ public class SkinsGameBuildTests
         return models;
     }
 
-    private static string PlayerTable()
+    private static string DataDump(string name)
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
         {
-            var file = Path.Combine(dir.FullName, "game-ref", "BepInEx", "data-dump", "Config_Player.jsonl");
+            var file = Path.Combine(dir.FullName, "game-ref", "BepInEx", "data-dump", name);
 
             if (File.Exists(file)) return file;
         }
 
-        throw new FileNotFoundException("no game-ref/BepInEx/data-dump/Config_Player.jsonl above the tests; run tools/refresh-game-ref.sh");
+        throw new FileNotFoundException($"no game-ref/BepInEx/data-dump/{name} above the tests; run tools/refresh-game-ref.sh");
     }
 }

@@ -55,7 +55,7 @@ internal sealed class BagAccess
     /// <summary>Moves one item from <paramref name="name"/>'s bag to <paramref name="target"/>.</summary>
     public BagTake Take(string name, BagItem item, long target)
     {
-        if (Game.World?._ItemManager is not { } items) return Missed(Text.T("Load a run first.", "请先载入一局游戏。"));
+        if (Game.World?._ItemManager is not { } items) return Missed(Text.Say(Texts.Bags.LoadRunFirst));
 
         return item switch
         {
@@ -68,7 +68,7 @@ internal sealed class BagAccess
     /// <summary>Moves everything in <paramref name="name"/>'s bag to <paramref name="target"/>, stopping at the first item that won't go.</summary>
     public BagTake TakeAll(string name, long target)
     {
-        if (Game.World?._ItemManager is not { } items) return Missed(Text.T("Load a run first.", "请先载入一局游戏。"));
+        if (Game.World?._ItemManager is not { } items) return Missed(Text.Say(Texts.Bags.LoadRunFirst));
 
         var taken = new List<TakenItem>();
         var body = Bodies.Named(name);
@@ -127,12 +127,12 @@ internal sealed class BagAccess
 
     private static string Problem(int fail) => fail switch
     {
-        TooHeavy => Text.T("That's too heavy to carry.", "太重了，背不动。"),
-        NoRoom => Text.T("There's no room for it there.", "那里放不下。"),
-        _ => Text.T("That item can't go there.", "这件物品放不进去。"),
+        TooHeavy => Text.Say(Texts.Bags.TooHeavy),
+        NoRoom => Text.Say(Texts.Bags.NoRoom),
+        _ => Text.Say(Texts.Bags.CantGoThere),
     };
 
-    private static string Gone => Text.T("That item isn't in the bag any more.", "这件物品已经不在背包里了。");
+    private static string Gone => Text.Say(Texts.Bags.NotInBag);
 
     private static BagTake Missed(string problem, long? body = null) => new(Array.Empty<TakenItem>(), body, problem);
 
@@ -203,7 +203,7 @@ internal sealed class BagAccess
 
         var me = Bodies.SavedPlayer != 0 ? Bodies.SavedPlayer : agents._LeadingRoleId_k__BackingField;
 
-        if (me != 0) targets.Add(new BagTarget(me, Text.T("My bag", "我的背包"), IsMe: true));
+        if (me != 0) targets.Add(new BagTarget(me, Text.Say(Texts.Bags.MyBag), IsMe: true));
 
         var homes = HomeStorages(agents);
         var counts = new Dictionary<string, int>();
@@ -247,6 +247,6 @@ internal sealed class BagAccess
         var key = config?._Config_Furniture_Dict is { } table && table.TryGetValue(furniture.AgentConfigId, out var row) ? row?.Name : null;
         var name = config == null ? null : GameNames.Translate(config, key) ?? GameNames.NonEmpty(key);
 
-        return name ?? Text.T("Box", "箱子");
+        return name ?? Text.Say(Texts.Bags.Box);
     }
 }

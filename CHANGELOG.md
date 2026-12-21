@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.10
+
+- Made for Survival Log 1.2.24510. Needs Exiled's Toolkit 0.37.0 or newer.
+- With a translation pack from the Workshop, the Skin tab shows the looks' names in that language.
+- In Chinese, the Host tab is now called 「主机」, so it reads differently from the button that starts hosting.
+- Counts read right when there is only one, such as "Up to 1 friend".
+- In Chinese, lists of items and addresses use 、 between them.
+- All the mod's text is in one place now, ready for translation.
+
 ## 0.12.9
 
 - Fixed: a friend who joined a loaded run still couldn't get their saved character and bag back on 1.2.24510 in 0.12.8.
