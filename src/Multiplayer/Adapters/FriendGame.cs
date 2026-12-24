@@ -195,7 +195,7 @@ internal sealed class FriendGame : IFriendGame
             new[] { typeof(long), typeof(bool), typeof(bool), typeof(long).MakeByRefType() },
             prefix: nameof(KeepHostsGroundBool), done: "hooked DropItemManager.DropItemFromBag", consequence: Ghosts);
         hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.DropItemFromBagAt),
-            new[] { typeof(long), typeof(Vector3), typeof(int), typeof(long).MakeByRefType() },
+            new[] { typeof(long), typeof(Vector3), typeof(int), typeof(long).MakeByRefType(), typeof(bool) },
             prefix: nameof(KeepHostsGroundBool), done: "hooked DropItemManager.DropItemFromBagAt", consequence: Ghosts);
         hooks.Patch(typeof(FriendGame), typeof(DropItemManager), nameof(DropItemManager.DropItemAtPosition),
             new[] { typeof(Vector3), typeof(int), typeof(int), typeof(int), typeof(int), typeof(int), typeof(bool), typeof(float), typeof(bool) },

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.14
+
+- Made for Survival Log 1.2.25264.
+- Fixed: on 1.2.25264, an item a friend dropped from a bag onto a chosen spot could leave a copy that only they saw.
+
 ## 0.12.13
 
 - Now in Korean, Japanese, Russian and French too. These are machine translations. They need Exiled's Toolkit 0.47.0 or later.
