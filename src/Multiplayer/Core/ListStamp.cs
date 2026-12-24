@@ -8,21 +8,32 @@ namespace Multiplayer.Core;
 /// </summary>
 public sealed class ListStamp
 {
+    /// <summary>How many searches in a row may miss something before the list counts as searched until it changes.</summary>
+    public const int MostMisses = 30;
+
     private bool _isKnown;
+    private int _misses;
     private IntPtr _list;
     private int _version;
 
-    /// <summary>True when the list was never searched, or was replaced or changed since the last search.</summary>
-    public bool IsChanged(IntPtr list, int version) => !_isKnown || list != _list || version != _version;
+    /// <summary>
+    /// True when the list was never searched, was replaced or changed since the last search, or when that search missed
+    /// something and is worth another try.
+    /// </summary>
+    public bool IsChanged(IntPtr list, int version) => !IsSame(list, version) || _misses is > 0 and < MostMisses;
 
-    /// <summary>Call after a search that found everything in the list.</summary>
-    public void Searched(IntPtr list, int version)
+    /// <summary>
+    /// Call after every search. <paramref name="isMissed"/> says something in the list wasn't ready, so the next search
+    /// looks again even if the list didn't change. Something that is never ready stops counting after
+    /// <see cref="MostMisses"/> tries, so it can't keep the search going for the rest of the run.
+    /// </summary>
+    public void Searched(IntPtr list, int version, bool isMissed)
     {
+        _misses = !isMissed ? 0 : IsSame(list, version) ? _misses + 1 : 1;
         _isKnown = true;
         _list = list;
         _version = version;
     }
 
-    /// <summary>Call when a search missed something, so the next one looks again even if the list didn't change.</summary>
-    public void Forget() => _isKnown = false;
+    private bool IsSame(IntPtr list, int version) => _isKnown && list == _list && version == _version;
 }

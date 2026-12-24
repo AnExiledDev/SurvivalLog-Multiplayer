@@ -35,7 +35,7 @@ How it works:
 - The friend's game shows where everyone is and what they're doing, and sends the friend's clicks to the host's game, which does them.
 - The friend plays a copy of the host's save, kept apart from their own saves. It never shows in their save list or replaces their Continue, and it's deleted once they're back at the title.
 - Everyone needs the same version of Multiplayer and of the game. A friend on a different version is told which one the host has. Other mods can differ, and the Players tab shows which ones do.
-- A friend who joins again with the same name gets the same character back, with their bag, even after the host loads the save again. Going back to an earlier day gives friends their characters and bags as they were that day. Two friends in one game can't use the same name. You set the name on the Join tab. Leave it blank to use your Steam name, or your Windows user name without Steam.
+- A friend who joins again with the same name gets the same character back, with their bag, even after the host loads the save again. Capital letters don't matter. Going back to an earlier day gives friends their characters and bags as they were that day. Two friends in one game can't use the same name. The host knows a friend only by their name, so anyone with your password who joins under a friend's name gets that friend's character and bag. Give the password only to people you trust. You set the name on the Join tab. Leave it blank to use your Steam name, or your Windows user name without Steam.
 - When the connection to the host drops, the friend's game joins again by itself for up to a minute. The `Rejoin` setting turns this off.
 - Screens, storage and furniture work for friends the way they do for the host. A screen shows only on the PC of the player using it. The `ShareScreens` setting turns this off.
 - Each player has their own bag, but everyone shares the host's gold. Anyone's loan, reward or purchase changes it, and everyone sees the same number. The vehicle's trunk is shared too, so anyone can put things in or take them out.
@@ -77,6 +77,8 @@ Windows may ask whether to let the game through the firewall. Either answer work
 - A Steam invite or Join Game only works when it starts the game. If your game is already running, it does nothing. Join from the Join tab instead.
 - The day's survival points come only from the host's morale.
 - The defense experience for killing a zombie that wanders up between waves uses the host's talents, whoever killed it.
+
+Works in English, Chinese, Korean, Japanese, Russian and French. Korean, Japanese, Russian and French are machine translations and need Exiled's Toolkit 0.47.0 or later. The game has no French pack, so to get French, pick it in the Toolkit's `Language` setting.
 
 ## Requirements
 

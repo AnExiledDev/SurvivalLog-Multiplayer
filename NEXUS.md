@@ -53,7 +53,7 @@ Everything happens in the [b]Multiplayer[/b] window. Open it with the [b]Multipl
 [*][b]Shared talents and buffs[/b]: a talent a friend picks goes to their own character. Survival plan buffs, morale from a wave's kills, and insomnia from a raid on the house or from the loan shark reach every player.[/*]
 [*][b]Your own toasts[/b]: toasts from other mods that use Exiled's Toolkit show on the screen of the player whose action made them.[/*]
 [*][b]Trips together[/b]: anyone can start a trip or head home, and everyone goes. When the host goes on a trip, heads home or loads another save, friends go back to the title and join again by themselves once the new run has loaded.[/*]
-[*][b]Characters kept[/b]: a friend who joins again with the same [b]Name[/b] gets their character and bag back, even after the host loads the save again. Going back to an earlier day gives friends their characters and bags as they were that day. A friend whose character dies is told, and a few seconds later the character leaves the world on every screen. Joining again starts them with a new character.[/*]
+[*][b]Characters kept[/b]: a friend who joins again with the same [b]Name[/b] gets their character and bag back, even after the host loads the save again. Capital letters don't matter. The host knows a friend only by that name, so anyone with your password who joins under it gets that character. Give the password only to people you trust. Going back to an earlier day gives friends their characters and bags as they were that day. A friend whose character dies is told, and a few seconds later the character leaves the world on every screen. Joining again starts them with a new character.[/*]
 [*][b]Back in by itself[/b]: when the connection to the host drops, a friend's game joins again by itself for up to a minute. Turn this off with [b]Rejoin[/b].[/*]
 [/list]
 
@@ -67,6 +67,8 @@ To try it by yourself, run a second copy of the game next to the Steam one:
 [/list]
 Both copies use the same saves. Use the second copy only for joining, not for runs of your own, and close it when you're done. When you update Multiplayer, put the new [font=Courier New]Multiplayer.dll[/font] in the second copy's [font=Courier New]BepInEx\plugins[/font] folder too, since both copies need the same version.
 Windows may ask whether to let the game through the firewall. Either answer works on one PC. Between two PCs, allow it on private networks.
+
+Works in English, Chinese, Korean, Japanese, Russian and French. Korean, Japanese, Russian and French are machine translations and need Exiled's Toolkit 0.47.0 or later. The game has no French pack, so to get French, pick it in the Toolkit's Language setting.
 
 [size=5]What doesn't work yet[/size]
 [list]
@@ -181,7 +183,7 @@ Open source under MIT. The icons on the plates over each player are from Microso
 [*][b]共享天赋和增益[/b]：朋友选的天赋会加到他自己的角色上。「生存规划」的增益、一波丧尸被消灭后得到的「心态」，以及家被袭击或被高利贷催收带来的「失眠」，每个玩家都会得到。[/*]
 [*][b]各自的通知[/b]：其他使用 Exiled's Toolkit 的模组发出的通知，会显示在做出那个动作的玩家的屏幕上。[/*]
 [*][b]一起出行[/b]：任何人都可以开始探索或回家，所有人一起走。主机去探索、回家或读取其他存档时，朋友会回到标题画面，等新的一局读取完后自动重新加入。[/*]
-[*][b]保留角色[/b]：朋友用同一个 [b]Name[/b] 再次加入，会拿回自己的角色和背包，即使主机重新读取了存档也一样。回到之前的某一天时，朋友会拿回那一天的角色和背包。朋友的角色死亡时会收到通知，几秒后这个角色会从世界里消失，每个人的画面上都一样。再次加入会用一个新角色开始。[/*]
+[*][b]保留角色[/b]：朋友用同一个 [b]Name[/b] 再次加入，会拿回自己的角色和背包，即使主机重新读取了存档也一样。名字不区分大小写。主机只凭名字认人，知道密码的人用朋友的名字加入，就会拿到那个朋友的角色，所以密码只告诉信得过的人。回到之前的某一天时，朋友会拿回那一天的角色和背包。朋友的角色死亡时会收到通知，几秒后这个角色会从世界里消失，每个人的画面上都一样。再次加入会用一个新角色开始。[/*]
 [*][b]自动重新加入[/b]：与主机的连接断开后，朋友的游戏会在一分钟内自动重新加入。可以用 [b]Rejoin[/b] 关掉这个功能。[/*]
 [/list]
 
@@ -195,6 +197,8 @@ Open source under MIT. The icons on the plates over each player are from Microso
 [/list]
 两个游戏共用同一份存档。第二个游戏只用来加入，不要用它玩自己的存档，用完就关掉。更新多人联机后，也要把新的 [font=Courier New]Multiplayer.dll[/font] 放进第二个游戏的 [font=Courier New]BepInEx\plugins[/font] 文件夹，因为两个游戏需要同一个版本。
 Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上怎么选都可以；两台电脑之间请允许专用网络。
+
+支持英文、中文、韩文、日文、俄文和法文。韩文、日文、俄文和法文是机器翻译，需要 Exiled's Toolkit 0.47.0 或更高版本。游戏没有法语翻译包，想用法语请在 Toolkit 的「Language」设置中选择。
 
 [size=5]还不能用的功能[/size]
 [list]

@@ -1,0 +1,1231 @@
+{
+  "format": 1,
+  "language": "ja-JP",
+  "name": "日本語",
+  "author": "Exiled",
+  "machine": true,
+  "entries": {
+    "Multiplayer.PageTexts.Lines.brand": {
+      "en": "Multiplayer",
+      "zh": "多人联机",
+      "text": "Multiplayer"
+    },
+    "Multiplayer.PageTexts.Lines.brandSub": {
+      "en": "Play together",
+      "zh": "一起玩",
+      "text": "みんなでプレイ"
+    },
+    "Multiplayer.PageTexts.Lines.tabHost": {
+      "en": "Host",
+      "zh": "主机",
+      "text": "ホスト"
+    },
+    "Multiplayer.PageTexts.Lines.tabJoin": {
+      "en": "Join",
+      "zh": "加入",
+      "text": "参加"
+    },
+    "Multiplayer.PageTexts.Lines.tabPlayers": {
+      "en": "Players",
+      "zh": "玩家",
+      "text": "プレイヤー"
+    },
+    "Multiplayer.PageTexts.Lines.tabBags": {
+      "en": "Bags",
+      "zh": "背包",
+      "text": "バッグ"
+    },
+    "Multiplayer.PageTexts.Lines.tabSkin": {
+      "en": "Skin",
+      "zh": "外观",
+      "text": "スキン"
+    },
+    "Multiplayer.PageTexts.Lines.subHost": {
+      "en": "Open your world to friends.",
+      "zh": "让朋友进入你的世界。",
+      "text": "自分のワールドをフレンドに開放します。"
+    },
+    "Multiplayer.PageTexts.Lines.subJoin": {
+      "en": "Play in a friend's world.",
+      "zh": "进入朋友的世界。",
+      "text": "フレンドのワールドでプレイします。"
+    },
+    "Multiplayer.PageTexts.Lines.subPlayers": {
+      "en": "Everyone in this game.",
+      "zh": "这局游戏里的所有人。",
+      "text": "このゲームにいる全員です。"
+    },
+    "Multiplayer.PageTexts.Lines.subBags": {
+      "en": "Get items back from friends' bags.",
+      "zh": "从朋友的背包里取回物品。",
+      "text": "フレンドのバッグからアイテムを取り戻します。"
+    },
+    "Multiplayer.PageTexts.Lines.subSkin": {
+      "en": "How everyone sees your character while you host or play in a friend's world.",
+      "zh": "你开主机或在朋友的世界里玩时，所有人看到的你的角色样子。",
+      "text": "ホスト中やフレンドのワールドでプレイ中に、全員から見えるあなたのキャラクターの姿です。"
+    },
+    "Multiplayer.PageTexts.Lines.alone": {
+      "en": "Not connected",
+      "zh": "未连接",
+      "text": "未接続"
+    },
+    "Multiplayer.PageTexts.Lines.aloneSub": {
+      "en": "Host or join to play together",
+      "zh": "开主机或加入，一起玩",
+      "text": "ホストか参加で一緒にプレイ"
+    },
+    "Multiplayer.PageTexts.Lines.hosting": {
+      "en": "Hosting",
+      "zh": "正在开主机",
+      "text": "ホスト中"
+    },
+    "Multiplayer.PageTexts.Lines.joining": {
+      "en": "Joining",
+      "zh": "正在加入",
+      "text": "参加中"
+    },
+    "Multiplayer.PageTexts.Lines.joined": {
+      "en": "Playing together",
+      "zh": "联机中",
+      "text": "一緒にプレイ中"
+    },
+    "Multiplayer.PageTexts.Lines.joinedSub": {
+      "en": "In {0}'s world",
+      "zh": "在 {0} 的世界",
+      "text": "{0}のワールド"
+    },
+    "Multiplayer.PageTexts.Lines.hotkey": {
+      "en": "Hotkey",
+      "zh": "快捷键",
+      "text": "ショートカットキー"
+    },
+    "Multiplayer.PageTexts.Lines.noHotkey": {
+      "en": "No hotkey set",
+      "zh": "未设置快捷键",
+      "text": "ショートカットキー未設定"
+    },
+    "Multiplayer.PageTexts.Lines.close": {
+      "en": "Close",
+      "zh": "关闭",
+      "text": "閉じる"
+    },
+    "Multiplayer.PageTexts.Lines.heroTitle": {
+      "en": "Host this world",
+      "zh": "用这个世界开主机",
+      "text": "このワールドでホストする"
+    },
+    "Multiplayer.PageTexts.Lines.heroText": {
+      "en": "Friends join your game and play their own character. The save stays yours.",
+      "zh": "朋友加入你的游戏，操控自己的角色。存档仍然归你。",
+      "text": "フレンドがあなたのゲームに参加し、それぞれ自分のキャラクターでプレイします。セーブデータはあなたのもののままです。"
+    },
+    "Multiplayer.PageTexts.Lines.startHosting": {
+      "en": "Start hosting",
+      "zh": "开主机",
+      "text": "ホストを開始"
+    },
+    "Multiplayer.PageTexts.Lines.settings": {
+      "en": "Before you start",
+      "zh": "开始之前",
+      "text": "始める前に"
+    },
+    "Multiplayer.PageTexts.Lines.port": {
+      "en": "Port",
+      "zh": "端口",
+      "text": "ポート"
+    },
+    "Multiplayer.PageTexts.Lines.portHint": {
+      "en": "Friends outside your home need this port forwarded on your router. Steam friends don't.",
+      "zh": "家以外的朋友需要你在路由器上转发这个端口。Steam 好友不需要。",
+      "text": "家の外のフレンドが参加するには、ルーターでこのポートを開放する必要があります。Steamのフレンドなら不要です。"
+    },
+    "Multiplayer.PageTexts.Lines.badPort": {
+      "en": "Pick a port from 1024 to 65535.",
+      "zh": "请填写 1024 到 65535 之间的端口。",
+      "text": "1024から65535までのポートを選んでください。"
+    },
+    "Multiplayer.PageTexts.Lines.password": {
+      "en": "Password",
+      "zh": "密码",
+      "text": "パスワード"
+    },
+    "Multiplayer.PageTexts.Lines.passwordPh": {
+      "en": "No password",
+      "zh": "无密码",
+      "text": "パスワードなし"
+    },
+    "Multiplayer.PageTexts.Lines.passwordHint": {
+      "en": "Leave it empty to let in anyone who has your address.",
+      "zh": "留空则任何知道地址的人都能加入。",
+      "text": "空欄にすると、アドレスを知っている人は誰でも入れます。"
+    },
+    "Multiplayer.PageTexts.Lines.seatsHint": {
+      "en": "Change it in the mod's settings.",
+      "zh": "可在模组设置中修改。",
+      "text": "MODの設定で変更できます。"
+    },
+    "Multiplayer.PageTexts.Lines.share": {
+      "en": "Share your address",
+      "zh": "分享你的地址",
+      "text": "アドレスを共有"
+    },
+    "Multiplayer.PageTexts.Lines.lan": {
+      "en": "Local network",
+      "zh": "局域网",
+      "text": "ローカルネットワーク"
+    },
+    "Multiplayer.PageTexts.Lines.internet": {
+      "en": "Internet",
+      "zh": "外网",
+      "text": "インターネット"
+    },
+    "Multiplayer.PageTexts.Lines.noLan": {
+      "en": "No network address found",
+      "zh": "未找到网络地址",
+      "text": "ネットワークアドレスが見つかりません"
+    },
+    "Multiplayer.PageTexts.Lines.showInternet": {
+      "en": "Show internet address",
+      "zh": "显示外网地址",
+      "text": "インターネットのアドレスを表示"
+    },
+    "Multiplayer.PageTexts.Lines.internetNote": {
+      "en": "Looks it up on api.ipify.org. It stays hidden until you ask, so it never shows on stream by accident.",
+      "zh": "通过 api.ipify.org 查询。你点之前不会显示，直播时不会意外露出。",
+      "text": "api.ipify.orgで調べます。押すまで表示されないので、配信中にうっかり映ることはありません。"
+    },
+    "Multiplayer.PageTexts.Lines.looking": {
+      "en": "Looking it up...",
+      "zh": "查询中...",
+      "text": "調べています..."
+    },
+    "Multiplayer.PageTexts.Lines.tryAgain": {
+      "en": "Try again",
+      "zh": "重试",
+      "text": "再試行"
+    },
+    "Multiplayer.PageTexts.Lines.copy": {
+      "en": "Copy",
+      "zh": "复制",
+      "text": "コピー"
+    },
+    "Multiplayer.PageTexts.Lines.copied": {
+      "en": "Copied",
+      "zh": "已复制",
+      "text": "コピーしました"
+    },
+    "Multiplayer.PageTexts.Lines.steamOn": {
+      "en": "Steam friends see you in their Join tab, and can use Join Game on your Steam profile.",
+      "zh": "Steam 好友能在「加入」页看到你，也可以在你的 Steam 资料上点「加入游戏」。",
+      "text": "Steamのフレンドは「参加」タブであなたを見つけられます。Steamプロフィールの「ゲームに参加」も使えます。"
+    },
+    "Multiplayer.PageTexts.Lines.steamOff": {
+      "en": "Steam isn't running, so friends can only join by address.",
+      "zh": "Steam 未运行，朋友只能通过地址加入。",
+      "text": "Steamが起動していないため、フレンドはアドレスでしか参加できません。"
+    },
+    "Multiplayer.PageTexts.Lines.invite": {
+      "en": "Invite friends",
+      "zh": "邀请好友",
+      "text": "フレンドを招待"
+    },
+    "Multiplayer.PageTexts.Lines.friends": {
+      "en": "Friends",
+      "zh": "朋友",
+      "text": "フレンド"
+    },
+    "Multiplayer.PageTexts.Lines.friendsIn": {
+      "en": "friends in your world",
+      "zh": "位朋友在你的世界",
+      "text": "ワールドにいるフレンド"
+    },
+    "Multiplayer.PageTexts.Lines.stopHosting": {
+      "en": "Stop hosting",
+      "zh": "停止开主机",
+      "text": "ホストを終了"
+    },
+    "Multiplayer.PageTexts.Lines.sure": {
+      "en": "Click again to confirm",
+      "zh": "再点一次确认",
+      "text": "もう一度クリックで確定"
+    },
+    "Multiplayer.PageTexts.Lines.inOther": {
+      "en": "You're in someone else's game. Leave it to host your own.",
+      "zh": "你正在别人的游戏中。离开后才能用自己的游戏开主机。",
+      "text": "ほかの人のゲームに参加しています。自分でホストするには、先に退出してください。"
+    },
+    "Multiplayer.PageTexts.Lines.hostingNow": {
+      "en": "You're hosting. Stop hosting to join someone else.",
+      "zh": "你正在开主机。停止开主机后才能加入别人。",
+      "text": "ホスト中です。ほかの人のゲームに参加するには、ホストを終了してください。"
+    },
+    "Multiplayer.PageTexts.Lines.byAddress": {
+      "en": "Join by address",
+      "zh": "通过地址加入",
+      "text": "アドレスで参加"
+    },
+    "Multiplayer.PageTexts.Lines.yourName": {
+      "en": "Your name",
+      "zh": "你的名字",
+      "text": "あなたの名前"
+    },
+    "Multiplayer.PageTexts.Lines.namePh": {
+      "en": "Your Steam or PC name",
+      "zh": "Steam 或电脑用户名",
+      "text": "SteamかPCの名前"
+    },
+    "Multiplayer.PageTexts.Lines.address": {
+      "en": "Host address",
+      "zh": "主机地址",
+      "text": "ホストのアドレス"
+    },
+    "Multiplayer.PageTexts.Lines.paste": {
+      "en": "Paste",
+      "zh": "粘贴",
+      "text": "貼り付け"
+    },
+    "Multiplayer.PageTexts.Lines.joinPasswordPh": {
+      "en": "Only if the host set one",
+      "zh": "主机设置了密码才需要",
+      "text": "ホストが設定した場合のみ"
+    },
+    "Multiplayer.PageTexts.Lines.needAddress": {
+      "en": "Type the host's address first, like 192.168.1.20:27960.",
+      "zh": "请先填写主机地址，例如 192.168.1.20:27960。",
+      "text": "先にホストのアドレスを入力してください。例：192.168.1.20:27960"
+    },
+    "Multiplayer.PageTexts.Lines.recent": {
+      "en": "Recent",
+      "zh": "最近加入",
+      "text": "最近"
+    },
+    "Multiplayer.PageTexts.Lines.forget": {
+      "en": "Remove",
+      "zh": "移除",
+      "text": "外す"
+    },
+    "Multiplayer.PageTexts.Lines.steamHosts": {
+      "en": "Steam friends hosting",
+      "zh": "正在开主机的 Steam 好友",
+      "text": "ホスト中のSteamフレンド"
+    },
+    "Multiplayer.PageTexts.Lines.listening": {
+      "en": "Looking for friends who are hosting...",
+      "zh": "正在寻找开主机的好友...",
+      "text": "ホスト中のフレンドを探しています..."
+    },
+    "Multiplayer.PageTexts.Lines.listeningSub": {
+      "en": "A friend shows up here a few seconds after they start hosting.",
+      "zh": "好友开主机几秒后会出现在这里。",
+      "text": "フレンドがホストを開始すると、数秒後にここに表示されます。"
+    },
+    "Multiplayer.PageTexts.Lines.noSteam": {
+      "en": "Steam isn't running. You can still join by address.",
+      "zh": "Steam 未运行。你仍然可以通过地址加入。",
+      "text": "Steamが起動していません。アドレスでの参加はできます。"
+    },
+    "Multiplayer.PageTexts.Lines.sameVersion": {
+      "en": "Same version",
+      "zh": "版本相同",
+      "text": "同じバージョン"
+    },
+    "Multiplayer.PageTexts.Lines.hostHas": {
+      "en": "You need Multiplayer {0}",
+      "zh": "你需要多人联机 {0}",
+      "text": "Multiplayer {0}が必要です"
+    },
+    "Multiplayer.PageTexts.Lines.joiningHost": {
+      "en": "Joining {0}",
+      "zh": "正在加入 {0}",
+      "text": "{0}に参加中"
+    },
+    "Multiplayer.PageTexts.Lines.stepAsk": {
+      "en": "Asking the host",
+      "zh": "请求主机",
+      "text": "ホストに問い合わせ"
+    },
+    "Multiplayer.PageTexts.Lines.stepSave": {
+      "en": "Getting the save",
+      "zh": "接收存档",
+      "text": "セーブデータを受信"
+    },
+    "Multiplayer.PageTexts.Lines.stepLoad": {
+      "en": "Loading the world",
+      "zh": "载入世界",
+      "text": "ワールドを読み込み"
+    },
+    "Multiplayer.PageTexts.Lines.rejoining": {
+      "en": "Lost the connection. Joining again...",
+      "zh": "与主机断开，正在重新加入...",
+      "text": "接続が切れました。再参加しています..."
+    },
+    "Multiplayer.PageTexts.Lines.cancel": {
+      "en": "Cancel",
+      "zh": "取消",
+      "text": "キャンセル"
+    },
+    "Multiplayer.PageTexts.Lines.joinedTitle": {
+      "en": "You're in {0}'s world",
+      "zh": "你在 {0} 的世界中",
+      "text": "{0}のワールドにいます"
+    },
+    "Multiplayer.PageTexts.Lines.joinedText": {
+      "en": "The host keeps your character for next time.",
+      "zh": "主机会为你保留角色，下次接着玩。",
+      "text": "あなたのキャラクターは、次回のためにホスト側に残ります。"
+    },
+    "Multiplayer.PageTexts.Lines.leave": {
+      "en": "Leave game",
+      "zh": "离开游戏",
+      "text": "ゲームから退出"
+    },
+    "Multiplayer.PageTexts.Lines.you": {
+      "en": "You",
+      "zh": "你",
+      "text": "あなた"
+    },
+    "Multiplayer.PageTexts.Lines.playing": {
+      "en": "Playing",
+      "zh": "游戏中",
+      "text": "再生中"
+    },
+    "Multiplayer.PageTexts.Lines.joiningPart": {
+      "en": "Joining {0}%",
+      "zh": "加入中 {0}%",
+      "text": "参加中 {0}%"
+    },
+    "Multiplayer.PageTexts.Lines.kick": {
+      "en": "Kick",
+      "zh": "踢出",
+      "text": "キック"
+    },
+    "Multiplayer.PageTexts.Lines.kickSure": {
+      "en": "Kick?",
+      "zh": "确定？",
+      "text": "キックする？"
+    },
+    "Multiplayer.PageTexts.Lines.modsSame": {
+      "en": "Same mods",
+      "zh": "模组相同",
+      "text": "MODは同じ"
+    },
+    "Multiplayer.PageTexts.Lines.onlyMine": {
+      "en": "Only you have",
+      "zh": "只有你有",
+      "text": "あなただけにある"
+    },
+    "Multiplayer.PageTexts.Lines.onlyTheirs": {
+      "en": "Only they have",
+      "zh": "只有对方有",
+      "text": "相手だけにある"
+    },
+    "Multiplayer.PageTexts.Lines.versions": {
+      "en": "Different versions",
+      "zh": "版本不同",
+      "text": "バージョン違い"
+    },
+    "Multiplayer.PageTexts.Lines.none": {
+      "en": "None",
+      "zh": "无",
+      "text": "なし"
+    },
+    "Multiplayer.PageTexts.Lines.nobody": {
+      "en": "Nobody here yet",
+      "zh": "还没有人",
+      "text": "まだ誰もいません"
+    },
+    "Multiplayer.PageTexts.Lines.nobodySub": {
+      "en": "Host or join a game to play together.",
+      "zh": "开主机或加入游戏后就能一起玩。",
+      "text": "ホストするかゲームに参加すると、一緒にプレイできます。"
+    },
+    "Multiplayer.PageTexts.Lines.onlyHost": {
+      "en": "Only the host can open friends' bags, in their own world.",
+      "zh": "只有主机能在自己的世界里打开朋友的背包。",
+      "text": "フレンドのバッグを開けるのは、自分のワールドにいるホストだけです。"
+    },
+    "Multiplayer.PageTexts.Lines.noFriends": {
+      "en": "No friend has played in this world yet",
+      "zh": "还没有朋友在这个世界玩过",
+      "text": "このワールドでプレイしたフレンドはまだいません"
+    },
+    "Multiplayer.PageTexts.Lines.noFriendsSub": {
+      "en": "When friends join and leave, their bags show up here.",
+      "zh": "朋友加入并离开后，他们的背包会出现在这里。",
+      "text": "フレンドが参加して退出すると、そのバッグがここに表示されます。"
+    },
+    "Multiplayer.PageTexts.Lines.online": {
+      "en": "Online",
+      "zh": "在线",
+      "text": "オンライン"
+    },
+    "Multiplayer.PageTexts.Lines.away": {
+      "en": "Away",
+      "zh": "离开",
+      "text": "奥"
+    },
+    "Multiplayer.PageTexts.Lines.saved": {
+      "en": "Saved",
+      "zh": "已保存",
+      "text": "保存済み"
+    },
+    "Multiplayer.PageTexts.Lines.sendTo": {
+      "en": "Send to",
+      "zh": "放到",
+      "text": "送り先"
+    },
+    "Multiplayer.PageTexts.Lines.takeAll": {
+      "en": "Take all",
+      "zh": "全部取出",
+      "text": "すべて取り出す"
+    },
+    "Multiplayer.PageTexts.Lines.take": {
+      "en": "Take",
+      "zh": "取出",
+      "text": "取り出す"
+    },
+    "Multiplayer.PageTexts.Lines.pickFriend": {
+      "en": "Pick a friend to see their bag.",
+      "zh": "选择一位朋友查看背包。",
+      "text": "フレンドを選ぶとバッグの中が見られます。"
+    },
+    "Multiplayer.PageTexts.Lines.emptyBag": {
+      "en": "Their bag is empty.",
+      "zh": "背包是空的。",
+      "text": "バッグは空です。"
+    },
+    "Multiplayer.PageTexts.Lines.noteOnline": {
+      "en": "They see what you took right away.",
+      "zh": "对方会立刻看到你取走了什么。",
+      "text": "何を取ったかは、相手にすぐ表示されます。"
+    },
+    "Multiplayer.PageTexts.Lines.noteAway": {
+      "en": "They see a list of what you took the next time they join.",
+      "zh": "对方下次加入时会看到你取走的物品清单。",
+      "text": "何を取ったかは、相手が次に参加したときに一覧で表示されます。"
+    },
+    "Multiplayer.PageTexts.Lines.skinAsk": {
+      "en": "Pick how your character looks. You can change it here any time.",
+      "zh": "选择你的角色外观。之后随时可以在这里更改。",
+      "text": "キャラクターの見た目を選んでください。ここでいつでも変更できます。"
+    },
+    "Multiplayer.PageTexts.Lines.skinDefault": {
+      "en": "Default",
+      "zh": "默认",
+      "text": "デフォルト"
+    },
+    "Multiplayer.PageTexts.Lines.skinDefaultSub": {
+      "en": "Your own character",
+      "zh": "你自己的角色",
+      "text": "自分のキャラクターのまま"
+    },
+    "Multiplayer.PageTexts.Counts.hostingSub.One": {
+      "en": "{1} of {0} friend",
+      "zh": "{1}/{0} 位朋友",
+      "text": "フレンド {1}/{0}人"
+    },
+    "Multiplayer.PageTexts.Counts.hostingSub.Many": {
+      "en": "{1} of {0} friends",
+      "zh": "{1}/{0} 位朋友",
+      "text": "フレンド {1}/{0}人",
+      "counts": {
+        "other": "フレンド {1}/{0}人"
+      }
+    },
+    "Multiplayer.PageTexts.Counts.seats.One": {
+      "en": "Up to {0} friend",
+      "zh": "最多 {0} 位朋友",
+      "text": "フレンド最大{0}人"
+    },
+    "Multiplayer.PageTexts.Counts.seats.Many": {
+      "en": "Up to {0} friends",
+      "zh": "最多 {0} 位朋友",
+      "text": "フレンド最大{0}人",
+      "counts": {
+        "other": "フレンド最大{0}人"
+      }
+    },
+    "Multiplayer.PageTexts.Counts.modsDiff.One": {
+      "en": "{0} mod differs",
+      "zh": "{0} 处模组不同",
+      "text": "MODの違い{0}個"
+    },
+    "Multiplayer.PageTexts.Counts.modsDiff.Many": {
+      "en": "{0} mods differ",
+      "zh": "{0} 处模组不同",
+      "text": "MODの違い{0}個",
+      "counts": {
+        "other": "MODの違い{0}個"
+      }
+    },
+    "Multiplayer.Texts.Host.LeaveFirst": {
+      "en": "Leave the host's game first.",
+      "zh": "请先离开主机的游戏。",
+      "text": "先にホストのゲームから退出してください。"
+    },
+    "Multiplayer.Texts.Host.WrongGameVersion": {
+      "en": "Multiplayer doesn't work with this version of the game. multiplayer.log in the BepInEx folder says why.",
+      "zh": "多人联机不支持这个版本的游戏。BepInEx 文件夹里的 multiplayer.log 写明了原因。",
+      "text": "Multiplayerはこのバージョンのゲームでは動きません。理由はBepInExフォルダーのmultiplayer.logに書かれています。"
+    },
+    "Multiplayer.Texts.Host.LoadRunFirst": {
+      "en": "Load a run first. Friends join the run you have open.",
+      "zh": "请先载入一局游戏。朋友会加入你打开的这一局。",
+      "text": "先にプレイデータを読み込んでください。フレンドは、今開いているプレイに参加します。"
+    },
+    "Multiplayer.Texts.Host.InHostsWorld": {
+      "en": "This is the host's world. Quit to the title to play your own saves.",
+      "zh": "这是主机的世界。退回标题画面即可玩你自己的存档。",
+      "text": "ここはホストのワールドです。自分のセーブデータで遊ぶには、タイトル画面へ戻ってください。"
+    },
+    "Multiplayer.Texts.Host.SteamStillWorks": {
+      "en": "Friends can still join over Steam.",
+      "zh": "朋友仍可以通过 Steam 加入。",
+      "text": "フレンドはSteam経由でなら参加できます。"
+    },
+    "Multiplayer.Texts.Host.SteamFriendsSeeIt": {
+      "en": "Steam friends can see your game in their Multiplayer window.",
+      "zh": "Steam 好友可以在他们的多人联机窗口里看到你的游戏。",
+      "text": "Steamのフレンドは、Multiplayerウィンドウであなたのゲームを見つけられます。"
+    },
+    "Multiplayer.Texts.Host.JoinAt": {
+      "en": "Friends join at {0}, port {1}. A second copy on this PC joins at 127.0.0.1.",
+      "zh": "朋友通过 {0} 加入，端口 {1}。这台电脑上的第二个游戏用 127.0.0.1 加入。",
+      "text": "フレンドは{0}、ポート{1}で参加します。このPCで起動した2つ目のゲームは127.0.0.1で参加します。"
+    },
+    "Multiplayer.Texts.Host.PortInUse": {
+      "en": "Port {0} can't be used. Another program may be using it. Try another port on the Host tab.",
+      "zh": "端口 {0} 无法使用，可能被其他程序占用。请在「开主机」页换一个端口。",
+      "text": "ポート{0}は使えません。ほかのプログラムが使っている可能性があります。「ホスト」タブで別のポートを試してください。"
+    },
+    "Multiplayer.Texts.Host.StillHosting": {
+      "en": "Still hosting",
+      "zh": "仍在开主机",
+      "text": "ホストを継続中"
+    },
+    "Multiplayer.Texts.Host.FriendsRejoin": {
+      "en": "Friends join you again once the next place has loaded.",
+      "zh": "下一个地点载入后，朋友们会重新加入你。",
+      "text": "次の場所の読み込みが終わると、フレンドが再参加します。"
+    },
+    "Multiplayer.Texts.Host.Stopped": {
+      "en": "Stopped hosting",
+      "zh": "已停止开主机",
+      "text": "ホストを終了しました"
+    },
+    "Multiplayer.Texts.Host.NoRunLoaded": {
+      "en": "No run was loaded for 5 minutes after the last one closed.",
+      "zh": "上一局关闭后 5 分钟内没有载入新的一局。",
+      "text": "前のプレイを閉じてから5分間、プレイが読み込まれませんでした。"
+    },
+    "Multiplayer.Texts.Host.FriendsDisconnected": {
+      "en": "Friends are no longer connected to your game.",
+      "zh": "朋友们已和你的游戏断开连接。",
+      "text": "フレンドとあなたのゲームの接続は切れました。"
+    },
+    "Multiplayer.Texts.Host.FriendJoined": {
+      "en": "{0} joined",
+      "zh": "{0} 已加入",
+      "text": "{0}が参加しました"
+    },
+    "Multiplayer.Texts.Host.NextToYou": {
+      "en": "Their character is next to yours.",
+      "zh": "他们的角色就在你旁边。",
+      "text": "相手のキャラクターは、あなたのキャラクターの隣にいます。"
+    },
+    "Multiplayer.Texts.Host.FriendLeft": {
+      "en": "{0} left",
+      "zh": "{0} 已离开",
+      "text": "残り{0}"
+    },
+    "Multiplayer.Texts.Host.StaysPut": {
+      "en": "Their character stays where it is.",
+      "zh": "他们的角色留在原地。",
+      "text": "相手のキャラクターはその場に残ります。"
+    },
+    "Multiplayer.Texts.Host.FriendUsingIt": {
+      "en": "A friend is using that, so your character will start once they're done.",
+      "zh": "朋友正在用它，等朋友用完你的角色就会开始。",
+      "text": "フレンドが使用中です。終わると、あなたのキャラクターが始めます。"
+    },
+    "Multiplayer.Texts.Join.StopHostingFirst": {
+      "en": "Stop hosting first.",
+      "zh": "请先停止开主机。",
+      "text": "先にホストを終了してください。"
+    },
+    "Multiplayer.Texts.Join.AlreadyInGame": {
+      "en": "You're already in a game. Leave it first.",
+      "zh": "你已经在一局游戏里了，请先离开。",
+      "text": "すでにゲームに参加しています。先に退出してください。"
+    },
+    "Multiplayer.Texts.Join.LastSaveOpening": {
+      "en": "The host's save from your last join is still opening. Wait until your game is back at the title, then join.",
+      "zh": "上次加入时主机的存档还在打开。请等游戏回到标题画面后再加入。",
+      "text": "前回参加したホストのセーブデータをまだ開いている途中です。ゲームがタイトル画面に戻ってから参加してください。"
+    },
+    "Multiplayer.Texts.Join.QuitToTitle": {
+      "en": "Quit to the title to join a friend.",
+      "zh": "退回标题画面后才能加入朋友。",
+      "text": "フレンドに参加するには、タイトル画面へ戻ってください。"
+    },
+    "Multiplayer.Texts.Join.Connecting": {
+      "en": "Connecting to {0}.",
+      "zh": "正在连接 {0}。",
+      "text": "{0}に接続しています。"
+    },
+    "Multiplayer.Texts.Join.NoSteam": {
+      "en": "Steam isn't running, so you can't join over Steam.",
+      "zh": "Steam 没有运行，无法通过 Steam 加入。",
+      "text": "Steamが起動していないため、Steam経由で参加できません。"
+    },
+    "Multiplayer.Texts.Join.CantJoin": {
+      "en": "Can't join",
+      "zh": "无法加入",
+      "text": "参加できません"
+    },
+    "Multiplayer.Texts.Join.GettingSave": {
+      "en": "Getting the host's save: {0}%",
+      "zh": "正在接收主机的存档：{0}%",
+      "text": "ホストのセーブデータを受信中：{0}%"
+    },
+    "Multiplayer.Texts.Join.OpeningSave": {
+      "en": "Opening the host's save.",
+      "zh": "正在打开主机的存档。",
+      "text": "ホストのセーブデータを開いています。"
+    },
+    "Multiplayer.Texts.Join.Joined": {
+      "en": "Joined",
+      "zh": "已加入",
+      "text": "参加しました"
+    },
+    "Multiplayer.Texts.Join.InHostsGame": {
+      "en": "You are in the host's game.",
+      "zh": "你已进入主机的游戏。",
+      "text": "ホストのゲームに入りました。"
+    },
+    "Multiplayer.Texts.Join.LeftMultiplayer": {
+      "en": "Left multiplayer",
+      "zh": "已离开联机",
+      "text": "マルチプレイから退出しました"
+    },
+    "Multiplayer.Texts.Join.StoppedFollowing": {
+      "en": "You stopped following the host.",
+      "zh": "你已不再跟随主机。",
+      "text": "ホストについていくのをやめました。"
+    },
+    "Multiplayer.Texts.Ended.LeftTitle": {
+      "en": "Left the host's game",
+      "zh": "已离开主机的游戏",
+      "text": "ホストのゲームから退出しました"
+    },
+    "Multiplayer.Texts.Ended.EndedTitle": {
+      "en": "Multiplayer ended",
+      "zh": "联机已结束",
+      "text": "マルチプレイが終了しました"
+    },
+    "Multiplayer.Texts.Ended.QuitForOwnSaves": {
+      "en": "Quit to the title to play your own saves.",
+      "zh": "退回标题画面即可玩你自己的存档。",
+      "text": "自分のセーブデータで遊ぶには、タイトル画面へ戻ってください。"
+    },
+    "Multiplayer.Texts.Ended.BackToTitleSoon": {
+      "en": "Your game goes back to the title once the host's save has opened.",
+      "zh": "主机的存档打开后，你的游戏会回到标题画面。",
+      "text": "ホストのセーブデータが開いたら、ゲームはタイトル画面に戻ります。"
+    },
+    "Multiplayer.Texts.Ended.LeftWorld": {
+      "en": "Your game left the host's world.",
+      "zh": "你的游戏离开了主机的世界。",
+      "text": "あなたのゲームはホストのワールドから出ました。"
+    },
+    "Multiplayer.Texts.Ended.CouldntOpenSave": {
+      "en": "Couldn't open the host's save",
+      "zh": "无法打开主机的存档",
+      "text": "ホストのセーブデータを開けませんでした"
+    },
+    "Multiplayer.Texts.Ended.SaveOpenedLate": {
+      "en": "The host's save opened after you left. Quit to the title to play your own saves.",
+      "zh": "你离开后主机的存档才打开。退回标题画面即可玩你自己的存档。",
+      "text": "退出したあとにホストのセーブデータが開きました。自分のセーブデータで遊ぶには、タイトル画面へ戻ってください。"
+    },
+    "Multiplayer.Texts.Ended.DifferentModVersion": {
+      "en": "The host has Multiplayer {0} and you have {1}. Both need the same version.",
+      "zh": "主机的多人联机是 {0}，你的是 {1}。双方需要同一个版本。",
+      "text": "ホストのMultiplayerは{0}、あなたのは{1}です。同じバージョンにそろえてください。"
+    },
+    "Multiplayer.Texts.Ended.DifferentGameBuild": {
+      "en": "The host's game is version {0} and yours is {1}.",
+      "zh": "主机的游戏版本是 {0}，你的是 {1}。",
+      "text": "ホストのゲームはバージョン{0}、あなたのは{1}です。"
+    },
+    "Multiplayer.Texts.Ended.Full": {
+      "en": "The host's game is full.",
+      "zh": "主机的游戏已满。",
+      "text": "ホストのゲームは満員です。"
+    },
+    "Multiplayer.Texts.Ended.NoCharacter": {
+      "en": "The host's game couldn't make a character for you.",
+      "zh": "主机的游戏无法为你创建角色。",
+      "text": "ホストのゲームで、あなたのキャラクターを作れませんでした。"
+    },
+    "Multiplayer.Texts.Ended.NoSave": {
+      "en": "The host's game couldn't save, so there was nothing to send.",
+      "zh": "主机的游戏无法存档，所以没有可发送的存档。",
+      "text": "ホストのゲームがセーブできなかったため、送るデータがありませんでした。"
+    },
+    "Multiplayer.Texts.Ended.NameTaken": {
+      "en": "Someone named {0} is already in the host's game. Pick a different name in the Multiplayer window, or try again in a moment if you just lost your connection.",
+      "zh": "主机的游戏里已经有名叫「{0}」的玩家。请在多人联机窗口里换一个名字；如果你刚刚掉线，请稍后再试。",
+      "text": "ホストのゲームには、すでに{0}という名前の人がいます。Multiplayerウィンドウで別の名前にしてください。接続が切れた直後なら、少し待ってからもう一度試してください。"
+    },
+    "Multiplayer.Texts.Ended.WrongPassword": {
+      "en": "The password is wrong. Type the host's password and join again.",
+      "zh": "密码不对。请输入主机的密码后重新加入。",
+      "text": "パスワードが違います。ホストのパスワードを入力して、もう一度参加してください。"
+    },
+    "Multiplayer.Texts.Ended.NameNotAllowed": {
+      "en": "Your name can't be used. Pick a name of up to 32 characters in the Multiplayer window and join again.",
+      "zh": "你的名字无法使用。请在多人联机窗口里换一个不超过 32 个字符的名字后重新加入。",
+      "text": "その名前は使えません。Multiplayerウィンドウで32文字以内の名前にして、もう一度参加してください。"
+    },
+    "Multiplayer.Texts.Ended.TooManyTries.One": {
+      "en": "Too many wrong passwords. Wait {0} second, then join again with the host's password.",
+      "zh": "密码错误次数太多。请等 {0} 秒后，再输入主机的密码重新加入。",
+      "text": "パスワードを間違えた回数が多すぎます。{0}秒待ってから、ホストのパスワードでもう一度参加してください。"
+    },
+    "Multiplayer.Texts.Ended.TooManyTries.Many": {
+      "en": "Too many wrong passwords. Wait {0} seconds, then join again with the host's password.",
+      "zh": "密码错误次数太多。请等 {0} 秒后，再输入主机的密码重新加入。",
+      "text": "パスワードを間違えた回数が多すぎます。{0}秒待ってから、ホストのパスワードでもう一度参加してください。",
+      "counts": {
+        "other": "パスワードを間違えた回数が多すぎます。{0}秒待ってから、ホストのパスワードでもう一度参加してください。"
+      }
+    },
+    "Multiplayer.Texts.Ended.TurnedAway": {
+      "en": "The host turned you away.",
+      "zh": "主机拒绝了你。",
+      "text": "ホストに参加を断られました。"
+    },
+    "Multiplayer.Texts.Ended.BrokenSave": {
+      "en": "The host's save arrived broken. Try joining again.",
+      "zh": "主机的存档收到时已损坏。请重新加入。",
+      "text": "届いたホストのセーブデータが壊れていました。もう一度参加してみてください。"
+    },
+    "Multiplayer.Texts.Ended.ClosedUnanswered": {
+      "en": "The host closed the connection before answering. Wait a minute, then join again.",
+      "zh": "主机在回应之前关闭了连接。请等一分钟后再重新加入。",
+      "text": "ホストが応答する前に接続を閉じました。1分待ってから、もう一度参加してください。"
+    },
+    "Multiplayer.Texts.Ended.SteamNoAnswer": {
+      "en": "{0} didn't answer. Check they're still hosting.",
+      "zh": "{0} 没有回应。请确认对方仍在开主机。",
+      "text": "{0}から応答がありません。まだホスト中か確認してください。"
+    },
+    "Multiplayer.Texts.Ended.AddressNoAnswer": {
+      "en": "Nobody answered at {0}. Check the host is hosting, and that the address and port are right.",
+      "zh": "{0} 没有回应。请确认对方正在开主机，并且地址和端口正确。",
+      "text": "{0}から応答がありません。相手がホスト中か、アドレスとポートが正しいか確認してください。"
+    },
+    "Multiplayer.Texts.Ended.HostLeft": {
+      "en": "The host stopped hosting, or the connection closed.",
+      "zh": "主机已停止开主机，或连接已断开。",
+      "text": "ホストが終了したか、接続が閉じられました。"
+    },
+    "Multiplayer.Texts.Ended.HostSilent": {
+      "en": "Lost the connection to the host.",
+      "zh": "与主机的连接断开了。",
+      "text": "ホストとの接続が切れました。"
+    },
+    "Multiplayer.Texts.Ended.HostMoved": {
+      "en": "The host went somewhere else. Join again once their next place has loaded.",
+      "zh": "主机去了别处。等主机的下一个地点载入后再重新加入。",
+      "text": "ホストが別の場所へ移動しました。次の場所の読み込みが終わってから、もう一度参加してください。"
+    },
+    "Multiplayer.Texts.Ended.Kicked": {
+      "en": "The host removed you from their game.",
+      "zh": "主机把你移出了游戏。",
+      "text": "ホストによってゲームから外されました。"
+    },
+    "Multiplayer.Texts.Ended.YouLeft": {
+      "en": "You left the host's game.",
+      "zh": "你离开了主机的游戏。",
+      "text": "ホストのゲームから退出しました。"
+    },
+    "Multiplayer.Texts.Follow.LostTitle": {
+      "en": "Lost the connection to the host",
+      "zh": "与主机的连接断开了",
+      "text": "ホストとの接続が切れました"
+    },
+    "Multiplayer.Texts.Follow.Rejoining": {
+      "en": "Joining again. This keeps trying for a minute.",
+      "zh": "正在重新加入，会持续尝试一分钟。",
+      "text": "再参加しています。1分間試し続けます。"
+    },
+    "Multiplayer.Texts.Follow.FollowingTitle": {
+      "en": "Following the host",
+      "zh": "正在跟随主机",
+      "text": "ホストについていきます"
+    },
+    "Multiplayer.Texts.Follow.Following": {
+      "en": "Everyone is going somewhere else. You'll go back to the title and join again once the next place has loaded.",
+      "zh": "大家正在前往别处。你会回到标题画面，等下一个地点载入后重新加入。",
+      "text": "全員で別の場所へ移動します。いったんタイトル画面に戻り、次の場所の読み込みが終わると再参加します。"
+    },
+    "Multiplayer.Texts.Follow.CouldntRejoin": {
+      "en": "Couldn't get back into the host's game. Join again from the Multiplayer window.",
+      "zh": "无法回到主机的游戏。请在多人联机窗口里重新加入。",
+      "text": "ホストのゲームに戻れませんでした。Multiplayerウィンドウからもう一度参加してください。"
+    },
+    "Multiplayer.Texts.Follow.CouldntFollow": {
+      "en": "Couldn't follow the host. Quit to the title and join again.",
+      "zh": "无法跟随主机。请退回标题画面后重新加入。",
+      "text": "ホストについていけませんでした。タイトル画面へ戻って、もう一度参加してください。"
+    },
+    "Multiplayer.Texts.Follow.CouldntGoToTitle": {
+      "en": "Couldn't go back to the title to follow the host. Quit to the title and join again.",
+      "zh": "无法回到标题画面跟随主机。请退回标题画面后重新加入。",
+      "text": "ホストについていくためにタイトル画面へ戻ろうとしましたが、できませんでした。自分でタイトル画面へ戻って、もう一度参加してください。"
+    },
+    "Multiplayer.Texts.Friend.HostPickingPlan": {
+      "en": "The host is picking a plan",
+      "zh": "主机正在选择生存规划",
+      "text": "ホストが計画を選んでいます"
+    },
+    "Multiplayer.Texts.Friend.DayStartsAfterPlan": {
+      "en": "The new day starts once they pick one.",
+      "zh": "主机选好后，新的一天就开始了。",
+      "text": "ホストが選ぶと、新しい日が始まります。"
+    },
+    "Multiplayer.Texts.Friend.ScreenNotShared": {
+      "en": "This screen isn't shared yet",
+      "zh": "这个界面还不能共享",
+      "text": "この画面はまだ共有できません"
+    },
+    "Multiplayer.Texts.Friend.ScreenNotSharedWhy": {
+      "en": "Screens like the oven's only open for the host for now, so your character moved on to the next thing.",
+      "zh": "烤箱这类界面目前只会在主机上打开，所以你的角色接着做下一件事。",
+      "text": "オーブンなどの画面は、今のところホストでしか開きません。そのため、あなたのキャラクターは次の行動に移りました。"
+    },
+    "Multiplayer.Texts.Friend.StorySkipped": {
+      "en": "A story popup was skipped",
+      "zh": "跳过了一个剧情弹窗",
+      "text": "ストーリーのポップアップをスキップしました"
+    },
+    "Multiplayer.Texts.Friend.StorySkippedWhy": {
+      "en": "Story popups don't work for friends yet.",
+      "zh": "剧情弹窗暂时不支持朋友。",
+      "text": "ストーリーのポップアップは、まだフレンド側では使えません。"
+    },
+    "Multiplayer.Texts.Friend.WaitingForTurn": {
+      "en": "Waiting for a turn",
+      "zh": "等待轮到你",
+      "text": "順番待ち"
+    },
+    "Multiplayer.Texts.Friend.SomeoneUsingIt": {
+      "en": "Someone else is using that, so your character will start once they're done.",
+      "zh": "有人正在用它，等对方用完你的角色就会开始。",
+      "text": "ほかの人が使用中です。終わると、あなたのキャラクターが始めます。"
+    },
+    "Multiplayer.Texts.Friend.Died": {
+      "en": "Your character died",
+      "zh": "你的角色死了",
+      "text": "あなたのキャラクターが死亡しました"
+    },
+    "Multiplayer.Texts.Friend.DiedWhy": {
+      "en": "The game goes on for everyone else. Leave and join again to start with a new character.",
+      "zh": "其他人的游戏会继续。退出后重新加入，就能用新角色开始。",
+      "text": "ほかの人のゲームは続きます。退出してもう一度参加すると、新しいキャラクターで始められます。"
+    },
+    "Multiplayer.Texts.Friend.RunOver": {
+      "en": "The run is over",
+      "zh": "本局已结束",
+      "text": "プレイが終了しました"
+    },
+    "Multiplayer.Texts.Friend.RunOverWhy": {
+      "en": "The host's game ended the run, so the world stays still until the host leaves.",
+      "zh": "主机的这一局结束了，主机离开前世界会一直停着。",
+      "text": "ホストのゲームでプレイが終了しました。ホストが退出するまで、ワールドは止まったままです。"
+    },
+    "Multiplayer.Texts.Friend.ClickLost": {
+      "en": "That click didn't reach the host",
+      "zh": "这次点击没有发到主机",
+      "text": "クリックがホストに届きませんでした"
+    },
+    "Multiplayer.Texts.Friend.ClickLostWhy": {
+      "en": "Try it again. If it keeps happening, the log says why.",
+      "zh": "请再试一次。如果一直这样，日志里会写明原因。",
+      "text": "もう一度試してください。何度も起きる場合は、ログに理由が書かれています。"
+    },
+    "Multiplayer.Texts.Friend.HostOnlySpeed": {
+      "en": "Only the host can change the speed",
+      "zh": "只有主机可以调整速度",
+      "text": "速度を変えられるのはホストだけです"
+    },
+    "Multiplayer.Texts.Friend.HostOnlySpeedWhy": {
+      "en": "The host turned this off in Multiplayer's settings.",
+      "zh": "主机在多人联机的设置里关掉了这个选项。",
+      "text": "ホストがMultiplayerの設定でオフにしています。"
+    },
+    "Multiplayer.Texts.Friend.HostOnlyDailyLog": {
+      "en": "Only the host can close the Daily Log",
+      "zh": "只有主机可以关闭每日记录",
+      "text": "デイリーログを閉じられるのはホストだけです"
+    },
+    "Multiplayer.Texts.Friend.HostOnlyDailyLogWhy": {
+      "en": "It closes here when the host closes it.",
+      "zh": "主机关闭后，你这边也会关闭。",
+      "text": "ホストが閉じると、こちらでも閉じます。"
+    },
+    "Multiplayer.Texts.Bags.LoadRunFirst": {
+      "en": "Load a run first.",
+      "zh": "请先载入一局游戏。",
+      "text": "先にプレイデータを読み込んでください。"
+    },
+    "Multiplayer.Texts.Bags.TooHeavy": {
+      "en": "That's too heavy to carry.",
+      "zh": "太重了，背不动。",
+      "text": "重すぎて持てません。"
+    },
+    "Multiplayer.Texts.Bags.NoRoom": {
+      "en": "There's no room for it there.",
+      "zh": "那里放不下。",
+      "text": "そこには入れる場所がありません。"
+    },
+    "Multiplayer.Texts.Bags.CantGoThere": {
+      "en": "That item can't go there.",
+      "zh": "这件物品放不进去。",
+      "text": "そのアイテムはそこに入れられません。"
+    },
+    "Multiplayer.Texts.Bags.NotInBag": {
+      "en": "That item isn't in the bag any more.",
+      "zh": "这件物品已经不在背包里了。",
+      "text": "そのアイテムはもうバッグにありません。"
+    },
+    "Multiplayer.Texts.Bags.MyBag": {
+      "en": "My bag",
+      "zh": "我的背包",
+      "text": "自分のバッグ"
+    },
+    "Multiplayer.Texts.Bags.Box": {
+      "en": "Box",
+      "zh": "箱子",
+      "text": "箱"
+    },
+    "Multiplayer.Texts.Bags.HostTookItems": {
+      "en": "The host took items from your bag",
+      "zh": "主机从你的背包里拿走了物品",
+      "text": "ホストがあなたのバッグからアイテムを取りました"
+    },
+    "Multiplayer.Texts.Bags.Took": {
+      "en": "Took {0}.",
+      "zh": "已拿走 {0}。",
+      "text": "{0}を取りました。"
+    },
+    "Multiplayer.Texts.Bags.ItemCount": {
+      "en": "{0} x{1}",
+      "zh": "{0} x{1}",
+      "text": "{0} x{1}"
+    },
+    "Multiplayer.Texts.Window.DidntWork": {
+      "en": "That didn't work. multiplayer.log in the BepInEx folder says why.",
+      "zh": "操作失败。BepInEx 文件夹里的 multiplayer.log 写明了原因。",
+      "text": "うまくいきませんでした。理由はBepInExフォルダーのmultiplayer.logに書かれています。"
+    },
+    "Multiplayer.Texts.Window.NoPublicIp": {
+      "en": "Couldn't reach api.ipify.org",
+      "zh": "无法连接 api.ipify.org",
+      "text": "api.ipify.orgに接続できませんでした"
+    },
+    "Multiplayer.Texts.Window.PortRange": {
+      "en": "Pick a port from {0} to {1}.",
+      "zh": "请选择 {0} 到 {1} 之间的端口。",
+      "text": "{0}から{1}までのポートを選んでください。"
+    },
+    "Multiplayer.Texts.Window.PortNextTime": {
+      "en": "The new port is used the next time you host.",
+      "zh": "新端口会在下次开主机时使用。",
+      "text": "新しいポートは、次にホストするときから使われます。"
+    },
+    "Multiplayer.Texts.Window.NotAnAddress": {
+      "en": "\"{0}\" isn't an address. Type it like 192.168.1.20:{1}.",
+      "zh": "「{0}」不是地址。请按 192.168.1.20:{1} 这样的格式输入。",
+      "text": "「{0}」はアドレスではありません。192.168.1.20:{1}のように入力してください。"
+    },
+    "Multiplayer.Texts.Window.InvitesNeedSteam": {
+      "en": "Invites only work while you host with Steam running. Start hosting again with Steam open.",
+      "zh": "只有在 Steam 运行时开主机才能发邀请。请打开 Steam 后重新开主机。",
+      "text": "招待できるのは、Steamを起動した状態でホストしているときだけです。Steamを起動して、ホストを開始し直してください。"
+    },
+    "Multiplayer.Texts.Window.NeedOverlay": {
+      "en": "Turn on the Steam overlay to invite friends.",
+      "zh": "请打开 Steam 游戏内界面才能邀请好友。",
+      "text": "フレンドを招待するには、Steamオーバーレイをオンにしてください。"
+    },
+    "Multiplayer.Texts.Window.AlreadyLeft": {
+      "en": "They already left.",
+      "zh": "对方已经离开了。",
+      "text": "その人はもう退出しています。"
+    },
+    "Multiplayer.Texts.Window.Kicked": {
+      "en": "{0} was kicked.",
+      "zh": "{0} 已被踢出。",
+      "text": "{0}をキックしました。"
+    },
+    "Multiplayer.Texts.Window.StillJoining": {
+      "en": "Wait until they've finished joining.",
+      "zh": "请等对方加入完成。",
+      "text": "相手の参加が終わるまで待ってください。"
+    },
+    "Multiplayer.Texts.Skins.WageSlave": {
+      "en": "Wage Slave",
+      "zh": "打工仔",
+      "text": "社畜"
+    },
+    "Multiplayer.Texts.Skins.Student": {
+      "en": "Student",
+      "zh": "大学生",
+      "text": "大学生"
+    },
+    "Multiplayer.Texts.Skins.WarehouseManager": {
+      "en": "Warehouse Manager",
+      "zh": "仓库管理员",
+      "text": "倉庫管理人"
+    },
+    "Multiplayer.Texts.Skins.Veteran": {
+      "en": "Veteran",
+      "zh": "退伍军人",
+      "text": "退役軍人"
+    },
+    "Multiplayer.Texts.Skins.MiddleAgedCustomer": {
+      "en": "Middle-Aged Customer",
+      "zh": "市场中年顾客",
+      "text": "中年の客"
+    },
+    "Multiplayer.Texts.Skins.Neighbor": {
+      "en": "Neighbor",
+      "zh": "邻居中年男性",
+      "text": "隣人"
+    },
+    "Multiplayer.Texts.Skins.SalesAssistant": {
+      "en": "Sales Assistant",
+      "zh": "超市女售货员",
+      "text": "販売員"
+    },
+    "Multiplayer.Texts.Skins.Cashier": {
+      "en": "Cashier",
+      "zh": "超市女促销员",
+      "text": "レジ係"
+    },
+    "Multiplayer.Texts.Skins.HoardingMan": {
+      "en": "Hoarding Middle-Aged Man",
+      "zh": "超市囤货中年男",
+      "text": "買いだめする中年男性"
+    },
+    "Multiplayer.Texts.Skins.Repairman": {
+      "en": "Repairman",
+      "zh": "装修男工人",
+      "text": "修理工"
+    },
+    "Multiplayer.Texts.Skins.LittleGirl": {
+      "en": "Little Girl",
+      "zh": "小女孩",
+      "text": "小さな女の子"
+    },
+    "Multiplayer.Texts.Skins.Schoolboy": {
+      "en": "Schoolboy",
+      "zh": "背书包的学生",
+      "text": "男子生徒"
+    },
+    "Multiplayer.Texts.Skins.YoungWoman": {
+      "en": "Young Woman",
+      "zh": "年轻女顾客",
+      "text": "若い女性"
+    },
+    "Multiplayer.Texts.Skins.YoungMan": {
+      "en": "Young Man",
+      "zh": "年轻男顾客",
+      "text": "若い男性"
+    },
+    "Multiplayer.Texts.Skins.PoliceOfficer": {
+      "en": "Police Officer",
+      "zh": "警察",
+      "text": "警察官"
+    },
+    "Multiplayer.Texts.Skins.ReturnsCounterGirl": {
+      "en": "Returns Counter Girl",
+      "zh": "回收专柜女店员",
+      "text": "返品カウンターの女性店員"
+    },
+    "Multiplayer.about.Name": {
+      "en": "Multiplayer",
+      "zh": "多人联机",
+      "text": "Multiplayer"
+    },
+    "Multiplayer.about.Description": {
+      "en": "Play Survival Log with friends over Steam or the local network. The Multiplayer button on the title screen and in the pause menu opens a window to host, join, see who is playing, and get items back from a friend's bag. Each player has their own character, bag and screens. It's early in development, so keep a backup of the save.",
+      "zh": "和朋友通过 Steam 或局域网一起玩《Survival Log》。标题画面和暂停菜单里的「多人联机」按钮会打开一个窗口，可以开主机、加入、查看在玩的人，以及从朋友的背包里取回物品。每个玩家都有自己的角色、背包和界面。目前处于开发早期，请备份存档。",
+      "text": "Steamかローカルネットワークで、フレンドと一緒にSurvival Logをプレイできます。タイトル画面とポーズメニューのMultiplayerボタンでウィンドウが開き、ホスト、参加、プレイ中の人の確認、フレンドのバッグからのアイテムの取り戻しができます。キャラクター、バッグ、画面はプレイヤーごとに別々です。まだ開発の初期段階なので、セーブデータのバックアップを取っておいてください。"
+    },
+    "Multiplayer.config.Controls.WindowKey": {
+      "en": "The key that opens and closes the Multiplayer window, like the Multiplayer button on the title screen and in the pause menu. It does nothing while you type. None leaves it without a key.",
+      "zh": "打开和关闭多人联机窗口的按键，与标题画面和暂停菜单里的「多人联机」按钮相同。正在输入文字时不起作用。None 表示不绑定按键。",
+      "text": "Multiplayerウィンドウを開け閉めするキーです。タイトル画面とポーズメニューのMultiplayerボタンと同じ働きをします。文字を入力している間は効きません。Noneならキーなしです。"
+    },
+    "Multiplayer.config.Hosting.MostFriends": {
+      "en": "How many friends can be in your game at once.",
+      "zh": "最多可以同时进入你的游戏的朋友数量。",
+      "text": "あなたのゲームに同時に入れるフレンドの人数です。"
+    },
+    "Multiplayer.config.Hosting.FriendsChangeSpeed": {
+      "en": "Lets friends use the speed buttons and the pause key in your game. When this is off, only you can change the speed.",
+      "zh": "允许朋友在你的游戏里使用速度按钮和暂停键。关闭后只有你可以调整速度。",
+      "text": "フレンドがあなたのゲームで速度ボタンと一時停止キーを使えるようにします。オフにすると、速度を変えられるのはあなただけです。"
+    },
+    "Multiplayer.config.Hosting.Password": {
+      "en": "The password friends type to join your game. Empty lets anyone who has your address join. A change applies to the next friend who joins. It is kept in this file as plain text, so don't use one you use anywhere else.",
+      "zh": "朋友加入你的游戏时需要输入的密码。留空则任何知道你地址的人都可以加入。修改后对下一个加入的朋友生效。密码以明文保存在这个文件里，请不要使用你在别处用的密码。",
+      "text": "フレンドがあなたのゲームに参加するときに入力するパスワードです。空欄なら、あなたのアドレスを知っている人は誰でも参加できます。変更は次に参加するフレンドから反映されます。このファイルにそのままの文字で保存されるので、ほかで使っているパスワードは使わないでください。"
+    },
+    "Multiplayer.config.Local network.Address": {
+      "en": "The last address you joined from the Join tab, which the tab shows the next time. It takes an IP address, a computer name, or either with :port on the end. 127.0.0.1 is this PC, for a second copy of the game on the same PC.",
+      "zh": "你最后在「加入」页加入的地址，下次打开时会显示在那里。可以填 IP 地址、电脑名，或在后面加上 :端口。127.0.0.1 是这台电脑，用于同一台电脑上的第二个游戏。",
+      "text": "「参加」タブから最後に参加したアドレスで、次回タブに表示されます。IPアドレスかコンピューター名を入力でき、どちらも末尾に:ポートを付けられます。127.0.0.1はこのPCのことで、同じPCで2つ目のゲームを動かすときに使います。"
+    },
+    "Multiplayer.config.Local network.Port": {
+      "en": "The port you host on, and the port a join uses when the address has none. A change while hosting applies the next time you host.",
+      "zh": "你开主机使用的端口，也是地址里没有写端口时加入使用的端口。开主机时修改，会在下次开主机时生效。",
+      "text": "ホストするときに使うポートです。参加先のアドレスにポートがないときにも使われます。ホスト中に変更すると、次にホストするときから反映されます。"
+    },
+    "Multiplayer.config.Player.Name": {
+      "en": "The name the host sees for you. Empty uses your Steam name, or your Windows user name without Steam. The host keeps your character under this name, so joining again with the same name gets the same character back.",
+      "zh": "主机看到的你的名字。留空则使用 Steam 名字，没有 Steam 时使用 Windows 用户名。主机按这个名字保留你的角色，用同一个名字再次加入会拿回同一个角色。",
+      "text": "ホストに表示されるあなたの名前です。空欄ならSteamの名前、SteamがなければWindowsのユーザー名を使います。ホストはこの名前であなたのキャラクターを保管するので、同じ名前でもう一度参加すると同じキャラクターに戻れます。"
+    },
+    "Multiplayer.config.Player.ShareScreens": {
+      "en": "Lets friends open screens, boxes and furniture in the host's game the way the host does, each on their PC. When this is off for the host or the friend, the friend's screens stay closed and they get a message instead. Applies right away.",
+      "zh": "让朋友像主机一样在主机的游戏里打开界面、箱子和家具，各自显示在自己的电脑上。主机或朋友任何一方关闭后，朋友的界面不会打开，改为显示一条提示。立即生效。",
+      "text": "フレンドがホストのゲームで、ホストと同じように画面、箱、家具をそれぞれのPCで開けるようにします。ホストとフレンドのどちらかがオフにしていると、フレンドの画面は開かず、代わりにメッセージが出ます。すぐに反映されます。"
+    },
+    "Multiplayer.config.Player.Rejoin": {
+      "en": "When the connection to the host drops while you play, your game joins again by itself for up to a minute. Leaving, a kick or the host closing their game never rejoins. Applies right away.",
+      "zh": "游戏中与主机的连接断开后，在一分钟内自动重新加入。自己离开、被踢出或主机关闭游戏时不会重新加入。立即生效。",
+      "text": "プレイ中にホストとの接続が切れたとき、最大1分間、自動で再参加を試みます。自分で退出したとき、キックされたとき、ホストがゲームを閉じたときは再参加しません。すぐに反映されます。"
+    },
+    "Multiplayer.config.Player.NamePlates": {
+      "en": "Shows a plate over each other player's character with their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping. Satiety, Morale, Stamina or Life turns red when it is low, and the ping turns yellow at 120 ms and red at 250 ms. Applies right away.",
+      "zh": "在其他玩家的角色头顶显示一块名牌，上面有名字、「饱腹」「心态」「精力」「生命」、背包里的物品数量和延迟。这四项偏低时会变红；延迟到 120 毫秒变黄，到 250 毫秒变红。立即生效。",
+      "text": "ほかのプレイヤーのキャラクターの上にネームプレートを表示します。名前、満腹度、士気、スタミナ、ライフ、バッグの中のアイテム数、Pingが出ます。満腹度、士気、スタミナ、ライフは少なくなると赤に、Pingは120msで黄色、250msで赤になります。すぐに反映されます。"
+    },
+    "Multiplayer.config.Player.NamePlateSize": {
+      "en": "How big the plates over other players' characters are, in percent of the normal size. Applies right away.",
+      "zh": "其他玩家头顶名牌的大小，为正常大小的百分比。立即生效。",
+      "text": "ほかのプレイヤーのキャラクターの上に出るネームプレートの大きさで、通常の大きさに対するパーセントです。すぐに反映されます。"
+    },
+    "Multiplayer.config.Player.Skin": {
+      "en": "How your character looks in a multiplayer game, to everyone in it. Default keeps the look your character has. Ask opens the Skin tab of the Multiplayer window the first time you join a friend after starting the game, and keeps your look until you pick one. You can also pick one on the Skin tab. Applies right away.",
+      "zh": "你的角色在多人联机游戏中的外观，所有人都能看到。Default 保持角色原来的外观。Ask 会在每次启动游戏后第一次加入朋友时打开多人联机窗口的「外观」页，选好之前保持原来的外观。也可以在「外观」页里选择。立即生效。",
+      "text": "マルチプレイ中に全員から見える、あなたのキャラクターの見た目です。Defaultはキャラクターの元の見た目のままです。Askは、ゲームを起動してから初めてフレンドに参加したときにMultiplayerウィンドウの「スキン」タブを開き、選ぶまでは元の見た目のままにします。「スキン」タブで選ぶこともできます。すぐに反映されます。"
+    }
+  }
+}

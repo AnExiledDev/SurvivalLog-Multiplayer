@@ -69,6 +69,30 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void A_friend_who_types_their_name_in_small_letters_gets_the_character_kept_for_them()
+    {
+        var host = Host();
+        _game.Known.Add("Ann");
+
+        Join(host, Ann, "ann");
+
+        Assert.Equal("Ann", Assert.Single(_game.AskedFor));
+        Assert.Equal("Ann", Assert.Single(host.Friends).Name);
+    }
+
+    [Fact]
+    public void A_second_friend_cannot_join_with_the_same_name_in_small_letters()
+    {
+        var host = Host();
+        Join(host, Ann, "Ann");
+        _game.Known.Add("Ann");
+
+        host.Heard(Bob, HelloFrom("ann"), now: 1001);
+
+        Assert.Equal(RefuseReason.NameTaken, Assert.Single(_link.To<Refuse>(Bob)).Reason);
+    }
+
+    [Fact]
     public void A_name_is_free_again_once_its_friend_left()
     {
         var host = Host();

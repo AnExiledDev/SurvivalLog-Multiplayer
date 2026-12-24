@@ -68,4 +68,7 @@
     <AssemblyMetadata Include="ModManager.Changelog" Value="https://github.com/AnExiledDev/SurvivalLog-Multiplayer/blob/main/CHANGELOG.md" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="translations\*.json" LogicalName="Multiplayer.translations.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

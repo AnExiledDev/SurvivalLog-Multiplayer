@@ -12,6 +12,9 @@ public interface IHostGame
     /// </summary>
     long? BodyFor(ulong player, string name);
 
+    /// <summary>The names the host has characters for: the ones in the world, then the ones kept with the save.</summary>
+    IEnumerable<string> KnownNames();
+
     /// <summary>The host's game saved to bytes, or null when saving failed. Friends' characters are left out of it.</summary>
     byte[]? Save();
 
@@ -714,6 +717,9 @@ public sealed class HostSession
     {
         // Joining again after a crash: they start over with the character they had.
         if (_friends.TryGetValue(player, out var old)) Remove(old, "joined again");
+
+        // "ann" gets the character Ann left, and can't join next to her.
+        hello = hello with { Name = FriendNames.Match(hello.Name, _game.KnownNames()) };
 
         var details = _details.Take(player);
         var refuse = Answer(player, hello, details, now);

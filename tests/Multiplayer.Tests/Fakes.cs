@@ -92,8 +92,18 @@ public sealed class FakeHostGame : IHostGame
     /// <summary>Names whose character throws when the game makes it, the way a bug in the game would.</summary>
     public HashSet<string> BreakingNames { get; } = new();
 
+    /// <summary>Names of friends whose characters are in the world or kept with the save.</summary>
+    public List<string> Known { get; } = new();
+
+    /// <summary>The names characters were asked for, in order.</summary>
+    public List<string> AskedFor { get; } = new();
+
+    public IEnumerable<string> KnownNames() => Known;
+
     public long? BodyFor(ulong player, string name)
     {
+        AskedFor.Add(name);
+
         if (BreakingNames.Contains(name)) throw new InvalidOperationException($"couldn't make {name}");
         if (!CanMakeBodies) return null;
 

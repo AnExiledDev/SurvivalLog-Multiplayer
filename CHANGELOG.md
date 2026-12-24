@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.13
+
+- Now in Korean, Japanese, Russian and French too. These are machine translations. They need Exiled's Toolkit 0.47.0 or later.
+- A friend gets their character back even if they type their name with different capital letters. Before, "ann" got a new character and Ann's stayed unused.
+- Fixed: on the host, a character or zombie that never finished loading could make the mod search the whole world for characters every second.
+
 ## 0.12.12
 
 - Made for Survival Log 1.2.24806. Needs Exiled's Toolkit 0.38.0 or newer.

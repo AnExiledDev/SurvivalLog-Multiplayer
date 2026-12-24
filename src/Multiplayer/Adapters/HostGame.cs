@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using ExiledToolkit.Game;
 using GameCore.HotUpdate;
@@ -341,6 +342,22 @@ internal sealed class HostGame : IHostGame
         _filter.Pick(_poses, now, _picked);
 
         if (_picked.Count > 0) session.ToEveryone(new Poses(session.HostMs(now), _picked), isReliable: false);
+    }
+
+    public IEnumerable<string> KnownNames()
+    {
+        try
+        {
+            if (Game.World?._AgentManager is { } agents) Bodies.Use(agents);
+
+            return Bodies.Names.Keys.Concat(KeptCharacters.KeptNames).ToList();
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't read the names of friends who played before: {ex.Message}");
+
+            return Array.Empty<string>();
+        }
     }
 
     public long? BodyFor(ulong player, string name)
@@ -856,8 +873,8 @@ internal sealed class HostGame : IHostGame
 
     /// <summary>
     /// Every agent that moves (characters and zombies, not furniture). The game's agent list gets a new version
-    /// number on every add and remove, so it is searched again only when that number changed, or when the last search
-    /// missed an agent that wasn't ready yet.
+    /// number on every add and remove, so it is searched again only when that number changed, or a few more times when
+    /// the last search missed an agent that wasn't ready yet.
     /// </summary>
     private void FindMovers()
     {
@@ -887,8 +904,7 @@ internal sealed class HostGame : IHostGame
 
         _still.EndSearch();
 
-        if (_isAgentMissed) _agentsSearched.Forget();
-        else _agentsSearched.Searched(all.Pointer, version);
+        _agentsSearched.Searched(all.Pointer, version, _isAgentMissed);
 
         _gone.Clear();
 
