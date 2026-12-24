@@ -18,6 +18,7 @@ using Events = Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppSystem.Col
 using ActionSources = Il2CppSystem.Collections.Generic.Dictionary<long, GameCore.HotUpdate.Battle.Logic.AgentActionSource>;
 using GameInts = Il2CppSystem.Collections.Generic.List<int>;
 using Listeners = Il2CppSystem.Collections.Generic.List<long>;
+using PlayerData = GameCore.HotUpdate.ReduxUI.State_Data_Player;
 
 namespace Multiplayer.Adapters;
 
@@ -28,7 +29,16 @@ namespace Multiplayer.Adapters;
 internal sealed class HostGame : IHostGame
 {
     private const float FriendStartMeters = 1.5f;
-    private const double MoversEvery = 1;
+    /// <summary>
+    /// How often every zombie's place and health go to friends. Zombies move and get hurt all the time, and the game
+    /// has no one event for that, so this is a network send on a clock, like the poses.
+    /// </summary>
+    private const double ZombiesEvery = 1;
+
+    /// <summary>
+    /// How often friends' action queues are checked for something they asked for. A queue changes whenever an action
+    /// is added, starts, ends or is cancelled, from many places in the game, and the check is a few reads per friend.
+    /// </summary>
     private const double BusyEvery = 0.5;
 
     /// <summary>The kind of action, in the game's action table, that only walks somewhere.</summary>
@@ -95,7 +105,9 @@ internal sealed class HostGame : IHostGame
     private readonly DeadBodies _dead = new();
     private readonly List<PlayerDoing> _othersDoing = new();
     private double _nextPoses;
-    private double _nextMovers;
+    private double _nextZombies;
+    private readonly ListStamp _agentsSearched = new();
+    private bool _isAgentMissed;
     private double _nextBusy;
     private bool _isAnyBusy;
     private bool _isRunOverTold;
@@ -184,12 +196,12 @@ internal sealed class HostGame : IHostGame
                 consequence: "a friend taking the stairs may move the host's camera");
         }
 
-        hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState), typeof(BuffState) },
+        hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState), typeof(BuffState), typeof(PlayerData) },
             postfix: nameof(ShareDailyLog), done: "hooked Reducer_Web_DailySettlement.RA_Open", consequence: "friends won't see the Daily Log");
         hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Close), new[] { typeof(DailyLogClose), typeof(DailyLogState) },
             prefix: nameof(ShareDailyLogClosed), done: "hooked Reducer_Web_DailySettlement.RA_Close", consequence: "the Daily Log may stay open on friends' screens");
 
-        hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState), typeof(BuffState) },
+        hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState), typeof(BuffState), typeof(PlayerData) },
             prefix: nameof(StartDayEnd), finalizer: nameof(EndDayEnd), done: "marked the Daily Log as a pause for everyone",
             consequence: "with friends playing, the Daily Log won't stop the world");
         hooks.Patch(typeof(HostGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnPause), Type.EmptyTypes,
@@ -317,9 +329,10 @@ internal sealed class HostGame : IHostGame
 
         _nextPoses = Math.Max(_nextPoses + PoseFilter.SendEverySeconds, now);
 
-        if (now >= _nextMovers)
+        if (now >= _nextZombies)
         {
-            FindMovers(now);
+            _nextZombies = now + ZombiesEvery;
+            FindMovers();
             SendZombies(session);
         }
 
@@ -841,13 +854,20 @@ internal sealed class HostGame : IHostGame
 
     private static bool IsMap(int map) => map > 0 && GameSingleton.Existing<ConfigManager>()?._Config_MapPoint_Dict?.ContainsKey(map) == true;
 
-    /// <summary>Every agent that moves (characters and zombies, not furniture), found again each second since agents come and go.</summary>
-    private void FindMovers(double now)
+    /// <summary>
+    /// Every agent that moves (characters and zombies, not furniture). The game's agent list gets a new version
+    /// number on every add and remove, so it is searched again only when that number changed, or when the last search
+    /// missed an agent that wasn't ready yet.
+    /// </summary>
+    private void FindMovers()
     {
-        _nextMovers = now + MoversEvery;
-
         if (Game.World?._AgentManager?.GetAllAgent() is not { } all) return;
 
+        var version = all._version;
+
+        if (!_agentsSearched.IsChanged(all.Pointer, version)) return;
+
+        _isAgentMissed = false;
         _seen.Clear();
         _still.StartSearch();
 
@@ -860,11 +880,15 @@ internal sealed class HostGame : IHostGame
             catch (Exception ex)
             {
                 // The others are still found, and this one is tried again in a second.
+                _isAgentMissed = true;
                 _moverFailures.Note("read an agent to send how it moves", ex);
             }
         }
 
         _still.EndSearch();
+
+        if (_isAgentMissed) _agentsSearched.Forget();
+        else _agentsSearched.Searched(all.Pointer, version);
 
         _gone.Clear();
 
@@ -898,7 +922,11 @@ internal sealed class HostGame : IHostGame
         }
 
         // An agent with no transform yet may still be loading, so it is looked at again next time.
-        if (agent._transformComponent is not { } move) return;
+        if (agent._transformComponent is not { } move)
+        {
+            _isAgentMissed = true;
+            return;
+        }
 
         _movers[id] = new Mover(move, agent.GetAgentComponent<UserComponent>(), agent.TryCast<Zombie>());
         _seen.Add(id);

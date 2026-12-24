@@ -17,6 +17,10 @@ public readonly record struct PoseTiming(int Heard, int Late, double BehindSecon
 /// </summary>
 public sealed class FriendReport
 {
+    /// <summary>
+    /// The line counts what happened over a stretch of time, so it goes out on a clock. It reads only the mod's own
+    /// counters, never the game.
+    /// </summary>
     public const double EverySeconds = 30;
 
     /// <summary>How many of the missing characters' ids a line names.</summary>

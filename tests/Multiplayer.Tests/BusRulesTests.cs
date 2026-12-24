@@ -364,6 +364,7 @@ public class BusRulesTests
     [InlineData(BusKeys.PauseBattleLogic)]
     [InlineData(BusKeys.EnterPlanMode)]
     [InlineData(BusKeys.AddLeadingRoleAction)]
+    [InlineData(BusKeys.EnqueueItemUse)]
     [InlineData(BusKeys.ChangeGameSpeed)]
     public void Pausing_plan_mode_and_what_already_goes_as_orders_run_here(int key)
     {

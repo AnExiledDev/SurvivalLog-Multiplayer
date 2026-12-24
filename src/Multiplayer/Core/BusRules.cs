@@ -204,6 +204,13 @@ public static class BusKeys
     public const int ExitPlanMode = 6009;
     public const int UpdateActionList = 6022;
     public const int UpdateItemActionMarks = 6024;
+
+    /// <summary>
+    /// Using an item from its details. It adds the use to the action queue and starts it, the way AddLeadingRoleAction and
+    /// DoLeadingRoleActionCache do.
+    /// </summary>
+    public const int EnqueueItemUse = 6029;
+
     public const int FloorMoveRequest = 13004;
     public const int MapJumpRequest = 13008;
     public const int SwitchFloor = 13011;
@@ -303,13 +310,13 @@ public static class BusKeys
     };
 
     /// <summary>
-    /// Calls that stay on the friend's copy. The action queue, map changes and the speed already reach the host as
+    /// Calls that stay on the friend's copy. The action queue, item uses, map changes and the speed already reach the host as
     /// orders; pausing only pauses this copy's screens; plan mode and the floor view are this player's own view. Moving
     /// furniture in bulk is planned on this copy too, and confirming the plan adds the moves to the action queue.
     /// </summary>
     private static readonly HashSet<int> KeptHere = new()
     {
-        AddLeadingRoleAction, ClearLeadingRoleAction, DoLeadingRoleActionCache, EnterPlanMode, ExitPlanMode,
+        AddLeadingRoleAction, ClearLeadingRoleAction, DoLeadingRoleActionCache, EnqueueItemUse, EnterPlanMode, ExitPlanMode,
         FloorMoveRequest, MapJumpRequest, SwitchFloor, ChangeGameSpeed, DaySettlementCommitted,
         PauseBattleLogic, RequestInitialState, ResumeBattleLogic, UserUIPauseHoldBegin, UserUIPauseHoldEnd,
         BatchLayoutBegin, BatchLayoutCancel, BatchLayoutQuery, BatchLayoutConfirm, BatchLayoutUndo, BatchLayoutPlanSummary,
@@ -322,7 +329,7 @@ public static class BusKeys
     };
 
     /// <summary>
-    /// Every key a screen raises that the game's logic listens to, from the game's code (build 1.2.24510), plus the dye
+    /// Every key a screen raises that the game's logic listens to, from the game's code (build 1.2.24806), plus the dye
     /// target the world view raises when the player picks one and the Tab pick up list the hotkey manager raises.
     /// </summary>
     private static readonly HashSet<int> SentByScreens = new()
@@ -338,8 +345,8 @@ public static class BusKeys
         3054, 3056, 3057, 3058, 3059, 3060, 3062, 3063, 3070, 3071, 3073, 3080,
         3081, 3082, 3090, 3100, 4002, 4009, 4011, 4014, 4015, 4016, 4019, 4031,
         4034, 4036, 4037, 4039, 4040, 4041, 4042, 4043, 5001, 5002, 5004, 5017,
-        5018, 5026, 5027, 5028, 5031, 5032, 5035, 5036, 5037, 5041, 5043, 6000,
-        6002, 6006, 6007, 6008, 6009, 6010, 6011, 6019, 6023, 6025, 6026, 6027,
+        5018, 5026, 5027, 5028, 5031, 5032, 5035, 5036, 5037, 5041, 5043, 5047, 5048, 6000,
+        6002, 6006, 6007, 6008, 6009, 6010, 6011, 6019, 6023, 6025, 6026, 6027, 6029,
         7004, 7013, 7015, 7017, 7020, 7025, 8000, 8011, 8012, 8017, 8020, 8024,
         8032, 9014, 10001, 10008, 10016, 10018, 11013, 11014, 11015, 11020, 12000, 12002,
         12003, 12005, 12006, 12007, 12009, 12010, 12011, 12015, 12016, 12017, 12018, 12020,
@@ -354,7 +361,7 @@ public static class BusKeys
         26006, 26009, 26010, 26011, 26013, 26016, 26017, 27000, 27001, 27002, 27003, 27004,
         27007, 27008, 28004, 28009, 29003, 29004, 29007, 29008, 30000, 30001, 30007, 30009,
         30013, 31004, 32001, 32003, 32004, 32010, 32012, 32015, 32016, 33000, 35006, 35007,
-        35012, 35021, 35025, 35029, 35030, 35037, 35038, 35045, 37000, 37002, 37005, 38000,
+        35012, 35021, 35025, 35029, 35030, 35037, 35038, 35045, 35100, 37000, 37002, 37005, 38000,
         38001, 38002, 38003, 38006, 39002, 39003, 39004, 39005, 40000, 40004, 40005, 40006,
         40007, 40008, 40009, 41005, 41006, 41008, 41010, 41011, 42004, 42005, 42006, 42007,
         42008, 42009, 42010, 43000, 43012, 43013, 43019, 43023, 43024, 43029, 44001, 45101,

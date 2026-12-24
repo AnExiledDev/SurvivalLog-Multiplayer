@@ -63,7 +63,7 @@
     <AssemblyMetadata Include="ModManager.Description" Value="Play Survival Log with friends over Steam or the local network. The Multiplayer button on the title screen and in the pause menu opens a window to host, join, see who is playing, and get items back from a friend's bag. Each player has their own character, bag and screens. It's early in development, so keep a backup of the save.&#10;和朋友通过 Steam 或局域网一起玩《Survival Log》。标题画面和暂停菜单里的「多人联机」按钮会打开一个窗口，可以开主机、加入、查看在玩的人，以及从朋友的背包里取回物品。每个玩家都有自己的角色、背包和界面。目前处于开发早期，请备份存档。" />
     <AssemblyMetadata Include="ModManager.Author" Value="AnExiledDev" />
     <AssemblyMetadata Include="ModManager.Category" Value="Gameplay" />
-    <AssemblyMetadata Include="ModManager.GameVersion" Value="1.2.24510" />
+    <AssemblyMetadata Include="ModManager.GameVersion" Value="1.2.24806" />
     <AssemblyMetadata Include="ModManager.GitHub" Value="AnExiledDev/SurvivalLog-Multiplayer" />
     <AssemblyMetadata Include="ModManager.Changelog" Value="https://github.com/AnExiledDev/SurvivalLog-Multiplayer/blob/main/CHANGELOG.md" />
   </ItemGroup>

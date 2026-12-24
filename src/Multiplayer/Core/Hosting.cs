@@ -10,7 +10,10 @@ namespace Multiplayer.Core;
 /// </summary>
 public sealed class Hosting : IHosting
 {
-    /// <summary>How often the friends list is read again. Each read is a few calls into Steam per friend.</summary>
+    /// <summary>
+    /// How often the friends list is read again while hosting. Each read is a few calls into Steam per friend. Steam
+    /// tells about a friend starting the game only through a callback, which has the same problem as the one below.
+    /// </summary>
     public const double FriendsSeconds = 5;
 
     /// <summary>

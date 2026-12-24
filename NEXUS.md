@@ -1,7 +1,9 @@
 Name: Multiplayer
-Summary: Play Survival Log with friends over Steam or the local network. One player hosts, and friends join and each play their own character in the host's world, with their own bag and screens, sharing the host's gold. One window lets you host, join, see who is playing, get items back from friends' bags and pick a skin. It's still early, so back up your save.
+Summary: Play Survival Log with friends over Steam or the local network. One player hosts, and friends join and each play their own character in the host's world, with their own bag and screens, sharing the host's gold. One window lets you host, join, see who is playing, get items back from friends' bags and pick a skin. It's early, so back up your save.
 
 Description (BBCode):
+[center][img]https://sldb.core-directive.com/media/save/1-save-safe.png[/img][/center]
+
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
 [b]Multiplayer is early in development.[/b] Friends join over Steam, over the local network, or at the host's internet address. Joining over Steam is new and hasn't been tested much yet. A lot doesn't work yet (see below), so keep a backup of the save you host.
@@ -81,9 +83,12 @@ Windows may ask whether to let the game through the firewall. Either answer work
 [*]The defense experience for killing a zombie that wanders up between waves uses the host's talents, whoever killed it.[/*]
 [/list]
 
+[center][img]https://sldb.core-directive.com/img/mods-banner.jpg[/img]
+[size=4][url=https://www.nexusmods.com/survivallog/mods/73]Get Mod Manager[/url] to set up all your mods in game  |  [url=https://sldb.core-directive.com/en/]Open the Survival Log wiki[/url] for items, recipes and maps[/size][/center]
+
 [size=5]Requirements[/size]
 [list]
-[*]Survival Log 1.2.24510. A game update can break it until the mod is updated.[/*]
+[*]Survival Log 1.2.24806. A game update can break it until the mod is updated.[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]. Install it first.[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.38.0 or newer. Multiplayer does not load without it.[/*]
 [/list]
@@ -206,9 +211,11 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [*]击杀两波之间游荡过来的丧尸时，防御经验按主机的天赋计算，不管是谁击杀的。[/*]
 [/list]
 
+[url=https://www.nexusmods.com/survivallog/mods/73]获取 Mod Manager[/url]，在游戏里设置所有模组。[url=https://sldb.core-directive.com/zh/]打开 Survival Log 维基[/url]，物品、配方、地图一查就有。
+
 [size=5]需求[/size]
 [list]
-[*]《Survival Log》1.2.24510。游戏更新后，在模组更新之前可能无法使用。[/*]
+[*]《Survival Log》1.2.24806。游戏更新后，在模组更新之前可能无法使用。[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]，请先安装它。[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.38.0 或更新版本。没有它本模组不会加载。[/*]
 [/list]

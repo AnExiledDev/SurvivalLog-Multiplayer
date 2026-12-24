@@ -31,7 +31,13 @@ namespace Multiplayer.Adapters;
 /// </summary>
 internal sealed class FriendGame : IFriendGame
 {
+    /// <summary>
+    /// How long a host character with no match here waits before it is looked for again. It stops once the character
+    /// is found, and the host's ids for new characters and zombies clear the wait at once.
+    /// </summary>
     private const double RetryEvery = 1;
+
+    /// <summary>How often moves already shown are dropped from the mod's own list. It only cleans up, and reads no game state.</summary>
     private const double DropEvery = 1;
 
     /// <summary>How many times in a row a character is moved to a new floor before it is left where it is.</summary>
@@ -139,7 +145,8 @@ internal sealed class FriendGame : IFriendGame
         hooks.Patch(typeof(FriendGame), typeof(ActionCacheComponent), nameof(ActionCacheComponent.AddAction),
             new[] { typeof(int), typeof(long), typeof(Vector3), typeof(Quaternion), typeof(int), typeof(long), typeof(int), typeof(Vector3), typeof(int) },
             prefix: nameof(SendAction), done: "hooked ActionCacheComponent.AddAction", consequence: "a friend's clicks do nothing");
-        hooks.Patch(typeof(FriendGame), typeof(ActionCacheComponent), nameof(ActionCacheComponent.DoActionCache), new[] { typeof(ActionSourceType) },
+        hooks.Patch(typeof(FriendGame), typeof(ActionCacheComponent), nameof(ActionCacheComponent.DoActionCache),
+            new[] { typeof(ActionSourceType), typeof(bool).MakeByRefType() },
             prefix: nameof(SendStart), done: "hooked ActionCacheComponent.DoActionCache", consequence: "a friend's clicks do nothing");
         hooks.Patch(typeof(FriendGame), typeof(ActionCacheComponent), nameof(ActionCacheComponent.ClearActionCache), Type.EmptyTypes,
             prefix: nameof(SendClear), done: "hooked ActionCacheComponent.ClearActionCache", consequence: "a friend's character may finish what it was doing before a new click");
@@ -482,7 +489,9 @@ internal sealed class FriendGame : IFriendGame
             return;
         }
 
-        // The host's game runs everything, so this copy's world never runs on its own.
+        // The host's game runs everything, so this copy's world never runs on its own. The game turns the world back
+        // on through a setter that shares its code with over a hundred other setters, so no hook can catch just that.
+        // Writing one field each frame is cheaper than any check would be.
         world._IsUpdate_k__BackingField = false;
 
         if (session.World.HasNewBodies) MakeBodies(session, agents);
@@ -1375,11 +1384,16 @@ internal sealed class FriendGame : IFriendGame
         _ => sent.ToString(),
     };
 
-    private static bool SendStart(ActionCacheComponent __instance, ref long __result)
+    /// <summary>
+    /// Starting the friend's queue goes to the host. The hook sits on the overload with the deferred flag: the one-argument
+    /// overload only calls it, and using an item from its details calls it directly.
+    /// </summary>
+    private static bool SendStart(ActionCacheComponent __instance, ref bool __1, ref long __result)
     {
         if (_joined is not { } game || !game.IsMine(__instance._ownerInstanceId_k__BackingField)) return true;
 
         game._outbox.StartQueued();
+        __1 = false;
         __result = 0;
 
         return false;

@@ -135,7 +135,10 @@ public sealed class HostSession
     /// </summary>
     public const double SilentSeconds = 30;
 
-    /// <summary>How often friends get the time and their character's needs. Both change slowly, so once a second is plenty.</summary>
+    /// <summary>
+    /// How often friends get the time and their character's needs. The clock and the needs change a little all the time,
+    /// with no event for each change, so this is a network send on a clock. Both change slowly, so once a second is plenty.
+    /// </summary>
     public const double StatusSeconds = 1;
 
     /// <summary>
@@ -1004,6 +1007,10 @@ public sealed class HostSession
     /// <summary>
     /// The game's speed when it changed since the last frame, on the reliable channel so a pause is never missed, or
     /// once a second on the other channel for friends who joined since.
+    /// The speed is read every frame because no one hook sees every change. It is the time scale, the speed level and
+    /// the world's pause, and 15 methods on the game's clock write them: holding the speed key, the slowdown when idle,
+    /// short speed ups, night freeze and others. The time scale's setter shares its code with dozens of other setters,
+    /// so it can't be hooked alone. A missed change would leave a friend's world running while the host's is paused.
     /// </summary>
     private (byte[]? Bytes, bool IsReliable) SpeedDue(bool isStatusDue)
     {

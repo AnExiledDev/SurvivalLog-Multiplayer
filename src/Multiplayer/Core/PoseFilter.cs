@@ -18,7 +18,10 @@ public sealed class PoseFilter
 
     public const double EveryoneSeconds = 2;
 
-    /// <summary>How often the host sends poses. Often enough that a friend sees characters move smoothly.</summary>
+    /// <summary>
+    /// How often the host sends poses. Often enough that a friend sees characters move smoothly. Characters move a
+    /// little every frame with no event for it, so this is a network send on a clock.
+    /// </summary>
     public const double SendEverySeconds = 0.05;
 
     private readonly Dictionary<long, AgentPose> _sent = new();

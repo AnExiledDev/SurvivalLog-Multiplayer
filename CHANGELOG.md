@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.12
+
+- Made for Survival Log 1.2.24806. Needs Exiled's Toolkit 0.38.0 or newer.
+- Fixed: on 1.2.24806, a friend using an item from its details didn't work right.
+- Fixed: on 1.2.24806, when a friend put several fuel items into a generator or a heater at once, they only went in on the friend's screen.
+- A friend who presses the new Share button for defenses gets the host's defenses to share.
+
 ## 0.12.11
 
 - Made for Survival Log 1.2.24510. Needs Exiled's Toolkit 0.38.0 or newer.

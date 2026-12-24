@@ -55,6 +55,7 @@ public enum EndReason
 /// </summary>
 public sealed class FriendSession
 {
+    /// <summary>How often a friend pings the host. It is how both sides know the other is still there, so it runs on a clock.</summary>
     public const double PingSeconds = 1;
 
     /// <summary>When the host is quiet this long, it is gone. The host answers every ping, so a working host is never this quiet.</summary>

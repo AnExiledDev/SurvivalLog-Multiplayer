@@ -38,6 +38,7 @@ public class ScreenKeysGameBuildTests
         [6007] = "EnumNotify_Action.DoLeadingRoleActionCache",
         [6008] = "EnumNotify_Action.EnterPlanMode",
         [6009] = "EnumNotify_Action.ExitPlanMode",
+        [6029] = "EnumNotify_Action.EnqueueItemUse",
         [10001] = "EnumNotify_GameTime.ChangeGameSpeed",
         [10016] = "EnumNotify_GameTime.DaySettlementCommitted",
         [13004] = "EnumNotify_MapJump.FloorMoveRequest",

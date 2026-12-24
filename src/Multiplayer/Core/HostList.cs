@@ -7,7 +7,10 @@ namespace Multiplayer.Core;
 /// <summary>The friends a player can join, read from Steam again every few seconds while the list is open.</summary>
 public sealed class HostList
 {
-    /// <summary>How often Steam is read again. A friend who starts hosting shows up within this long.</summary>
+    /// <summary>
+    /// How often Steam is read again, only while the Join tab is open. A friend who starts hosting shows up within this
+    /// long. Steam tells about a friend's new status only through a callback, which isn't proven to reach the mod.
+    /// </summary>
     public const double ReadSeconds = 5;
 
     private readonly ISteamLink _steam;

@@ -21,7 +21,14 @@ internal sealed partial class Session : IWindowOwner
     private const string JoinToast = "multiplayer.join";
     private const int LongestName = 32;
     private const int LongestPassword = 64;
+    /// <summary>
+    /// How often friends get the player list with pings, places and health. Pings change with no event, so this is a
+    /// network send on a clock. The join and leave messages ride on the same beat, since they only compare the mod's
+    /// own short list of friends.
+    /// </summary>
     private const double FriendsEvery = 1;
+
+    /// <summary>How often the message about a save coming in shows its new size. It only slows down how often it shows.</summary>
     private const double ProgressEvery = 0.5;
 
     // How long hosting waits for a new run after the last one closed, and how long a friend waits to follow the host.
@@ -1026,6 +1033,10 @@ internal sealed partial class Session : IWindowOwner
 
     // ---- After joining ----
 
+    /// <summary>
+    /// Runs every frame for the same reason as the friend's copy: the game can turn the world back on through a
+    /// setter no hook can catch alone.
+    /// </summary>
     private void KeepLeftWorldStopped()
     {
         if (_leftWorld == IntPtr.Zero) return;
