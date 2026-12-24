@@ -75,6 +75,8 @@ Windows may ask whether to let the game through the firewall. Either answer work
 - With `ShareScreens` off on the host or the friend, the friend doesn't see the host's furniture at work, like cooking bars and plant growth, and doesn't hear the sounds of other players' actions.
 - With `ShareScreens` off on the host, toasts from other mods for a friend's action show on the host's screen.
 - A Steam invite or Join Game only works when it starts the game. If your game is already running, it does nothing. Join from the Join tab instead.
+- Only the host can unlock defense slots.
+- Only one player can aim at a time, for a throw, a robot or a gun. If a second player starts aiming, the first one's aim is lost.
 - The day's survival points come only from the host's morale.
 - The defense experience for killing a zombie that wanders up between waves uses the host's talents, whoever killed it.
 

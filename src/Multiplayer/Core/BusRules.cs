@@ -256,6 +256,30 @@ public static class BusKeys
     public const int HandMadeUnpackPackages = 24015;
     public const int DyeTargetSelected = 43019;
 
+    /// <summary>The Plan type tab, and using a paint or dye item, which opens the plan view with that item picked.</summary>
+    public const int SwitchPlanType = 6020;
+    public const int EnterFromItem = 43002;
+    public const int EnterFromDyeItem = 43025;
+
+    /// <summary>The defense squares picked to buy: dropping the picks, and asking what they cost.</summary>
+    public const int TowerSlotPickClear = 35024;
+    public const int QueryTowerSlotPick = 35060;
+
+    /// <summary>Repair all on the defense screen. It adds one repair per device to the action queue and answers how many.</summary>
+    public const int RequestRepairAll = 35062;
+
+    /// <summary>
+    /// Aiming a throw, a robot or a gun. The game's rules start and end the aim, which turns the player's camera to it.
+    /// The camera then raises the spot the player clicked, and the world view raises a right click or Escape as a cancel.
+    /// </summary>
+    public const int AimStateChanged = 35013;
+    public const int AimPointSelected = 35014;
+    public const int AimCancel = 35015;
+
+    /// <summary>Adding several fuel items to a generator or a heater at once.</summary>
+    public const int FuelGeneratorFuelAddBatch = 5047;
+    public const int HeaterFuelAddBatch = 5048;
+
     public const int AddOrNotifyItem = 3002;
     public const int DelItem = 3005;
     public const int OpenBag = 3025;
@@ -313,6 +337,7 @@ public static class BusKeys
     /// Calls that stay on the friend's copy. The action queue, item uses, map changes and the speed already reach the host as
     /// orders; pausing only pauses this copy's screens; plan mode and the floor view are this player's own view. Moving
     /// furniture in bulk is planned on this copy too, and confirming the plan adds the moves to the action queue.
+    /// Repair all adds its repairs to the queue the same way. The defense squares a player picked are on their own copy.
     /// </summary>
     private static readonly HashSet<int> KeptHere = new()
     {
@@ -320,6 +345,7 @@ public static class BusKeys
         FloorMoveRequest, MapJumpRequest, SwitchFloor, ChangeGameSpeed, DaySettlementCommitted,
         PauseBattleLogic, RequestInitialState, ResumeBattleLogic, UserUIPauseHoldBegin, UserUIPauseHoldEnd,
         BatchLayoutBegin, BatchLayoutCancel, BatchLayoutQuery, BatchLayoutConfirm, BatchLayoutUndo, BatchLayoutPlanSummary,
+        SwitchPlanType, EnterFromItem, EnterFromDyeItem, TowerSlotPickClear, QueryTowerSlotPick, RequestRepairAll,
     };
 
     /// <summary>Calls that pass a callback the host's game can answer over the connection, since nothing waits on the answer.</summary>
@@ -329,8 +355,9 @@ public static class BusKeys
     };
 
     /// <summary>
-    /// Every key a screen raises that the game's logic listens to, from the game's code (build 1.2.24806), plus the dye
-    /// target the world view raises when the player picks one and the Tab pick up list the hotkey manager raises.
+    /// Every key a screen raises that the game's logic listens to, from the game's code (build 1.2.25264), plus the
+    /// ones raised outside the screens: the dye target and the aim's click and cancel from the world view, and the Tab
+    /// pick up list from the hotkey manager.
     /// </summary>
     private static readonly HashSet<int> SentByScreens = new()
     {
@@ -340,19 +367,19 @@ public static class BusKeys
         1157, 1159, 1163, 1164, 1166, 1167, 1168, 1169, 1170, 1171, 1172, HusbandryMoveEggToPen, 1174, 1175,
         1176, 1191, 1195, 1198, 1201, 1205, 1206, 1207, 1210, 1211, 1213, 1214,
         1215, 1216, 1217, 1221, 1225, 1228, 1229, 1231, 1251, 1270, 2024, 2052, 2083,
-        2093, 3002, 3007, 3012, 3013, 3015, 3016, 3017, 3025, 3026, 3028, 3029,
+        2093, 2126, 3002, 3007, 3012, 3013, 3015, 3016, 3017, 3025, 3026, 3028, 3029,
         3032, 3035, 3036, 3038, 3039, 3041, 3043, 3045, 3047, 3049, 3051, 3052,
         3054, 3056, 3057, 3058, 3059, 3060, 3062, 3063, 3070, 3071, 3073, 3080,
         3081, 3082, 3090, 3100, 4002, 4009, 4011, 4014, 4015, 4016, 4019, 4031,
         4034, 4036, 4037, 4039, 4040, 4041, 4042, 4043, 5001, 5002, 5004, 5017,
         5018, 5026, 5027, 5028, 5031, 5032, 5035, 5036, 5037, 5041, 5043, 5047, 5048, 6000,
-        6002, 6006, 6007, 6008, 6009, 6010, 6011, 6019, 6023, 6025, 6026, 6027, 6029,
+        6002, 6006, 6007, 6008, 6009, 6010, 6011, 6019, SwitchPlanType, 6023, 6025, 6026, 6027, 6029,
         7004, 7013, 7015, 7017, 7020, 7025, 8000, 8011, 8012, 8017, 8020, 8024,
         8032, 9014, 10001, 10008, 10016, 10018, 11013, 11014, 11015, 11020, 12000, 12002,
         12003, 12005, 12006, 12007, 12009, 12010, 12011, 12015, 12016, 12017, 12018, 12020,
         12021, 12027, 12028, 12029, 12030, 12031, 12032, 12035, 12037, 12039, 12041, 12042,
         12043, 12045, 12048, 12049, 12051, 12055, 12056, 12057, 12060, 13000, 13001, 13002,
-        13004, 13007, 13008, 13010, 13011, 13013, 13014, 13024, 15001, 15002, 15003, 15005,
+        13004, 13007, 13008, 13010, 13011, 13013, 13014, 13024, 13028, 15001, 15002, 15003, 15005,
         15012, 15013, 15014, 15017, 15019, 15020, 15022, 16004, 16008, 16009, 16010, 16012,
         17001, 17002, 17006, 17008, 17013, 18004, 18005, 18006, 18007, 18012, 18015, 18016,
         18017, 18018, 18020, 18021, 19003, 19004, 19005, 19007, 19011, 19012, 21000, 21005,
@@ -361,12 +388,12 @@ public static class BusKeys
         26006, 26009, 26010, 26011, 26013, 26016, 26017, 27000, 27001, 27002, 27003, 27004,
         27007, 27008, 28004, 28009, 29003, 29004, 29007, 29008, 30000, 30001, 30007, 30009,
         30013, 31004, 32001, 32003, 32004, 32010, 32012, 32015, 32016, 33000, 35006, 35007,
-        35012, 35021, 35025, 35029, 35030, 35037, 35038, 35045, 35100, 37000, 37002, 37005, 38000,
+        35012, AimPointSelected, AimCancel, 35021, TowerSlotPickClear, 35025, 35029, 35030, 35037, 35038, 35045, QueryTowerSlotPick, 35061, RequestRepairAll, 35100, 37000, 37002, 37005, 38000,
         38001, 38002, 38003, 38006, 39002, 39003, 39004, 39005, 40000, 40004, 40005, 40006,
-        40007, 40008, 40009, 41005, 41006, 41008, 41010, 41011, 42004, 42005, 42006, 42007,
-        42008, 42009, 42010, 43000, 43012, 43013, 43019, 43023, 43024, 43029, 44001, 45101,
+        40007, 40008, 40009, 40011, 40012, 40013, 41005, 41006, 41008, 41010, 41011, 42004, 42005, 42006, 42007,
+        42008, 42009, 42010, 43000, EnterFromItem, 43012, 43013, 43019, 43023, 43024, EnterFromDyeItem, 43029, 44001, 45101,
         45103, 45107, 45300, 45400, 46002, 46004, 46006, 46007, 46008, 47003, 47006, 47007,
-        47008, 47012, 52001, 52004, 52005, 53006, 53011, 55000, 55001, 55002, 58001, 58003,
+        47008, 47012, 48004, 52001, 52004, 52005, 53006, 53011, 53012, 55000, 55001, 55002, 58001, 58003,
         58004, 58006, 60000, 60003, 60004,
     };
 
@@ -396,7 +423,8 @@ public static class BusKeys
     /// </summary>
     public static bool IsRunFromHostSeat(int key) => key == ExploreExitConfirmed;
 
-    public static bool IsCamera(int key) => key is FloorChanged or SetCameraMode;
+    /// <summary>The floor shown, the camera's mode, and aiming, which turns the camera to the aim.</summary>
+    public static bool IsCamera(int key) => key is FloorChanged or SetCameraMode or AimStateChanged;
 
     /// <summary>
     /// The two keys an action's sound uses. The models in the world use them too, for footsteps and the like, and each

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.15
+
+- Friends can use what Survival Log 1.2.25264 added: playing with the cat, sending, recalling and repairing robots, picking a gun's target, Repair All Defenses and Share Safehouse.
+- Fixed: when a friend threw a Molotov cocktail or a stun grenade, the aiming view opened on the host's screen instead of theirs, and their click did nothing.
+
 ## 0.12.14
 
 - Made for Survival Log 1.2.25264.

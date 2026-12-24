@@ -20,9 +20,14 @@ public class ScreenKeysGameBuildTests
 {
     /// <summary>
     /// Keys the list sends that the decomp doesn't show a screen raising. The world view raises the dye target when the
-    /// player picks one, and the hotkey manager raises the Tab pick up list.
+    /// player picks one and an aim's click and cancel, and the hotkey manager raises the Tab pick up list. The generator and
+    /// heater screens raise their batch fuel keys through a variable, which the search can't read.
     /// </summary>
-    private static readonly int[] AddedByHand = { BusKeys.DyeTargetSelected, BusKeys.CtrlPickup };
+    private static readonly int[] AddedByHand =
+    {
+        BusKeys.DyeTargetSelected, BusKeys.CtrlPickup, BusKeys.AimPointSelected, BusKeys.AimCancel,
+        BusKeys.FuelGeneratorFuelAddBatch, BusKeys.HeaterFuelAddBatch,
+    };
 
     /// <summary>The calls that stay on the friend's copy, by their game names, so a key the game moves or renames fails here.</summary>
     private static readonly Dictionary<int, string> KeptHere = new()
@@ -38,6 +43,7 @@ public class ScreenKeysGameBuildTests
         [6007] = "EnumNotify_Action.DoLeadingRoleActionCache",
         [6008] = "EnumNotify_Action.EnterPlanMode",
         [6009] = "EnumNotify_Action.ExitPlanMode",
+        [6020] = "EnumNotify_Action.SwitchPlanType",
         [6029] = "EnumNotify_Action.EnqueueItemUse",
         [10001] = "EnumNotify_GameTime.ChangeGameSpeed",
         [10016] = "EnumNotify_GameTime.DaySettlementCommitted",
@@ -49,6 +55,11 @@ public class ScreenKeysGameBuildTests
         [19005] = "EnumNotify_Lifecycle.ResumeBattleLogic",
         [19011] = "EnumNotify_Lifecycle.UserUIPauseHoldBegin",
         [19012] = "EnumNotify_Lifecycle.UserUIPauseHoldEnd",
+        [35024] = "EnumNotify_TowerDefense.TowerSlotPickClear",
+        [35060] = "EnumNotify_TowerDefense.QueryTowerSlotPick",
+        [35062] = "EnumNotify_TowerDefense.RequestRepairAll",
+        [43002] = "EnumNotify_Renovation.EnterFromItem",
+        [43025] = "EnumNotify_Renovation.EnterFromDyeItem",
     };
 
     /// <summary>The calls whose callback the host answers over the connection, by their game names.</summary>
@@ -97,6 +108,18 @@ public class ScreenKeysGameBuildTests
     public void The_calls_the_host_answers_are_the_same_events_in_the_game()
     {
         AssertSameEvents(AnsweredByHost, BusKeys.IsAnsweredByHost);
+    }
+
+    /// <summary>These are used by number and no list above pins them by name.</summary>
+    [Theory]
+    [InlineData("EnumNotify_TowerDefense__Enum_MolotovAimStateChanged", BusKeys.AimStateChanged)]
+    [InlineData("EnumNotify_TowerDefense__Enum_MolotovPointSelected", BusKeys.AimPointSelected)]
+    [InlineData("EnumNotify_TowerDefense__Enum_MolotovAimCancel", BusKeys.AimCancel)]
+    [InlineData("EnumNotify_Power__Enum_FuelGeneratorFuelAddBatch", BusKeys.FuelGeneratorFuelAddBatch)]
+    [InlineData("EnumNotify_Power__Enum_HeaterFuelAddBatch", BusKeys.HeaterFuelAddBatch)]
+    public void The_aim_and_batch_fuel_keys_are_the_same_events_in_the_game(string name, int key)
+    {
+        Assert.Equal(key, GameEvents()[name]);
     }
 
     /// <summary>

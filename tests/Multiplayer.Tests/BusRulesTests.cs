@@ -186,6 +186,14 @@ public class BusRulesTests
     }
 
     [Fact]
+    public void An_aim_started_for_a_friend_turns_only_that_friends_camera()
+    {
+        Assert.Equal(Route.ToFriend(Ann), ShownRouteOf(BusKeys.AimStateChanged, Window.Friend(Ann)));
+        Assert.Equal(Route.ToHost, ShownRouteOf(BusKeys.AimStateChanged, Window.Host));
+        Assert.Equal(Route.ToHost, ShownRouteOf(BusKeys.AimStateChanged, Window.World));
+    }
+
+    [Fact]
     public void A_sound_made_for_a_friend_plays_only_for_that_friend()
     {
         Assert.Equal(Route.ToFriend(Ann), ShownRouteOf(BusKeys.FirstSound, Window.Friend(Ann)));
@@ -201,6 +209,7 @@ public class BusRulesTests
     [Theory]
     [InlineData(BusKeys.FloorChanged, true)]
     [InlineData(BusKeys.SetCameraMode, true)]
+    [InlineData(BusKeys.AimStateChanged, true)]
     [InlineData(BusKeys.FirstSound, true)]
     [InlineData(BusKeys.LastSound, true)]
     [InlineData(BusKeys.LastSound + 1, false)]
@@ -422,6 +431,40 @@ public class BusRulesTests
     [InlineData(BusKeys.BatchLayoutUndo, false)]
     [InlineData(BusKeys.BatchLayoutPlanSummary, true)]
     public void Moving_furniture_in_bulk_is_planned_on_the_friends_copy_and_reaches_the_host_as_queued_moves(int key, bool hasCallback)
+    {
+        Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback));
+    }
+
+    [Theory]
+    [InlineData(2126)] // CatPlayMenuRequest
+    [InlineData(40011)] // SortieAimRequest
+    [InlineData(40012)] // SortieRecallRequest
+    [InlineData(40013)] // SortieRepairRequest
+    [InlineData(48004)] // GunTargetAimRequest
+    [InlineData(53012)] // ModThrowAimRequest
+    [InlineData(BusKeys.AimPointSelected)]
+    [InlineData(BusKeys.AimCancel)]
+    public void A_friends_robot_gun_throw_and_cat_clicks_go_to_the_host(int key)
+    {
+        Assert.Equal(CallPlan.SendToHost, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback: false));
+    }
+
+    [Theory]
+    [InlineData(13028)] // QueryHomeShareSnapshot
+    [InlineData(35061)] // QueryRepairAllPlan
+    public void Sharing_the_home_and_the_cost_of_repair_all_ask_the_host(int key)
+    {
+        Assert.Equal(CallPlan.AskHost, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback: true));
+    }
+
+    [Theory]
+    [InlineData(BusKeys.SwitchPlanType, false)]
+    [InlineData(BusKeys.EnterFromItem, false)]
+    [InlineData(BusKeys.EnterFromDyeItem, false)]
+    [InlineData(BusKeys.TowerSlotPickClear, false)]
+    [InlineData(BusKeys.QueryTowerSlotPick, true)]
+    [InlineData(BusKeys.RequestRepairAll, true)]
+    public void The_plan_view_and_repair_all_run_on_the_friends_copy(int key, bool hasCallback)
     {
         Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback));
     }
