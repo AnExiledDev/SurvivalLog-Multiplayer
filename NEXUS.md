@@ -8,7 +8,7 @@ Description (BBCode):
 
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-[b]Multiplayer is early in development.[/b] Friends join over Steam, over the local network, or at the host's internet address. Joining over Steam is new and hasn't been tested much yet. A lot doesn't work yet (see below), so keep a backup of the save you host.
+[b]Multiplayer is an alpha.[/b] Friends join over Steam, over the local network, or at the host's internet address. Joining over Steam is new and hasn't been tested much yet. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 [size=5]How to play[/size]
 Everything happens in the [b]Multiplayer[/b] window. Open it with the [b]Multiplayer[/b] button on the title screen or in the pause menu.
@@ -140,7 +140,7 @@ Open source under MIT. The icons on the plates over each player are from Microso
 
 和朋友一起玩《Survival Log》。由一名玩家开主机，朋友们加入这个世界，每人操控自己的角色。
 
-[b]多人联机目前处于开发早期。[/b]朋友可以通过 Steam、局域网或主机的外网地址加入。通过 Steam 加入是新功能，还没有经过多少测试。很多功能还不能用（见下文），所以请备份你开主机用的存档。
+[b]多人联机目前是早期测试版。[/b]朋友可以通过 Steam、局域网或主机的外网地址加入。通过 Steam 加入是新功能，还没有经过多少测试。很多功能还不能用（见下文），所以请备份你开主机用的存档。
 
 [size=5]怎么玩[/size]
 所有操作都在「多人联机」窗口里。点标题画面或暂停菜单里的「多人联机」按钮打开它。

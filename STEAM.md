@@ -5,7 +5,7 @@ Required items: Exiled's Toolkit (3857695440) and Mod Manager (3857707463).
 Description (Steam BBCode):
 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3857711972][img]https://sldb.core-directive.com/media/steam/needs-bepinex.png?v=2[/img][/url]
 [img]https://sldb.core-directive.com/media/steam/save/1-save-safe.png?v=2[/img]
-[img]https://sldb.core-directive.com/media/steam/alpha.png?v=1[/img]
+[img]https://sldb.core-directive.com/media/steam/alpha.png?v=2[/img]
 [img]https://sldb.core-directive.com/media/steam/languages-6.png?v=1[/img]
 [url=https://sldb.core-directive.com/mods/multiplayer/]This mod's page and the install guide in your language / 中文模组页面和安装教程 / 한국어 모드 페이지와 설치 가이드 / 日本語のMODページと導入ガイド / Страница мода и установка на русском / Page du mod et guide d'installation en français[/url]
 
@@ -21,7 +21,7 @@ Description (Steam BBCode):
 
 Play Survival Log with friends. One player hosts, and up to 3 friends join that world, each with their own character. A setting raises that to 7.
 
-[b]This is an alpha, and a lot doesn't work yet.[/b] Back up the save you host. The mod's page (link at the top) lists what doesn't work. Co-op changes almost every part of the game, and I can't try every situation alone. If something breaks, tell me what you were doing and how many of you were playing, in the comments or on Discord.
+[b]This is an alpha, and a lot doesn't work yet.[/b] Back up the save you host. The mod's page (link at the top) lists what doesn't work. This is a big mod and it's still being built, so bug reports help a lot. If something breaks, tell me what you were doing and how many of you were playing, in the comments or on Discord.
 
 [h2]How to play[/h2]
 Press Multiplayer on the title screen or in the pause menu.
@@ -63,7 +63,7 @@ For bugs, send LogOutput.log and multiplayer.log from the BepInEx folder.
 
 和朋友一起玩《Survival Log》。一名玩家开主机，最多 3 个朋友加入这个世界，每人操控自己的角色。在设置里最多可以改到 7 个。
 
-[b]这是早期测试版，很多功能还不能用。[/b]请备份你开主机用的存档。还不能用的功能列在模组页面上（链接在最上方）。联机几乎改动了游戏的每个部分，我一个人没法试遍所有情况。遇到问题时，请在评论区或 Discord 告诉我你们当时在做什么、有几个人在玩。
+[b]这是早期测试版，很多功能还不能用。[/b]请备份你开主机用的存档。还不能用的功能列在模组页面上（链接在最上方）。这个模组很大，还在制作中，你的 bug 反馈很有帮助。遇到问题时，请在评论区或 Discord 告诉我你们当时在做什么、有几个人在玩。
 
 [h2]怎么玩[/h2]
 点标题画面或暂停菜单里的「多人联机」。

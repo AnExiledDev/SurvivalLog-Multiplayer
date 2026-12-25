@@ -2,7 +2,7 @@
 
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
-**Multiplayer is early in development.** Friends join over Steam, over the local network, or at the host's internet address. Joining over Steam is new and hasn't been tested much yet. A lot doesn't work yet (see below), so keep a backup of the save you host.
+**Multiplayer is an alpha.** Friends join over Steam, over the local network, or at the host's internet address. Joining over Steam is new and hasn't been tested much yet. A lot doesn't work yet (see below), so keep a backup of the save you host.
 
 ## How to play
 
