@@ -4,6 +4,8 @@ Summary: Play Survival Log with friends over Steam or the local network. One pla
 Description (BBCode):
 [center][img]https://sldb.core-directive.com/media/save/1-save-safe.png[/img][/center]
 
+[center][img]https://sldb.core-directive.com/media/notice/alpha.png[/img][/center]
+
 Play Survival Log with friends. One player hosts, and friends join that world, each with their own character.
 
 [b]Multiplayer is early in development.[/b] Friends join over Steam, over the local network, or at the host's internet address. Joining over Steam is new and hasn't been tested much yet. A lot doesn't work yet (see below), so keep a backup of the save you host.
