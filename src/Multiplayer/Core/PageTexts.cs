@@ -47,7 +47,7 @@ public static class PageTexts
         ("badPort", new("Pick a port from 1024 to 65535.", "请填写 1024 到 65535 之间的端口。")),
         ("password", new("Password", "密码")),
         ("passwordPh", new("No password", "无密码")),
-        ("passwordHint", new("Leave it empty to let in anyone who has your address.", "留空则任何知道地址的人都能加入。")),
+        ("passwordHint", new("Leave it empty to let in your Steam friends and anyone who has your address.", "留空则你的 Steam 好友和任何知道地址的人都能加入。")),
         ("seatsHint", new("Change it in the mod's settings.", "可在模组设置中修改。")),
         ("share", new("Share your address", "分享你的地址")),
         ("lan", new("Local network", "局域网")),

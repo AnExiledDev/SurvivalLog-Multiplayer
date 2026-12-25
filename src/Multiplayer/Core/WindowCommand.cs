@@ -114,6 +114,18 @@ public abstract record WindowCommand
     public static WindowCommand? FromPage(string message) =>
         message.StartsWith(Prefix, StringComparison.Ordinal) ? Parse(message.Substring(Prefix.Length)) : null;
 
+    /// <summary>
+    /// Just the command's name out of a whole message, for the log. What comes after it can be a password the player
+    /// typed, and players post their logs.
+    /// </summary>
+    public static string NameIn(string message)
+    {
+        var rest = message.StartsWith(Prefix, StringComparison.Ordinal) ? message.Substring(Prefix.Length) : message;
+        var end = rest.IndexOf('|');
+
+        return end < 0 ? rest : rest.Substring(0, end);
+    }
+
     /// <summary>The command in <paramref name="message"/>, or null for one this mod doesn't know or can't read.</summary>
     public static WindowCommand? Parse(string message)
     {

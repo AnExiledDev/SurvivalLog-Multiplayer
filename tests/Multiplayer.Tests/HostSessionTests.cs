@@ -1307,6 +1307,30 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void A_crowd_of_wrong_passwords_forgets_the_oldest_address_and_keeps_the_newest()
+    {
+        var host = Host();
+        host.Password = "fox";
+
+        void Guess(ulong player, string address, double now)
+        {
+            _link.Addresses[player] = address;
+            host.Heard(player, Bytes(new JoinDetails("wolf", Array.Empty<ModEntry>())), now);
+            host.Heard(player, HelloFrom("Guest"), now);
+        }
+
+        for (var i = 0; i < HostSession.FreePasswordTries; i++) Guess((ulong)(10 + i), "first", 1000);
+        for (var i = 0; i < HostSession.MostTries - 1; i++) Guess((ulong)(100 + i), $"filler {i}", 1001);
+        for (var i = 0; i < HostSession.FreePasswordTries; i++) Guess((ulong)(5000 + i), "last", 1002);
+
+        Guess(6000, "last", 1003);
+        Guess(6001, "first", 1003);
+
+        Assert.Equal(RefuseReason.TooManyTries, Assert.Single(_link.To<Refuse>(6000)).Reason);
+        Assert.Equal(RefuseReason.WrongPassword, Assert.Single(_link.To<Refuse>(6001)).Reason);
+    }
+
+    [Fact]
     public void With_a_password_set_a_friend_who_sent_no_details_is_turned_away()
     {
         var host = Host();

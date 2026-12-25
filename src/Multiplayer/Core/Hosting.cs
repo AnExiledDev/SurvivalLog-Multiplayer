@@ -23,18 +23,25 @@ public sealed class Hosting : IHosting
     /// </summary>
     public const double AcceptSeconds = 1;
 
+    /// <summary>How many strangers are named in the log, so a crowd of them can't fill it.</summary>
+    private const int MostLeftOut = 20;
+
     private readonly IHostLink _link;
     private readonly Action<ulong, byte[]> _heard;
+    private readonly Action<string>? _log;
     private readonly List<ulong> _asking = new();
+    private readonly HashSet<ulong> _leftOut = new();
+    private HashSet<ulong> _friends = new();
     private List<ulong> _inGame = new();
     private double _now;
     private double _nextFriends;
     private double _nextAccept;
 
-    public Hosting(IHostLink link, HostSession session, string modVersion, double now)
+    public Hosting(IHostLink link, HostSession session, string modVersion, double now, Action<string>? log = null)
     {
         _link = link;
         Session = session;
+        _log = log;
         _nextFriends = now;
         _nextAccept = now;
         _heard = (player, bytes) => Session.Heard(player, bytes, _now);
@@ -51,15 +58,24 @@ public sealed class Hosting : IHosting
             // Set first, so a read that throws is tried again in a few seconds, and the frames between still let
             // friends in and hear them.
             _nextFriends = now + FriendsSeconds;
-            _inGame = Hosts.MightJoin(_link.Friends(), _link.App).ToList();
+
+            var friends = _link.Friends();
+
+            _friends = friends.Select(friend => friend.Player).ToHashSet();
+            _inGame = Hosts.MightJoin(friends, _link.App).ToList();
         }
 
-        // Letting players in before reading means a first message is handled the frame it is let through. Anyone who
-        // asked is let in, friend or not: their Hello still has to pass every join check, the password too.
+        // Letting players in before reading means a first message is handled the frame it is let through. A Steam
+        // friend who asked is let in. Anyone else on Steam is let in only while a password is set, which their Hello has
+        // to pass, since a Steam id is no secret.
         _asking.Clear();
         _link.TakeAsking(_asking);
 
-        foreach (var player in _asking) _link.Accept(player);
+        foreach (var player in _asking)
+        {
+            if (_friends.Contains(player) || Session.Password.Length > 0) _link.Accept(player);
+            else if (_leftOut.Count < MostLeftOut && _leftOut.Add(player)) _log?.Invoke($"Steam player {player} asked to join and was left out: they aren't a Steam friend, and no password is set");
+        }
 
         if (now >= _nextAccept)
         {

@@ -49,7 +49,7 @@ Everything happens in the [b]Multiplayer[/b] window. Open it with the [b]Multipl
 [*][b]Your own screens[/b]: screens, storage and furniture work for friends the way they do for the host. A screen shows only on the PC of the player using it. Turn this off with [b]ShareScreens[/b].[/*]
 [*][b]Your own bag, shared gold[/b]: each player has their own bag, but everyone shares the host's gold. Anyone's loan, reward or purchase changes it, and everyone sees the same number. The vehicle's trunk is shared too, so anyone can put things in or take them out.[/*]
 [*][b]One house[/b]: while [b]ShareScreens[/b] is on, friends see the host's furniture at work, like cooking bars, plant growth and the icons over a stove or a bed, and everyone hears the sounds of each other's actions.[/*]
-[*][b]Name plates[/b]: a plate over each other player's character shows their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping. Satiety, Morale, Stamina or Life turns red when it is low. Turn the plates off with [b]NamePlates[/b].[/*]
+[*][b]Name plates[/b]: a plate over each other player's character shows their name, their Satiety, Morale, Stamina and Life, how many items are in their bag, and their ping. Satiety, Morale, Stamina or Life turns red at 20% or less. Turn the plates off with [b]NamePlates[/b].[/*]
 [*][b]Skins[/b]: pick one of 16 people from the game on the Skin tab, and everyone sees your character as that person. You pick a whole character, so clothes and hair can't be changed on their own.[/*]
 [*][b]Shared unlocks[/b]: when the host's game unlocks something, like the map or power, it unlocks for everyone.[/*]
 [*][b]Shared talents and buffs[/b]: a talent a friend picks goes to their own character. Survival plan buffs, morale from a wave's kills, and insomnia from a raid on the house or from the loan shark reach every player.[/*]
@@ -109,7 +109,7 @@ Works in English, Chinese, Korean, Japanese, Russian and French. Korean, Japanes
 [/list]
 
 [size=5]Uninstall[/size]
-Delete [font=Courier New]Multiplayer.dll[/font] from the [font=Courier New]BepInEx\plugins[/font] folder. Your save stays as it is. Friends' characters and their bags are kept in a file next to the save, with the same name plus [font=Courier New].friends[/font]. The game doesn't read it, so you can delete it or leave it. A file ending in [font=Courier New].friends.bad[/font] is a copy the mod kept of a [font=Courier New].friends[/font] file it couldn't read, and you can delete it too. A file with the save's name plus [font=Courier New].taken[/font] lists what you took from friends' bags while they were away, so they can be told when they join. You can delete that one as well. The hosts you joined lately are in [font=Courier New]BepInEx\config\multiplayer-recent.txt[/font], which you can delete too.
+Delete [font=Courier New]Multiplayer.dll[/font] from the [font=Courier New]BepInEx\plugins[/font] folder. Your save stays as it is. Friends' characters and their bags are kept in a file next to the save, with the same name plus [font=Courier New].friends[/font]. The game doesn't read it, so you can delete it or leave it. A file ending in [font=Courier New].bad[/font] is a copy the mod kept of a file it couldn't read, and you can delete it too. A file with the save's name plus [font=Courier New].taken[/font] lists what you took from friends' bags while they were away, so they can be told when they join. You can delete that one as well. The hosts you joined lately are in [font=Courier New]BepInEx\config\multiplayer-recent.txt[/font], which you can delete too.
 
 [size=5]Configuration[/size]
 To change settings, edit [font=Courier New]BepInEx\config\com.dev.survivallog.multiplayer.cfg[/font] while the game is closed, or do it in game on the Mod Manager's Mods screen.
@@ -124,12 +124,12 @@ To change settings, edit [font=Courier New]BepInEx\config\com.dev.survivallog.mu
 [*][b]Skin[/b] (default Ask): how everyone sees your character. [font=Courier New]Default[/font] keeps the look your character has. [font=Courier New]Ask[/font] keeps it too, and opens the Skin tab the first time you join a friend after starting the game. Picking one on the Skin tab changes this setting.[/*]
 [*][b]MostFriends[/b] (default [font=Courier New]3[/font]): how many friends can be in your game at once, from 1 to 7.[/*]
 [*][b]FriendsChangeSpeed[/b] (default on): lets friends use the speed buttons and the pause key in your game. When it's off, only you can change the speed.[/*]
-[*][b]Password[/b] (default blank): the password friends type to join your game. Blank lets anyone who has your address join. It's kept as plain text, so don't use one you use anywhere else.[/*]
+[*][b]Password[/b] (default blank): the password friends type to join your game. Blank lets in your Steam friends and anyone who has your address. It's kept as plain text, so don't use one you use anywhere else.[/*]
 [*][b]WindowKey[/b] (default None): a key that opens and closes the Multiplayer window. It does nothing while you type.[/*]
 [/list]
 
 [size=5]Feedback[/size]
-Found a bug or have an idea? Come say hi in the [url=https://discord.gg/pDrQtqbZgb]unofficial modding Discord for Survival Log[/url], or post in this page's Posts tab. For bugs, please include [font=Courier New]BepInEx\LogOutput.log[/font].
+Found a bug or have an idea? Come say hi in the [url=https://discord.gg/pDrQtqbZgb]unofficial modding Discord for Survival Log[/url], or post in this page's Posts tab. For bugs, please include [font=Courier New]LogOutput.log[/font] and [font=Courier New]multiplayer.log[/font] from the [font=Courier New]BepInEx[/font] folder.
 To reach me directly, message [b]exiled.dev[/b] on Discord. You can find me in the [url=https://discord.gg/pDrQtqbZgb]unofficial modding Discord[/url] and the [url=https://discord.gg/MZGg4gQAUe]official Survival Log Discord[/url]. I'm also on X as [url=https://x.com/AnExiledDev]@AnExiledDev[/url]. My mods are on the [url=https://steamcommunity.com/id/AnExiledDev/myworkshopfiles?appid=4164790]Steam Workshop[/url] too.
 
 [size=5]Source and license[/size]
@@ -181,7 +181,7 @@ Open source under MIT. The icons on the plates over each player are from Microso
 [*][b]各自的界面[/b]：朋友可以像主机一样使用界面、储物和家具。界面只显示在正在使用它的玩家的电脑上。可以用 [b]ShareScreens[/b] 关掉这个功能。[/*]
 [*][b]各自的背包，共用的钱[/b]：每个玩家都有自己的背包，但大家共用主机的钱。不管谁借钱、拿到奖励或买东西，改变的都是同一笔钱，每个人看到的数字也一样。车的后备箱也是大家共用的，谁都可以往里放东西或拿东西。[/*]
 [*][b]同一个家[/b]：开启 [b]ShareScreens[/b] 时，朋友能看到主机家里的家具在做什么，比如烹饪进度条、植物生长，以及炉子或床上方的图标。每个人也都能听到彼此做事的声音。[/*]
-[*][b]名牌[/b]：其他玩家的角色头顶有一块名牌，显示名字、「饱腹」「心态」「精力」「生命」、背包里的物品数量和延迟。这四项偏低时会变红。可以用 [b]NamePlates[/b] 关掉名牌。[/*]
+[*][b]名牌[/b]：其他玩家的角色头顶有一块名牌，显示名字、「饱腹」「心态」「精力」「生命」、背包里的物品数量和延迟。这四项降到 20% 或更低时会变红。可以用 [b]NamePlates[/b] 关掉名牌。[/*]
 [*][b]外观[/b]：在「外观」页从游戏里的 16 个人中选一个，所有人都会看到你的角色变成那个人。选的是整个角色，所以不能单独更换衣服或发型。[/*]
 [*][b]共享解锁[/b]：主机的游戏解锁了某样东西（比如地图或电力）时，所有人都会一起解锁。[/*]
 [*][b]共享天赋和增益[/b]：朋友选的天赋会加到他自己的角色上。「生存规划」的增益、一波丧尸被消灭后得到的「心态」，以及家被袭击或被高利贷催收带来的「失眠」，每个玩家都会得到。[/*]
@@ -240,7 +240,7 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [/list]
 
 [size=5]卸载[/size]
-从 [font=Courier New]BepInEx\plugins[/font] 文件夹中删除 [font=Courier New]Multiplayer.dll[/font]。你的存档保持原样。朋友的角色和背包保存在存档旁边的一个文件里，文件名是存档名加上 [font=Courier New].friends[/font]。游戏不会读取它，删掉或留着都可以。以 [font=Courier New].friends.bad[/font] 结尾的文件，是模组读不出 [font=Courier New].friends[/font] 文件时留下的副本，也可以删掉。存档名加上 [font=Courier New].taken[/font] 的文件，记着朋友不在时你从他们背包里取走的东西，好在他们加入时告诉他们，这个也可以删掉。最近加入过的主机记在 [font=Courier New]BepInEx\config\multiplayer-recent.txt[/font] 里，也可以删掉。
+从 [font=Courier New]BepInEx\plugins[/font] 文件夹中删除 [font=Courier New]Multiplayer.dll[/font]。你的存档保持原样。朋友的角色和背包保存在存档旁边的一个文件里，文件名是存档名加上 [font=Courier New].friends[/font]。游戏不会读取它，删掉或留着都可以。以 [font=Courier New].bad[/font] 结尾的文件，是模组读不出某个文件时留下的副本，也可以删掉。存档名加上 [font=Courier New].taken[/font] 的文件，记着朋友不在时你从他们背包里取走的东西，好在他们加入时告诉他们，这个也可以删掉。最近加入过的主机记在 [font=Courier New]BepInEx\config\multiplayer-recent.txt[/font] 里，也可以删掉。
 
 [size=5]配置[/size]
 要修改设置，可以在关闭游戏后编辑 [font=Courier New]BepInEx\config\com.dev.survivallog.multiplayer.cfg[/font]，也可以在游戏里的 Mod Manager「模组」页面修改。
@@ -255,12 +255,12 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [*][b]Skin[/b]（默认 Ask）：所有人看到的你的角色外观。[font=Courier New]Default[/font] 保持角色原来的外观。[font=Courier New]Ask[/font] 也保持原来的外观，并在启动游戏后第一次加入朋友时打开「外观」页。在「外观」页里选择会修改这个设置。[/*]
 [*][b]MostFriends[/b]（默认 [font=Courier New]3[/font]）：最多可以同时进入你游戏的朋友数量，1 到 7。[/*]
 [*][b]FriendsChangeSpeed[/b]（默认开启）：允许朋友在你的游戏里使用速度按钮和暂停键。关闭后只有你可以调整速度。[/*]
-[*][b]Password[/b]（默认留空）：朋友加入你的游戏时需要输入的密码。留空则任何知道你地址的人都可以加入。密码以明文保存，请不要使用你在别处用的密码。[/*]
+[*][b]Password[/b]（默认留空）：朋友加入你的游戏时需要输入的密码。留空则你的 Steam 好友和任何知道你地址的人都可以加入。密码以明文保存，请不要使用你在别处用的密码。[/*]
 [*][b]WindowKey[/b]（默认 None）：打开和关闭多人联机窗口的按键。正在输入文字时不起作用。[/*]
 [/list]
 
 [size=5]反馈[/size]
-发现 bug 或有好点子？欢迎来 [url=https://discord.gg/pDrQtqbZgb]Survival Log 非官方模组 Discord[/url] 打个招呼，或在本页的「Posts」标签里发帖。报告 bug 时，请附上 [font=Courier New]BepInEx\LogOutput.log[/font]。
+发现 bug 或有好点子？欢迎来 [url=https://discord.gg/pDrQtqbZgb]Survival Log 非官方模组 Discord[/url] 打个招呼，或在本页的「Posts」标签里发帖。报告 bug 时，请附上 [font=Courier New]BepInEx[/font] 文件夹里的 [font=Courier New]LogOutput.log[/font] 和 [font=Courier New]multiplayer.log[/font]。
 想直接联系我，可以在 Discord 上给 [b]exiled.dev[/b] 发消息，我在 [url=https://discord.gg/pDrQtqbZgb]Survival Log 非官方模组 Discord[/url] 和 [url=https://discord.gg/MZGg4gQAUe]Survival Log 官方 Discord[/url] 里。也可以在 X 上找我：[url=https://x.com/AnExiledDev]@AnExiledDev[/url]。我的模组也发布在 [url=https://steamcommunity.com/id/AnExiledDev/myworkshopfiles?appid=4164790]Steam 创意工坊[/url]。
 
 [size=5]源代码与许可[/size]

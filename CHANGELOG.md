@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.16
+
+- With no password set, only your Steam friends can join over Steam. Before, anyone on Steam who had your Steam id could join too. Anyone else needs a password.
+- The wait after wrong passwords now also stops someone who keeps changing their IPv6 address.
+- The password you type never ends up in the log.
+- If the file that notes what you took from friends' bags is damaged, the mod keeps a copy of it before writing a new one.
+
 ## 0.12.15
 
 - Friends can use what Survival Log 1.2.25264 added: playing with the cat, sending, recalling and repairing robots, picking a gun's target, Repair All Defenses and Share Safehouse.

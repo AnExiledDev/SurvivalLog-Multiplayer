@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -271,6 +272,9 @@ internal sealed class LanHost : IPlayerLink, IDisposable
     /// <summary>An address with no close for this long starts over at the first wait.</summary>
     public const int ForgetMs = 600_000;
 
+    /// <summary>The most addresses with a wait kept at once. Past this the one closed longest ago goes.</summary>
+    public const int MostWaits = 1024;
+
     private readonly TcpListener _listener;
     private readonly Func<long> _now;
     private readonly Dictionary<ulong, Player> _players = new();
@@ -325,7 +329,7 @@ internal sealed class LanHost : IPlayerLink, IDisposable
         if (_players.TryGetValue(player, out var found) && !found.IsClosing) found.Connection.Send(bytes);
     }
 
-    /// <summary>The address the player connected from, or their number once their connection is gone.</summary>
+    /// <summary>Where the player connected from, as <see cref="Source"/> gives it, or their number once their connection is gone.</summary>
     public string AddressOf(ulong player) =>
         _players.TryGetValue(player, out var found) ? found.Address.ToString() : player.ToString(CultureInfo.InvariantCulture);
 
@@ -399,7 +403,7 @@ internal sealed class LanHost : IPlayerLink, IDisposable
         {
             if (socket.RemoteEndPoint is not IPEndPoint remote) return false;
 
-            var address = remote.Address.IsIPv4MappedToIPv6 ? remote.Address.MapToIPv4() : remote.Address;
+            var address = Source(remote.Address);
             var now = _now();
 
             if (!IsLetIn(address, now)) return false;
@@ -414,6 +418,23 @@ internal sealed class LanHost : IPlayerLink, IDisposable
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// What a connection's waits and wrong passwords are counted by. An IPv4 address counts whole. One IPv6 connection
+    /// at home has a whole /64 of addresses to pick from, so those count by the /64. Addresses that only work inside one
+    /// network count whole, since every PC there shares the same /64.
+    /// </summary>
+    internal static IPAddress Source(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6) return address.MapToIPv4();
+        if (address.AddressFamily != AddressFamily.InterNetworkV6 || address.IsIPv6LinkLocal || IPAddress.IsLoopback(address)) return address;
+
+        var bytes = address.GetAddressBytes();
+
+        Array.Clear(bytes, 8, 8);
+
+        return new IPAddress(bytes);
     }
 
     private bool IsLetIn(IPAddress address, long now)
@@ -500,6 +521,8 @@ internal sealed class LanHost : IPlayerLink, IDisposable
         ForgetOldWaits(now);
 
         var ms = _waits.TryGetValue(address, out var last) ? Math.Min(last.Ms * 2, MostWaitMs) : FirstWaitMs;
+
+        if (_waits.Count >= MostWaits && !_waits.ContainsKey(address)) _waits.Remove(_waits.MinBy(wait => wait.Value.ClosedAt).Key);
 
         _waits[address] = new CloseWait(ms, now);
     }

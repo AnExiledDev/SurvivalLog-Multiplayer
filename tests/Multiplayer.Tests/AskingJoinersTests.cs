@@ -6,7 +6,8 @@ namespace Multiplayer.Tests;
 /// <summary>
 /// The Steam host used to let in only friends it saw playing this game. A friend set to Invisible or Offline, or
 /// someone joining a Recent host they are no longer friends with, was never let in and only saw "host silent" after
-/// 30 seconds. Steam says who asked to send messages, so the host lets those players in too.
+/// 30 seconds. Steam says who asked to send messages, so the host lets those players in too: friends always, and
+/// anyone else only when a password is set.
 /// </summary>
 public class AskingJoinersTests
 {
@@ -43,14 +44,33 @@ public class AskingJoinersTests
     }
 
     [Fact]
-    public void Someone_no_longer_a_friend_is_let_in_when_they_ask()
+    public void Someone_no_longer_a_friend_is_let_in_with_the_password()
     {
         var host = Host();
+        host.Session.Password = "fox";
 
-        Writes(Cy, "Cy", "");
+        Writes(Cy, "Cy", "fox");
         host.Frame(0.1);
 
         Assert.Single(_link.Out.To<Welcome>(Cy));
+    }
+
+    /// <summary>A Steam id is easy to look up, so with no password it must not be enough to get in.</summary>
+    [Fact]
+    public void A_stranger_on_Steam_stays_out_while_no_password_is_set()
+    {
+        _link.SteamFriends.Add(new SteamFriend(Ann, "Ann", 0, ""));
+        var log = new List<string>();
+        var host = new Hosting(_link, new HostSession(_link, _game, ModVersion, GameBuild, mostFriends: 3, now: 0), ModVersion, 0, log.Add);
+
+        Writes(Cy, "Cy", "");
+        host.Frame(0.1);
+        _link.Ask(Cy);
+        host.Frame(0.2);
+
+        Assert.Empty(_link.Out.To<Welcome>(Cy));
+        Assert.Empty(host.Session.Friends);
+        Assert.Contains(Cy.ToString(), Assert.Single(log));
     }
 
     [Fact]
@@ -58,8 +78,9 @@ public class AskingJoinersTests
     {
         var both = new BothLinks(new FakeSteam(), _link);
         var host = new Hosting(both, new HostSession(both, _game, ModVersion, GameBuild, mostFriends: 3, now: 0), ModVersion, 0);
+        host.Session.Password = "fox";
 
-        Writes(Cy, "Cy", "");
+        Writes(Cy, "Cy", "fox");
         host.Frame(0.1);
 
         Assert.Single(_link.Out.To<Welcome>(Cy));

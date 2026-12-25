@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Multiplayer.Core;
 
@@ -179,6 +180,9 @@ public sealed class HostSession
 
     /// <summary>Wrong passwords a player may give before they have to wait between tries.</summary>
     public const int FreePasswordTries = 3;
+
+    /// <summary>The most addresses with wrong passwords kept at once. Past this the one that tried longest ago goes.</summary>
+    public const int MostTries = 1024;
 
     /// <summary>The first wait after too many wrong passwords. Each wrong one after that doubles it.</summary>
     public const double FirstLockSeconds = 30;
@@ -823,7 +827,12 @@ public sealed class HostSession
 
     private void NoteWrongPassword(string address, double now)
     {
-        if (!_tries.TryGetValue(address, out var tries)) _tries[address] = tries = new Tries();
+        if (!_tries.TryGetValue(address, out var tries))
+        {
+            if (_tries.Count >= MostTries) _tries.Remove(_tries.MinBy(old => old.Value.Last).Key);
+
+            _tries[address] = tries = new Tries();
+        }
 
         tries.Wrong++;
         tries.Last = now;

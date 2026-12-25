@@ -328,6 +328,7 @@ internal static class KeptCharacters
             File.Delete(save + FriendsExtension);
             File.Delete(save + FriendsExtension + BadExtension);
             File.Delete(save + TakenExtension);
+            File.Delete(save + TakenExtension + BadExtension);
         }
         catch (Exception ex)
         {
@@ -667,8 +668,16 @@ internal static class KeptCharacters
         else WriteWhole(file.Taken, notes.Encode());
     }
 
-    private static TakenNotes ReadNotes(SaveFile file) =>
-        File.Exists(file.Taken) ? TakenNotes.Decode(File.ReadAllBytes(file.Taken), file.Run) : new TakenNotes(file.Run);
+    private static TakenNotes ReadNotes(SaveFile file)
+    {
+        if (!File.Exists(file.Taken)) return new TakenNotes(file.Run);
+
+        var bytes = File.ReadAllBytes(file.Taken);
+
+        if (!TakenNotes.CanRead(bytes)) KeepBadCopy(file.Taken, "the notes in it");
+
+        return TakenNotes.Decode(bytes, file.Run);
+    }
 
     private static AgentSave? Deserialize(byte[] bytes) => MemoryPackToolsExpand.DeserializeObject<AgentSave>(new Il2CppStructArray<byte>(bytes));
 
@@ -777,23 +786,23 @@ internal static class KeptCharacters
         if (!File.Exists(path)) return null;
         if (KeptFriends.Decode(File.ReadAllBytes(path)) is { } kept) return kept;
 
-        KeepBadCopy(path);
+        KeepBadCopy(path, "the characters kept in it");
 
         return null;
     }
 
     /// <summary>
-    /// Copies a friends' file that can't be read to one beside it, since the next save writes a new one without the
-    /// characters kept in it.
+    /// Copies a file that can't be read to one beside it, since the next save writes a new one without
+    /// <paramref name="lost"/>.
     /// </summary>
-    private static void KeepBadCopy(string path)
+    private static void KeepBadCopy(string path, string lost)
     {
         var name = Path.GetFileName(path);
 
         try
         {
             File.Copy(path, path + BadExtension, overwrite: true);
-            _log($"Couldn't read {name}, so it was copied to {name}{BadExtension}. The next save writes a new one without the characters kept in it");
+            _log($"Couldn't read {name}, so it was copied to {name}{BadExtension}. The next save writes a new one without {lost}");
         }
         catch (Exception ex)
         {

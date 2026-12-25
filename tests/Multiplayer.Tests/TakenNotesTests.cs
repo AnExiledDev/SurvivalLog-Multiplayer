@@ -197,4 +197,17 @@ public class TakenNotesTests
         Assert.True(TakenNotes.Decode(new byte[] { 9, 1, 2 }, Run).IsEmpty);
         Assert.True(TakenNotes.Decode(new byte[0], Run).IsEmpty);
     }
+
+    [Fact]
+    public void A_damaged_or_newer_file_is_told_apart_from_one_from_another_run()
+    {
+        var whole = SavedAtB().Encode();
+        var newer = (byte[])whole.Clone();
+        newer[0] = 99;
+
+        Assert.True(TakenNotes.CanRead(whole));
+        Assert.False(TakenNotes.CanRead(whole[..^1]));
+        Assert.False(TakenNotes.CanRead(newer));
+        Assert.False(TakenNotes.CanRead(Array.Empty<byte>()));
+    }
 }

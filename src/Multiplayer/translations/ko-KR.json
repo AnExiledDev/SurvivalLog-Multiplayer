@@ -156,9 +156,9 @@
       "text": "비밀번호 없음"
     },
     "Multiplayer.PageTexts.Lines.passwordHint": {
-      "en": "Leave it empty to let in anyone who has your address.",
-      "zh": "留空则任何知道地址的人都能加入。",
-      "text": "비워 두면 주소를 아는 사람은 누구나 들어올 수 있습니다."
+      "en": "Leave it empty to let in your Steam friends and anyone who has your address.",
+      "zh": "留空则你的 Steam 好友和任何知道地址的人都能加入。",
+      "text": "비워 두면 Steam 친구와 주소를 아는 사람은 누구나 들어올 수 있습니다."
     },
     "Multiplayer.PageTexts.Lines.seatsHint": {
       "en": "Change it in the mod's settings.",
@@ -1183,9 +1183,9 @@
       "text": "친구가 내 게임에서 속도 버튼과 일시정지 키를 쓸 수 있게 합니다. 끄면 나만 속도를 바꿀 수 있습니다."
     },
     "Multiplayer.config.Hosting.Password": {
-      "en": "The password friends type to join your game. Empty lets anyone who has your address join. A change applies to the next friend who joins. It is kept in this file as plain text, so don't use one you use anywhere else.",
-      "zh": "朋友加入你的游戏时需要输入的密码。留空则任何知道你地址的人都可以加入。修改后对下一个加入的朋友生效。密码以明文保存在这个文件里，请不要使用你在别处用的密码。",
-      "text": "친구가 내 게임에 참가할 때 입력하는 비밀번호입니다. 비워 두면 내 주소를 아는 사람은 누구나 참가할 수 있습니다. 바꾸면 다음에 참가하는 친구부터 적용됩니다. 이 파일에 암호화되지 않은 텍스트로 저장되므로 다른 곳에서 쓰는 비밀번호는 쓰지 마세요."
+      "en": "The password friends type to join your game. Empty lets in your Steam friends and anyone who has your address. A change applies to the next friend who joins. It is kept in this file as plain text, so don't use one you use anywhere else.",
+      "zh": "朋友加入你的游戏时需要输入的密码。留空则你的 Steam 好友和任何知道你地址的人都可以加入。修改后对下一个加入的朋友生效。密码以明文保存在这个文件里，请不要使用你在别处用的密码。",
+      "text": "친구가 내 게임에 참가할 때 입력하는 비밀번호입니다. 비워 두면 Steam 친구와 내 주소를 아는 사람은 누구나 참가할 수 있습니다. 바꾸면 다음에 참가하는 친구부터 적용됩니다. 이 파일에 암호화되지 않은 텍스트로 저장되므로 다른 곳에서 쓰는 비밀번호는 쓰지 마세요."
     },
     "Multiplayer.config.Local network.Address": {
       "en": "The last address you joined from the Join tab, which the tab shows the next time. It takes an IP address, a computer name, or either with :port on the end. 127.0.0.1 is this PC, for a second copy of the game on the same PC.",

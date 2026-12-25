@@ -5,9 +5,9 @@ Required items: Exiled's Toolkit (3857695440) and Mod Manager (3857707463).
 Description (Steam BBCode):
 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3857711972][img]https://sldb.core-directive.com/media/steam/needs-bepinex.png?v=2[/img][/url]
 [img]https://sldb.core-directive.com/media/steam/save/1-save-safe.png?v=2[/img]
-[img]https://sldb.core-directive.com/media/steam/alpha.png?v=2[/img]
 [img]https://sldb.core-directive.com/media/steam/languages-6.png?v=1[/img]
-[url=https://sldb.core-directive.com/mods/multiplayer/]This mod's page and the install guide in your language / 中文模组页面和安装教程 / 한국어 모드 페이지와 설치 가이드 / 日本語のMODページと導入ガイド / Страница мода и установка на русском / Page du mod et guide d'installation en français[/url]
+[img]https://sldb.core-directive.com/media/steam/alpha.png?v=2[/img]
+[url=https://sldb.core-directive.com/mods/multiplayer/]This mod's page and the install guide in your language / 中文模组页面和安装教程 / 한국어 모드 페이지와 설치 가이드 / 日本語のMODページと導入ガイド / Страница мода и гайд по установке на русском / Page du mod et guide d'installation en français[/url]
 
 [h2]Before you subscribe[/h2]
 [list]
@@ -21,7 +21,7 @@ Description (Steam BBCode):
 
 Play Survival Log with friends. One player hosts, and up to 3 friends join that world, each with their own character. A setting raises that to 7.
 
-[b]This is an alpha, and a lot doesn't work yet.[/b] Back up the save you host. The mod's page (link at the top) lists what doesn't work. This is a big mod and it's still being built, so bug reports help a lot. If something breaks, tell me what you were doing and how many of you were playing, in the comments or on Discord.
+[b]This is an alpha, and a lot doesn't work yet.[/b] Back up the save you host. The mod's page (link at the top) lists what doesn't work. This is a big mod and it's still being built. Bug reports help a lot. If something breaks, tell me what you were doing and how many of you were playing, in the comments or on Discord.
 
 [h2]How to play[/h2]
 Press Multiplayer on the title screen or in the pause menu.
@@ -41,10 +41,10 @@ Press Multiplayer on the title screen or in the pause menu.
 [/list]
 
 [h2]What it touches[/h2]
-It connects your game to your friends' games over Steam or your network. Joining sends you a copy of the host's save, kept apart from your own saves. If you press Show internet address, it asks api.ipify.org for it. Friends' characters are kept in a file next to the host's save. The password is saved as plain text, so don't reuse one.
+It connects your game to your friends' games over Steam, or over your network or the internet on port 27960 (you can change it). Joining sends you a copy of the host's save, kept apart from your own saves. If you press Show internet address, it asks api.ipify.org for it. Friends' characters, and what you took from their bags, are kept in files next to the host's save. The hosts you joined, with their address or Steam id, are listed in BepInEx\config\multiplayer-recent.txt. If two copies of the game run on one PC, the second gets its own web cache folder next to the game's, in AppData\LocalLow. The password is saved as plain text, so don't reuse one.
 
 [h2]Uninstall[/h2]
-Unsubscribe, or delete Multiplayer.dll from BepInEx\plugins. Your save stays as it is.
+Unsubscribe, or delete Multiplayer.dll from BepInEx\plugins. Your save stays as it is. You can also delete the .friends, .taken and .bad files next to it, and BepInEx\config\multiplayer-recent.txt.
 
 [h2]Links[/h2]
 [url=https://github.com/AnExiledDev/SurvivalLog-Multiplayer]Source code (MIT)[/url] | [url=https://discord.gg/pDrQtqbZgb]Modding Discord[/url]
@@ -83,7 +83,7 @@ For bugs, send LogOutput.log and multiplayer.log from the BepInEx folder.
 [/list]
 
 [h2]会用到什么[/h2]
-通过 Steam 或网络连接你和朋友的游戏。加入时会收到主机存档的副本，和你自己的存档分开保存。点「显示外网地址」时会向 api.ipify.org 查询。朋友的角色保存在主机存档旁边的文件里。密码以明文保存，请不要用你在别处用的密码。
+通过 Steam 连接你和朋友的游戏，或者通过局域网或外网，使用端口 27960（可以修改）。加入时会收到主机存档的副本，和你自己的存档分开保存。点「显示外网地址」时会向 api.ipify.org 查询。朋友的角色，以及你从他们背包里取走的东西，保存在主机存档旁边的文件里。加入过的主机和它们的地址或 Steam ID 记在 BepInEx\config\multiplayer-recent.txt 里。同一台电脑上运行两个游戏时，第二个会在 AppData\LocalLow 里游戏原来的网页缓存文件夹旁边使用自己的缓存文件夹。密码以明文保存，请不要用你在别处用的密码。
 
 [h2]卸载[/h2]
-取消订阅，或从 BepInEx\plugins 中删除 Multiplayer.dll。你的存档保持原样。
+取消订阅，或从 BepInEx\plugins 中删除 Multiplayer.dll。你的存档保持原样。存档旁边的 .friends、.taken 和 .bad 文件，以及 BepInEx\config\multiplayer-recent.txt 也可以删掉。

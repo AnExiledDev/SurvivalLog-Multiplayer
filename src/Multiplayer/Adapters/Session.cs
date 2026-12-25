@@ -330,7 +330,7 @@ internal sealed partial class Session : IWindowOwner
     {
         IHostLink? overSteam = steam == null ? null : lan == null ? steam : new BothLinks(lan, steam);
 
-        if (overSteam != null) return new Hosting(overSteam, NewHostSession(overSteam, game, now), _version, now);
+        if (overSteam != null) return new Hosting(overSteam, NewHostSession(overSteam, game, now), _version, now, _log);
 
         return lan == null ? null : new DirectHosting(lan, NewHostSession(lan, game, now));
     }

@@ -54,7 +54,7 @@ public interface IHostLink : ISteamLink
     /// <summary>
     /// Adds the players who asked to send this host messages since the last call to <paramref name="into"/>. Steam
     /// says so for anyone, so this finds joiners the friends list hides: friends set to Invisible or Offline, and
-    /// people who are no longer friends. Does nothing on a connection that doesn't say.
+    /// people who are no longer friends, who need the password. Does nothing on a connection that doesn't say.
     /// </summary>
     void TakeAsking(List<ulong> into) { }
 

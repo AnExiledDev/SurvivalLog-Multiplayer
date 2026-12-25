@@ -78,11 +78,11 @@ internal sealed class MultiplayerWindow
             try
             {
                 if (WindowCommand.FromPage(message) is { } command) Handle(command);
-                else _log($"The window sent something this version doesn't know: {message}");
+                else _log($"The window sent something this version doesn't know: {WindowCommand.NameIn(message)}");
             }
             catch (Exception ex)
             {
-                _log($"The window's \"{message}\" failed: {ex}");
+                _log($"The window's \"{WindowCommand.NameIn(message)}\" failed: {ex}");
                 Notice(Text.Say(Texts.Window.DidntWork), isError: true);
             }
         }

@@ -159,6 +159,9 @@ public sealed class TakenNotes
         return notes is not null && notes.Run == run ? notes : new TakenNotes(run);
     }
 
+    /// <summary>Whether <paramref name="bytes"/> are a notes file this version can read, whatever run it is from.</summary>
+    public static bool CanRead(byte[] bytes) => Read(bytes) is not null;
+
     /// <summary>The stamp and every stamp before it, back through the saves the notes remember.</summary>
     private HashSet<int> StampsBack(int stamp)
     {

@@ -13,7 +13,7 @@ To host:
 1. Load a run, open the Multiplayer window and press **Start hosting** on the **Host** tab.
 2. The Host tab shows the addresses friends join at. Press **Copy** next to one and send it to your friend. A friend on your home network uses the local network address. A friend somewhere else uses your internet address, and needs the port forwarded on your router. Your internet address stays hidden until you press **Show internet address**, so it never shows on stream by accident.
 3. With Steam running, Steam friends don't need an address or a port. You show up in their Join tab, they can press **Join Game** on your Steam profile, and **Invite friends** sends them a Steam invite.
-4. Set a **Password** to keep out anyone you didn't send it to. When it's empty, anyone who has your address can join.
+4. Set a **Password** to keep out anyone you didn't send it to. When it's empty, your Steam friends and anyone who has your address can join.
 5. When you're done, press **Stop hosting**, then press it again to make sure.
 
 To join:
@@ -98,7 +98,7 @@ Works in English, Chinese, Korean, Japanese, Russian and French. Korean, Japanes
 
 ## Uninstall
 
-Delete `Multiplayer.dll` from the `BepInEx\plugins` folder. Your save stays as it is. Friends' characters and their bags are kept in a file next to the save, with the same name plus `.friends`. The game doesn't read it, so you can delete it or leave it. A file ending in `.friends.bad` is a copy the mod kept of a `.friends` file it couldn't read, and you can delete it too. A file with the save's name plus `.taken` lists what you took from friends' bags while they were away, so they can be told when they join. You can delete that one as well. The hosts you joined lately are in `BepInEx\config\multiplayer-recent.txt`, which you can delete too.
+Delete `Multiplayer.dll` from the `BepInEx\plugins` folder. Your save stays as it is. Friends' characters and their bags are kept in a file next to the save, with the same name plus `.friends`. The game doesn't read it, so you can delete it or leave it. A file ending in `.bad` is a copy the mod kept of a file it couldn't read, and you can delete it too. A file with the save's name plus `.taken` lists what you took from friends' bags while they were away, so they can be told when they join. You can delete that one as well. The hosts you joined lately are in `BepInEx\config\multiplayer-recent.txt`, which you can delete too.
 
 ## For mod makers
 
@@ -130,7 +130,7 @@ The tests marked `GameBuild` also check the mod's list of furniture screens agai
 
 ## Feedback and bug reports
 
-Found a bug or have an idea? Come say hi in the [unofficial modding Discord for Survival Log](https://discord.gg/pDrQtqbZgb). When reporting a bug, attach `BepInEx\LogOutput.log`.
+Found a bug or have an idea? Come say hi in the [unofficial modding Discord for Survival Log](https://discord.gg/pDrQtqbZgb). When reporting a bug, attach `LogOutput.log` and `multiplayer.log` from the `BepInEx` folder.
 
 To reach me directly, message `exiled.dev` on Discord. You can find me in the [unofficial modding Discord](https://discord.gg/pDrQtqbZgb) and the [official Survival Log Discord](https://discord.gg/MZGg4gQAUe). I'm also on X as [@AnExiledDev](https://x.com/AnExiledDev).
 

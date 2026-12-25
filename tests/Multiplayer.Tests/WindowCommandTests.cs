@@ -120,4 +120,13 @@ public class WindowCommandTests
         Assert.Null(WindowCommand.FromPage("slmod|packrat|kick|2"));
         Assert.Null(WindowCommand.FromPage("kick|2"));
     }
+
+    [Theory]
+    [InlineData("slmod|multiplayer|password|hunter2", "password")]
+    [InlineData("slmod|multiplayer|join|192.168.1.20|hunter2", "join")]
+    [InlineData("slmod|multiplayer|leave", "leave")]
+    public void The_log_gets_only_a_commands_name_never_what_was_typed(string message, string name)
+    {
+        Assert.Equal(name, WindowCommand.NameIn(message));
+    }
 }

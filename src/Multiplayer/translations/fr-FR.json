@@ -156,9 +156,9 @@
       "text": "Aucun mot de passe"
     },
     "Multiplayer.PageTexts.Lines.passwordHint": {
-      "en": "Leave it empty to let in anyone who has your address.",
-      "zh": "留空则任何知道地址的人都能加入。",
-      "text": "Laissez vide pour laisser entrer toute personne qui a votre adresse."
+      "en": "Leave it empty to let in your Steam friends and anyone who has your address.",
+      "zh": "留空则你的 Steam 好友和任何知道地址的人都能加入。",
+      "text": "Laissez vide pour laisser entrer vos amis Steam et toute personne qui a votre adresse."
     },
     "Multiplayer.PageTexts.Lines.seatsHint": {
       "en": "Change it in the mod's settings.",
@@ -1187,9 +1187,9 @@
       "text": "Permet à vos amis d'utiliser les boutons de vitesse et la touche pause dans votre partie. Si c'est désactivé, vous seul pouvez changer la vitesse."
     },
     "Multiplayer.config.Hosting.Password": {
-      "en": "The password friends type to join your game. Empty lets anyone who has your address join. A change applies to the next friend who joins. It is kept in this file as plain text, so don't use one you use anywhere else.",
-      "zh": "朋友加入你的游戏时需要输入的密码。留空则任何知道你地址的人都可以加入。修改后对下一个加入的朋友生效。密码以明文保存在这个文件里，请不要使用你在别处用的密码。",
-      "text": "Le mot de passe que vos amis entrent pour rejoindre votre partie. Vide, toute personne qui a votre adresse peut entrer. Un changement s'applique au prochain ami qui rejoint la partie. Il est gardé en clair dans ce fichier, n'utilisez donc pas un mot de passe qui vous sert ailleurs."
+      "en": "The password friends type to join your game. Empty lets in your Steam friends and anyone who has your address. A change applies to the next friend who joins. It is kept in this file as plain text, so don't use one you use anywhere else.",
+      "zh": "朋友加入你的游戏时需要输入的密码。留空则你的 Steam 好友和任何知道你地址的人都可以加入。修改后对下一个加入的朋友生效。密码以明文保存在这个文件里，请不要使用你在别处用的密码。",
+      "text": "Le mot de passe que vos amis entrent pour rejoindre votre partie. Vide, vos amis Steam et toute personne qui a votre adresse peuvent entrer. Un changement s'applique au prochain ami qui rejoint la partie. Il est gardé en clair dans ce fichier, n'utilisez donc pas un mot de passe qui vous sert ailleurs."
     },
     "Multiplayer.config.Local network.Address": {
       "en": "The last address you joined from the Join tab, which the tab shows the next time. It takes an IP address, a computer name, or either with :port on the end. 127.0.0.1 is this PC, for a second copy of the game on the same PC.",

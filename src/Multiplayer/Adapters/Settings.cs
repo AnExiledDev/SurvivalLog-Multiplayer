@@ -44,8 +44,8 @@ internal sealed class Settings
             "Lets friends use the speed buttons and the pause key in your game. When this is off, only you can change the speed.\n" +
             "允许朋友在你的游戏里使用速度按钮和暂停键。关闭后只有你可以调整速度。");
         Password = config.Bind("Hosting", "Password", "",
-            "The password friends type to join your game. Empty lets anyone who has your address join. A change applies to the next friend who joins. It is kept in this file as plain text, so don't use one you use anywhere else.\n" +
-            "朋友加入你的游戏时需要输入的密码。留空则任何知道你地址的人都可以加入。修改后对下一个加入的朋友生效。密码以明文保存在这个文件里，请不要使用你在别处用的密码。");
+            "The password friends type to join your game. Empty lets in your Steam friends and anyone who has your address. A change applies to the next friend who joins. It is kept in this file as plain text, so don't use one you use anywhere else.\n" +
+            "朋友加入你的游戏时需要输入的密码。留空则你的 Steam 好友和任何知道你地址的人都可以加入。修改后对下一个加入的朋友生效。密码以明文保存在这个文件里，请不要使用你在别处用的密码。");
         WindowKey = config.Bind("Controls", "WindowKey", KeyCode.None,
             "The key that opens and closes the Multiplayer window, like the Multiplayer button on the title screen and in the pause menu. It does nothing while you type. None leaves it without a key.\n" +
             "打开和关闭多人联机窗口的按键，与标题画面和暂停菜单里的「多人联机」按钮相同。正在输入文字时不起作用。None 表示不绑定按键。");

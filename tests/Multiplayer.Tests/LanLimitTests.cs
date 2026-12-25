@@ -312,6 +312,19 @@ public sealed class LanLimitTests : IDisposable
         Assert.False(nobody.WasClosedUnanswered);
     }
 
+    [Theory]
+    [InlineData("203.0.113.9", "203.0.113.9")]
+    [InlineData("::ffff:203.0.113.9", "203.0.113.9")]
+    [InlineData("2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::")]
+    [InlineData("2001:db8:1:2::1", "2001:db8:1:2::")]
+    [InlineData("2001:db8:1:3::1", "2001:db8:1:3::")]
+    [InlineData("fe80::1", "fe80::1")]
+    [InlineData("::1", "::1")]
+    public void A_new_IPv6_address_from_the_same_home_counts_as_the_same_place(string address, string source)
+    {
+        Assert.Equal(IPAddress.Parse(source), LanHost.Source(IPAddress.Parse(address)));
+    }
+
     [Fact]
     public void The_wait_stops_growing_at_a_minute()
     {

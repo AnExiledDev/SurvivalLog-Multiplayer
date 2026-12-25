@@ -156,9 +156,9 @@
       "text": "パスワードなし"
     },
     "Multiplayer.PageTexts.Lines.passwordHint": {
-      "en": "Leave it empty to let in anyone who has your address.",
-      "zh": "留空则任何知道地址的人都能加入。",
-      "text": "空欄にすると、アドレスを知っている人は誰でも入れます。"
+      "en": "Leave it empty to let in your Steam friends and anyone who has your address.",
+      "zh": "留空则你的 Steam 好友和任何知道地址的人都能加入。",
+      "text": "空欄にすると、Steamのフレンドと、アドレスを知っている人は誰でも入れます。"
     },
     "Multiplayer.PageTexts.Lines.seatsHint": {
       "en": "Change it in the mod's settings.",
@@ -1183,9 +1183,9 @@
       "text": "フレンドがあなたのゲームで速度ボタンと一時停止キーを使えるようにします。オフにすると、速度を変えられるのはあなただけです。"
     },
     "Multiplayer.config.Hosting.Password": {
-      "en": "The password friends type to join your game. Empty lets anyone who has your address join. A change applies to the next friend who joins. It is kept in this file as plain text, so don't use one you use anywhere else.",
-      "zh": "朋友加入你的游戏时需要输入的密码。留空则任何知道你地址的人都可以加入。修改后对下一个加入的朋友生效。密码以明文保存在这个文件里，请不要使用你在别处用的密码。",
-      "text": "フレンドがあなたのゲームに参加するときに入力するパスワードです。空欄なら、あなたのアドレスを知っている人は誰でも参加できます。変更は次に参加するフレンドから反映されます。このファイルにそのままの文字で保存されるので、ほかで使っているパスワードは使わないでください。"
+      "en": "The password friends type to join your game. Empty lets in your Steam friends and anyone who has your address. A change applies to the next friend who joins. It is kept in this file as plain text, so don't use one you use anywhere else.",
+      "zh": "朋友加入你的游戏时需要输入的密码。留空则你的 Steam 好友和任何知道你地址的人都可以加入。修改后对下一个加入的朋友生效。密码以明文保存在这个文件里，请不要使用你在别处用的密码。",
+      "text": "フレンドがあなたのゲームに参加するときに入力するパスワードです。空欄なら、Steamのフレンドと、あなたのアドレスを知っている人は誰でも参加できます。変更は次に参加するフレンドから反映されます。このファイルにそのままの文字で保存されるので、ほかで使っているパスワードは使わないでください。"
     },
     "Multiplayer.config.Local network.Address": {
       "en": "The last address you joined from the Join tab, which the tab shows the next time. It takes an IP address, a computer name, or either with :port on the end. 127.0.0.1 is this PC, for a second copy of the game on the same PC.",
