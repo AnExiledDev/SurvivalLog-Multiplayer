@@ -93,7 +93,7 @@ Works in English, Chinese, Korean, Japanese, Russian and French. Korean, Japanes
 
 1. Install the [BepInEx Pack for Survival Log](https://www.nexusmods.com/survivallog/mods/12) (if no other mods were installed before, start the game once so BepInEx finishes setup, then quit).
 2. Install Exiled's Toolkit. Download `ExiledToolkit-x.y.z.zip` from [its latest release](https://github.com/AnExiledDev/SurvivalLog-ExiledToolkit/releases/latest) or from [Nexus Mods](https://www.nexusmods.com/survivallog/mods/61), and extract it into the game folder (the folder with `SurvivalLog.exe`).
-3. Download `Multiplayer-x.y.z.zip` from the [latest release](https://github.com/AnExiledDev/SurvivalLog-Multiplayer/releases/latest).
+3. Download `Multiplayer-x.y.z.zip` from the [latest release](https://github.com/AnExiledDev/SurvivalLog-Multiplayer/releases/latest) or from [Nexus Mods](https://www.nexusmods.com/survivallog/mods/173).
 4. Extract the zip into the game folder (the folder with `SurvivalLog.exe`). It holds a `BepInEx` folder, so the DLL lands in the right place. When asked, merge the folders. The result should be:
    `C:\Program Files (x86)\Steam\steamapps\common\Survival Log\BepInEx\plugins\Multiplayer.dll`
 
@@ -131,7 +131,7 @@ The tests marked `GameBuild` also check the mod's list of furniture screens agai
 
 ## Feedback and bug reports
 
-Found a bug or have an idea? Come say hi in the [unofficial modding Discord for Survival Log](https://discord.gg/pDrQtqbZgb). When reporting a bug, attach `LogOutput.log` and `multiplayer.log` from the `BepInEx` folder.
+Found a bug or have an idea? Come say hi in the [unofficial modding Discord for Survival Log](https://discord.gg/pDrQtqbZgb). You can also post in the Posts tab of the mod's [Nexus Mods page](https://www.nexusmods.com/survivallog/mods/173). When reporting a bug, attach `LogOutput.log` and `multiplayer.log` from the `BepInEx` folder.
 
 To reach me directly, message `exiled.dev` on Discord. You can find me in the [unofficial modding Discord](https://discord.gg/pDrQtqbZgb) and the [official Survival Log Discord](https://discord.gg/MZGg4gQAUe). I'm also on X as [@AnExiledDev](https://x.com/AnExiledDev).
 

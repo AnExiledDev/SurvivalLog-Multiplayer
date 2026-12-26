@@ -65,6 +65,7 @@
     <AssemblyMetadata Include="ModManager.Category" Value="Gameplay" />
     <AssemblyMetadata Include="ModManager.GameVersion" Value="1.2.25264" />
     <AssemblyMetadata Include="ModManager.GitHub" Value="AnExiledDev/SurvivalLog-Multiplayer" />
+    <AssemblyMetadata Include="ModManager.NexusId" Value="173" />
     <AssemblyMetadata Include="ModManager.Changelog" Value="https://github.com/AnExiledDev/SurvivalLog-Multiplayer/blob/main/CHANGELOG.md" />
   </ItemGroup>
 
