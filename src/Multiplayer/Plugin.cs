@@ -39,6 +39,7 @@ public sealed class Plugin : BasePlugin
         FriendGame.Apply(hooks);
         Saves.Apply(hooks);
         SkinSwap.Apply(hooks, log.Write);
+        DailyUseHooks.Apply(hooks);
         log.Write($"{ShowRelay.Hooked} of {ShowRelay.HookCount} animation hooks in; hosting {(HostGame.CanHost ? "can" : "can't")} start");
 
         var session = new Session(Settings.Bind(Config), Version, log.Write);

@@ -587,6 +587,30 @@ internal sealed class HostGame : IHostGame
         // Clearing the queue doesn't go through the cancel hook, so the wait for furniture has to be dropped here.
         _turns.Left(body);
         RunOrder(body, new ClearQueued());
+        StopCurrentAction(body);
+    }
+
+    /// <summary>
+    /// Clearing the queue leaves the action the character is doing now. Looking in a shelf or a shop has no end of its
+    /// own and only stops when its window closes, so a friend who left with one open would keep it in use for good, and
+    /// everyone else who clicked it would wait. This stops it the way closing the window does.
+    /// </summary>
+    private void StopCurrentAction(long body)
+    {
+        try
+        {
+            if (!IsCurrent || Game.World?._AgentManager?.GetAgent(body)?.TryCast<LeadingRole>() is not { } role) return;
+            if (role.GetAgentComponent<ActionComponent>() is not { } action || ActionOf(action) == IntPtr.Zero) return;
+
+            var target = action._TargetId_k__BackingField;
+
+            role.CloseBtBag();
+            _log($"Character {body} stopped what it was doing on {target}, since its player left");
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't stop what character {body} was doing after its player left: {ex.Message}");
+        }
     }
 
     /// <summary>

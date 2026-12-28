@@ -1319,6 +1319,13 @@ internal sealed class FriendGame : IFriendGame
 
     private bool IsMine(long agent) => _mine != 0 && agent == _mine;
 
+    /// <summary>The name the host knows this player by while they play their own character in the host's world, or null.</summary>
+    public static string? PlayingAs =>
+        _joined is { _isMirroring: false, _session: { State: FriendState.Playing } session } ? DailyUses.OwnName(session.Body, session.Roster) : null;
+
+    /// <summary>Whether <paramref name="agent"/> is this player's own character in the host's world.</summary>
+    public static bool IsOwnCharacter(long agent) => _joined is { } game && game.IsMine(agent);
+
     // ---- Hooks ----
 
     private static void FillIds(MapSearcher __0)
