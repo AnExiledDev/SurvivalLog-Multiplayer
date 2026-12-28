@@ -1,22 +1,20 @@
-// The Multiplayer window, drawn over the game's web UI in its own shadow root so the game's styles never meet ours.
+// The Multiplayer window, drawn over the game's web UI in Root.html with the look the mods share (window.ExiledLook).
 // The plugin sends the whole view (open, update) and this page draws it. Every button sends a short message back,
 // and the plugin does the work. Nothing here changes the game by itself.
 (function () {
   if (window.__slmultiplayer) return;
 
   const PREFIX = 'slmod|multiplayer|';
+  // The name the Toolkit's UI size setting knows this window by.
+  const UI_SIZE_NAME = 'Multiplayer';
+  const STYLE_ID = 'slmultiplayer-style';
+  const look = window.ExiledLook;
   // Exiled's Toolkit's page API, once its script has run (see startWithToolkit).
   let etk = null;
   // Each argument is URI-encoded, so a password or a name can hold any character, a bar included.
   const send = (verb, ...args) => {
     if (etk) etk.send(PREFIX, [verb].concat(args.map((a) => encodeURIComponent(String(a)))).join('|'));
   };
-
-  // Icons and the game's Chinese font live in the web UI folder. Without the font the window falls back to Windows fonts.
-  const at = location.href.indexOf('/WebUI/');
-  const WEBUI = at >= 0 ? location.href.slice(0, at + 7) : '../../';
-  const FONTS_ID = 'slmultiplayer-fonts';
-  const FONTS = `@font-face{font-family:"SL MP Sans";src:url("${WEBUI}Res/GameResult/SourceHanSansSC-Regular-2.otf");font-weight:400 600}@font-face{font-family:"SL MP Sans";src:url("${WEBUI}Res/GameResult/SourceHanSansSC-Heavy-2.otf");font-weight:700 900}`;
 
   // ---------- icons ----------
   const svg = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
@@ -25,21 +23,12 @@
     join: svg('<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M4 12h11M11 8l4 4-4 4"/>'),
     players: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>'),
     bags: svg('<path d="M6 10a6 6 0 0 1 12 0v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9 6.5V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"/><path d="M9 14h6v3H9z"/>'),
-    copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'),
     check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
-    paste: svg('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/>'),
     eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
     eyeOff: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>'),
-    x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
     globe: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
     lan: svg('<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-2h12v2"/>'),
-    send: svg('<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>'),
-    lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
     power: svg('<path d="M12 3v9"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/>'),
-    leave: svg('<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M20 12H9M16 8l4 4-4 4"/>'),
-    take: svg('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>'),
-    pin: svg('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
-    layers: svg('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'),
     warn: svg('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>'),
     user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
     box: svg('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>'),
@@ -49,343 +38,108 @@
 
   // ---------- look ----------
   const CSS = `
-:host { all: initial; }
-* { box-sizing: border-box; }
-button { font: inherit; }
-#stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; font-family: "SL MP Sans", "Microsoft YaHei", "PingFang SC", sans-serif; color: var(--text); -webkit-font-smoothing: antialiased;
-  --text: #e9f0ea; --dim: #a1b3ad; --faint: #6e807b; --line: rgba(190, 225, 215, .10); --line2: rgba(190, 225, 215, .18);
-  --amber: #f4b847; --green: #6fdc9c; --red: #ef6a5b; --blue: #6cc4e0; --mono: "Cascadia Mono", Consolas, "Courier New", monospace; }
-#veil { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(6, 10, 12, .55), rgba(2, 4, 5, .82)); }
-#win { position: absolute; left: 50%; top: 50%; width: 1280px; height: 800px; margin: -400px 0 0 -640px; display: grid; grid-template-columns: 272px minmax(0, 1fr); border-radius: 22px; overflow: hidden;
-  background: linear-gradient(165deg, #19242b 0%, #11181c 55%, #0d1316 100%); border: 1px solid rgba(190, 225, 215, .14);
-  box-shadow: 0 40px 120px rgba(0, 0, 0, .65), 0 0 0 1px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05); }
-#win.opening { animation: rise .26s cubic-bezier(.2, .9, .3, 1.08); }
-#veil.opening { animation: fade .2s ease-out; }
-@keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
-@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes ping { 0% { transform: scale(1); opacity: .75; } 100% { transform: scale(3.2); opacity: 0; } }
-@keyframes wave { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.4); opacity: 0; } }
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-@keyframes nudge { 0%, 100% { transform: none; } 30% { transform: translateX(-3px); } 70% { transform: translateX(3px); } }
-
-/* the rail */
-#rail { position: relative; display: flex; flex-direction: column; padding: 28px 18px 20px; background: linear-gradient(180deg, rgba(0, 0, 0, .3), rgba(0, 0, 0, .12)); border-right: 1px solid var(--line); overflow: hidden; }
-#rail::before { content: ''; position: absolute; left: -200px; bottom: -200px; width: 480px; height: 480px; border-radius: 50%; background: repeating-radial-gradient(circle, transparent 0 34px, rgba(244, 184, 71, .055) 34px 35px); pointer-events: none; }
-.brand { position: relative; display: flex; align-items: center; gap: 13px; padding: 0 8px 24px; }
-.brand svg { width: 40px; height: 40px; color: var(--amber); filter: drop-shadow(0 0 10px rgba(244, 184, 71, .35)); }
-.brand b { display: block; font-size: 22px; font-weight: 800; letter-spacing: .02em; }
-.brand span { display: block; margin-top: 1px; font-size: 13px; color: var(--faint); letter-spacing: .08em; text-transform: uppercase; }
-.status { position: relative; display: flex; gap: 15px; align-items: center; padding: 15px 16px; margin-bottom: 22px; border-radius: 15px; background: rgba(255, 255, 255, .035); border: 1px solid var(--line); }
-.orb { position: relative; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 12px var(--c); }
-.orb::before, .orb::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--c); opacity: 0; }
-.status.live .orb::before { animation: ping 2.4s ease-out infinite; }
-.status.live .orb::after { animation: ping 2.4s ease-out 1.2s infinite; }
-.status b { display: block; font-size: 16px; font-weight: 700; }
-.status span { display: block; max-width: 170px; margin-top: 2px; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.s-alone { --c: #6e807b; } .s-hosting { --c: var(--amber); } .s-joining { --c: var(--blue); } .s-joined { --c: var(--green); }
-.tabs { position: relative; display: flex; flex-direction: column; gap: 6px; }
-.tab { position: relative; display: flex; align-items: center; gap: 14px; height: 54px; padding: 0 16px; border: 0; border-radius: 13px; background: transparent; color: var(--dim); font-size: 17px; font-weight: 600; text-align: left; cursor: pointer; transition: background .15s, color .15s; }
-.tab svg { flex: none; width: 22px; height: 22px; }
-.tab:hover { background: rgba(255, 255, 255, .045); color: var(--text); }
-.tab.on { background: linear-gradient(90deg, rgba(244, 184, 71, .17), rgba(244, 184, 71, .03)); color: var(--text); }
-.tab.on svg { color: var(--amber); }
-.tab.on::before { content: ''; position: absolute; left: -18px; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: var(--amber); box-shadow: 0 0 12px var(--amber); }
-.tab em { margin-left: auto; min-width: 26px; height: 24px; padding: 0 8px; border-radius: 12px; background: rgba(255, 255, 255, .08); color: var(--text); font-style: normal; font-size: 13px; font-weight: 700; line-height: 24px; text-align: center; }
-.tab.on em { background: var(--amber); color: #1d1404; }
-.foot { position: relative; margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 6px 0; border-top: 1px solid var(--line); }
-.key { font-size: 13px; color: var(--faint); }
-.key kbd { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line2); background: rgba(255, 255, 255, .05); color: var(--dim); font: 600 12px var(--mono); }
-.closer { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line2); background: rgba(255, 255, 255, .04); color: var(--dim); font-size: 14px; font-weight: 600; cursor: pointer; }
-.closer:hover { background: rgba(255, 255, 255, .09); color: var(--text); }
-.closer svg { width: 16px; height: 16px; }
-
-/* the main side */
-#main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-#head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 34px 44px 22px; }
-#head h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: .01em; }
-#head p { margin: 6px 0 0; font-size: 16px; color: var(--dim); }
-#body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 44px 40px; }
-#body::-webkit-scrollbar { width: 10px; }
-#body::-webkit-scrollbar-thumb { border-radius: 5px; background: rgba(255, 255, 255, .1); border: 2px solid transparent; background-clip: padding-box; }
-.cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 22px; align-items: start; }
-.cols > .card + .card { margin-top: 0; }
-.card { position: relative; padding: 24px; border-radius: 17px; background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .018)); border: 1px solid var(--line); }
-.card + .card, .card + .btn, .stack > * + * { margin-top: 18px; }
-.card h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
-.card h3 svg { width: 18px; height: 18px; color: var(--faint); }
-.card h3 .count { margin-left: auto; letter-spacing: 0; text-transform: none; color: var(--faint); font-weight: 600; }
-.hint { margin: 9px 0 0; font-size: 13px; line-height: 1.55; color: var(--faint); }
-
-/* buttons */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 46px; padding: 0 22px; border-radius: 12px; border: 1px solid transparent; font-size: 16px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: transform .08s, background .15s, box-shadow .15s, border-color .15s, color .15s; }
-.btn svg { width: 20px; height: 20px; flex: none; }
-.btn:active:not(:disabled) { transform: translateY(1px); }
-.btn:disabled { opacity: .4; cursor: default; }
-.btn.primary { background: linear-gradient(180deg, #ffcd66, #f0a92e); color: #1d1404; box-shadow: 0 6px 20px rgba(244, 184, 71, .25), inset 0 1px 0 rgba(255, 255, 255, .45); }
-.btn.primary:hover:not(:disabled) { box-shadow: 0 8px 30px rgba(244, 184, 71, .42), inset 0 1px 0 rgba(255, 255, 255, .45); }
-.btn.ghost { background: rgba(255, 255, 255, .045); border-color: var(--line2); color: var(--text); }
-.btn.ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .09); }
-.btn.blue { background: rgba(108, 196, 224, .12); border-color: rgba(108, 196, 224, .4); color: #a9e3f5; }
-.btn.blue:hover:not(:disabled) { background: rgba(108, 196, 224, .22); }
-.btn.danger { background: rgba(239, 106, 91, .1); border-color: rgba(239, 106, 91, .4); color: #ff9e91; }
-.btn.danger:hover:not(:disabled) { background: rgba(239, 106, 91, .2); }
-.btn.danger.armed { background: var(--red); border-color: var(--red); color: #fff; animation: nudge .28s; }
-.big { height: 64px; padding: 0 36px; border-radius: 17px; font-size: 20px; }
-.big svg { width: 24px; height: 24px; }
-.wide { width: 100%; }
-.sm { height: 38px; padding: 0 15px; border-radius: 10px; font-size: 14px; }
-.sm svg { width: 17px; height: 17px; }
-.icon-btn { flex: none; display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; border: 0; background: transparent; color: var(--faint); cursor: pointer; }
-.icon-btn:hover { background: rgba(255, 255, 255, .07); color: var(--text); }
-.icon-btn svg { width: 18px; height: 18px; }
-
-/* text boxes */
-.field { display: block; }
-.field + .field, .hint + .field { margin-top: 18px; }
-.field > span { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
-.box { position: relative; display: flex; align-items: center; height: 52px; border-radius: 13px; background: rgba(0, 0, 0, .34); border: 1px solid var(--line2); transition: border-color .15s, box-shadow .15s; }
-.box:focus-within { border-color: rgba(244, 184, 71, .7); box-shadow: 0 0 0 4px rgba(244, 184, 71, .12); }
-.box.bad { border-color: var(--red); box-shadow: 0 0 0 4px rgba(239, 106, 91, .12); }
-.box > svg { flex: none; width: 18px; height: 18px; margin-left: 16px; color: var(--faint); }
-.box input { flex: 1; min-width: 0; height: 100%; padding: 0 14px; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 17px; }
-.box input::placeholder { color: #5b6c68; }
-.box input.mono { font-family: var(--mono); font-size: 18px; letter-spacing: .02em; }
-.box .icon-btn { margin-right: 7px; }
-.pair { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px; }
-.pair .field + .field { margin-top: 0; }
-
-/* the address readout */
-.addr-label { display: flex; align-items: center; gap: 8px; margin: 22px 0 10px; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
-.addr-label.first { margin-top: 0; }
-.addr-label svg { width: 16px; height: 16px; }
-.lcd { position: relative; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 0 11px 0 22px; border-radius: 15px; background: radial-gradient(ellipse at 30% 0%, #11261b, #07100c 72%); border: 1px solid rgba(140, 240, 170, .17); box-shadow: inset 0 2px 14px rgba(0, 0, 0, .6); overflow: hidden; }
-.lcd::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px); pointer-events: none; }
-.lcd + .lcd { margin-top: 10px; }
-.lcd-text { flex: 1; min-width: 0; font-family: var(--mono); font-size: 28px; color: #a8f7c1; text-shadow: 0 0 14px rgba(120, 240, 160, .45); letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lcd.quiet .lcd-text { font-family: inherit; font-size: 17px; color: #5f8a6e; text-shadow: none; letter-spacing: 0; }
-.lcd.quiet.bad .lcd-text { color: #d99087; }
-.lcd .spin { width: 20px; height: 20px; border-radius: 50%; border: 2px solid rgba(168, 247, 193, .25); border-top-color: #a8f7c1; animation: spin .8s linear infinite; }
-.copy { position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 17px; border-radius: 11px; border: 1px solid rgba(140, 240, 170, .24); background: rgba(140, 240, 170, .07); color: #c2f6d2; font-size: 15px; font-weight: 700; cursor: pointer; transition: background .15s, color .15s; }
-.copy:hover { background: rgba(140, 240, 170, .15); }
-.copy.done { background: #7be3a0; border-color: #7be3a0; color: #06210f; }
-.copy svg { width: 18px; height: 18px; }
-
-/* the beacon */
-.hero { display: flex; flex-direction: column; align-items: center; padding: 50px 40px 46px; text-align: center; overflow: hidden; }
-.beacon { position: relative; isolation: isolate; display: grid; place-items: center; width: 156px; height: 156px; margin-bottom: 26px; --glow: rgba(244, 184, 71, .34); }
-.beacon::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: radial-gradient(circle, var(--glow) 0%, transparent 70%); }
-.beacon i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(244, 184, 71, .5); opacity: 0; animation: wave 3s ease-out infinite; }
-.beacon i:nth-child(2) { animation-delay: 1s; }
-.beacon i:nth-child(3) { animation-delay: 2s; }
-.beacon span { position: relative; display: grid; place-items: center; width: 86px; height: 86px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffd77d, #e09a1e); color: #2a1a02; box-shadow: inset 0 -4px 10px rgba(0, 0, 0, .2); }
-.beacon span svg { width: 42px; height: 42px; }
-.beacon.quiet { --glow: transparent; }
-.beacon.quiet i { border-color: rgba(161, 179, 173, .22); animation-duration: 4.5s; }
-.beacon.quiet span { background: radial-gradient(circle at 35% 30%, #3b4b50, #1f2a2e); color: var(--dim); box-shadow: none; }
-.beacon.blue { --glow: rgba(108, 196, 224, .3); }
-.beacon.blue i { border-color: rgba(108, 196, 224, .5); }
-.beacon.blue span { background: radial-gradient(circle at 35% 30%, #a8e6f7, #3fa7c9); color: #06222c; }
-.hero h2, .connect h2 { margin: 0; font-size: 30px; font-weight: 800; }
-.hero p { max-width: 470px; margin: 12px 0 30px; font-size: 17px; line-height: 1.6; color: var(--dim); }
-.why { display: flex; align-items: center; gap: 10px; margin-top: 20px; padding: 12px 16px; border-radius: 12px; background: rgba(239, 106, 91, .08); border: 1px solid rgba(239, 106, 91, .25); color: #ffb3a8; font-size: 15px; text-align: left; }
-.why svg { flex: none; width: 18px; height: 18px; }
-
-/* seats */
-.seat-count { display: flex; align-items: baseline; gap: 10px; }
-.seat-count b { font-size: 60px; font-weight: 900; line-height: 1; }
-.seat-count span { font-size: 24px; font-weight: 700; color: var(--faint); }
-.seats { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 8px; }
-.seats i { width: 40px; height: 40px; border-radius: 12px; border: 2px dashed rgba(161, 179, 173, .28); }
-.seats i.on { border: 0; background: linear-gradient(180deg, #8af0b0, #4fc785); box-shadow: 0 0 16px rgba(111, 220, 156, .35); }
-.seat-note { font-size: 14px; color: var(--dim); }
-
-/* Steam */
-.steam-row { display: flex; align-items: center; gap: 18px; }
-.steam-row .ico { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 15px; background: linear-gradient(180deg, rgba(108, 196, 224, .26), rgba(108, 196, 224, .08)); color: var(--blue); }
-.steam-row .ico svg { width: 28px; height: 28px; }
-.steam-row.off .ico { background: rgba(255, 255, 255, .05); color: var(--faint); }
-.steam-row p { flex: 1; margin: 0; font-size: 15px; line-height: 1.55; color: var(--dim); }
-
-/* people */
-.av { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; overflow: hidden; background: linear-gradient(145deg, hsl(var(--h), 55%, 48%), hsl(calc(var(--h) + 40), 60%, 30%)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
-.av b { font-size: 20px; font-weight: 800; color: rgba(255, 255, 255, .95); text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
-.av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.av.sm { width: 40px; height: 40px; border-radius: 12px; }
-.av.sm b { font-size: 16px; }
-.hosts, .recent, .plist, .bag-friends { display: flex; flex-direction: column; gap: 10px; }
-.host-card { display: flex; align-items: center; gap: 16px; padding: 12px 12px 12px 14px; border-radius: 15px; background: rgba(0, 0, 0, .2); border: 1px solid var(--line); transition: border-color .15s, background .15s; }
-.host-card:hover { border-color: rgba(108, 196, 224, .35); background: rgba(108, 196, 224, .05); }
-.grow { flex: 1; min-width: 0; }
-.grow b { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.grow span { display: block; margin-top: 3px; font-size: 13px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.grow span.mono { font-family: var(--mono); }
-.ver { display: flex !important; align-items: baseline; gap: 7px; font-weight: 600; white-space: normal !important; line-height: 1.35; }
-.ver::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; transform: translateY(-1px); }
-.host-card .btn, .recent-row .btn { flex: none; }
-.ver.ok { color: var(--green) !important; }
-.ver.bad { color: #ffb3a8 !important; }
-.recent-row { display: flex; align-items: center; gap: 14px; padding: 9px 8px 9px 10px; border-radius: 13px; background: rgba(0, 0, 0, .18); border: 1px solid var(--line); }
-.rc-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: rgba(255, 255, 255, .05); color: var(--dim); }
-.rc-ico svg { width: 20px; height: 20px; }
-.rc-ico.steam { background: rgba(108, 196, 224, .1); color: var(--blue); }
-.recent-wrap { margin-top: 26px; }
-.sub-head { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
-
-/* the radar */
-.radar-wrap { display: flex; flex-direction: column; align-items: center; padding: 24px 10px 12px; text-align: center; }
-.radar { position: relative; width: 176px; height: 176px; margin-bottom: 24px; border-radius: 50%; background: radial-gradient(circle, rgba(108, 196, 224, .09), rgba(108, 196, 224, .02) 70%); border: 1px solid rgba(108, 196, 224, .26); overflow: hidden; }
-.radar::before, .radar::after { content: ''; position: absolute; border-radius: 50%; border: 1px solid rgba(108, 196, 224, .17); }
-.radar::before { inset: 29px; }
-.radar::after { inset: 60px; }
-.radar .cross { position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(50% - .5px), rgba(108, 196, 224, .18) 50%, transparent calc(50% + .5px)), linear-gradient(0deg, transparent calc(50% - .5px), rgba(108, 196, 224, .18) 50%, transparent calc(50% + .5px)); }
-.radar .sweep { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, rgba(108, 196, 224, .5), rgba(108, 196, 224, 0) 26%, transparent); animation: spin 3.2s linear infinite; }
-.radar .dot { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 12px var(--blue); }
-.radar-wrap.off .radar { filter: grayscale(1); opacity: .5; }
-.radar-wrap.off .sweep { animation: none; display: none; }
-.radar-wrap b { font-size: 18px; }
-.radar-wrap span { max-width: 330px; margin-top: 7px; font-size: 14px; line-height: 1.5; color: var(--faint); }
-
-/* joining */
-.connect { display: flex; flex-direction: column; align-items: center; max-width: 660px; margin: 26px auto 0; text-align: center; }
-.steps { display: flex; width: 100%; margin: 34px 0 24px; padding: 0; list-style: none; }
-.steps li { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 11px; color: var(--faint); font-size: 15px; font-weight: 600; }
-.steps li::before { content: ''; position: absolute; top: 20px; left: -50%; right: 50%; height: 2px; background: var(--line2); }
-.steps li:first-child::before { display: none; }
-.steps li i { position: relative; z-index: 1; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #18232a; border: 2px solid var(--line2); font-style: normal; font-weight: 800; }
-.steps li i svg { width: 20px; height: 20px; }
-.steps li.done { color: var(--dim); }
-.steps li.done i { background: var(--green); border-color: var(--green); color: #06210f; }
-.steps li.done::before, .steps li.now::before { background: var(--green); }
-.steps li.now { color: var(--text); }
-.steps li.now i { border-color: var(--amber); color: var(--amber); box-shadow: 0 0 0 6px rgba(244, 184, 71, .12); }
-.steps em { font-style: normal; font-family: var(--mono); color: var(--amber); }
-.bar { width: 100%; height: 10px; border-radius: 6px; background: rgba(255, 255, 255, .06); overflow: hidden; }
-.bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #f0a92e, #ffd77d); box-shadow: 0 0 14px rgba(244, 184, 71, .5); transition: width .45s ease; }
-.connect .btn { margin-top: 30px; }
-.connect .again { margin-top: 18px; display: flex; align-items: center; gap: 12px; font-size: 17px; color: var(--blue); }
-.connect .again .spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid rgba(108, 196, 224, .25); border-top-color: var(--blue); animation: spin .8s linear infinite; }
-.joined { display: flex; align-items: center; gap: 22px; }
-.joined .grow b { font-size: 22px; white-space: normal; }
-.joined .grow span { font-size: 15px; white-space: normal; }
-.err { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 18px; padding: 14px 16px; border-radius: 13px; background: rgba(239, 106, 91, .1); border: 1px solid rgba(239, 106, 91, .35); color: #ffbbb1; font-size: 15px; line-height: 1.45; }
-.err svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
-
-/* players */
-.player { display: grid; grid-template-columns: 52px minmax(0, 1fr) 150px 112px 184px 96px; align-items: center; gap: 18px; padding: 14px 18px; border-radius: 17px; background: linear-gradient(180deg, rgba(255, 255, 255, .042), rgba(255, 255, 255, .015)); border: 1px solid var(--line); }
-.player.me { border-color: rgba(244, 184, 71, .3); }
-.p-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.p-name b { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.badge { flex: none; padding: 3px 9px; border-radius: 7px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-.badge.host { background: rgba(244, 184, 71, .16); color: var(--amber); }
-.badge.me { background: rgba(255, 255, 255, .08); color: var(--dim); }
-.p-where { display: flex; align-items: center; gap: 6px; min-height: 22px; margin-top: 5px; font-size: 14px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.p-where svg { flex: none; width: 14px; height: 14px; }
-.p-where .badge + svg, .p-where .badge + .badge { margin-left: 4px; }
-.p-where > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.live { display: inline-flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 600; color: var(--green); }
-.live i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; animation: breathe 2.2s infinite; }
-.p-join span { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 600; color: var(--blue); }
-.p-join .bar { height: 6px; }
-.p-join .bar i { background: linear-gradient(90deg, #3fa7c9, #8fdcf2); box-shadow: none; }
-.p-ping { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 15px; color: var(--dim); }
-.sig { display: inline-flex; align-items: flex-end; gap: 3px; height: 20px; }
-.sig i { width: 5px; border-radius: 2px; background: rgba(255, 255, 255, .12); }
-.sig i:nth-child(1) { height: 6px; } .sig i:nth-child(2) { height: 10px; } .sig i:nth-child(3) { height: 15px; } .sig i:nth-child(4) { height: 20px; }
-.sig.good i.on { background: var(--green); } .sig.ok i.on { background: var(--amber); } .sig.bad i.on { background: var(--red); }
-.pill { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--line2); background: transparent; color: var(--dim); font-size: 14px; font-weight: 600; white-space: nowrap; }
-.pill svg { width: 16px; height: 16px; }
-.pill.same { color: var(--green); border-color: rgba(111, 220, 156, .3); }
-.pill.diff { color: var(--amber); border-color: rgba(244, 184, 71, .42); cursor: pointer; }
-.pill.diff:hover, .pill.diff.open { background: rgba(244, 184, 71, .1); }
-.p-act { display: flex; justify-content: flex-end; }
-.mods-detail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin: -2px 0 4px 70px; padding: 18px 22px; border-radius: 15px; background: rgba(0, 0, 0, .24); border: 1px solid var(--line); }
-.mods-detail h4 { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
-.mods-detail ul { margin: 0; padding: 0; list-style: none; }
-.mods-detail li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
-.mods-detail li:last-child { border-bottom: 0; }
-.mods-detail li span { color: var(--dim); font-family: var(--mono); font-size: 13px; white-space: nowrap; }
-.mods-detail .none { color: var(--faint); font-size: 14px; }
-
-/* bags */
-.bags { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 22px; align-items: start; }
-.bf { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 15px; border: 1px solid var(--line); background: rgba(0, 0, 0, .18); color: var(--text); text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
-.bf:hover { background: rgba(255, 255, 255, .05); }
-.bf.on { border-color: rgba(244, 184, 71, .55); background: rgba(244, 184, 71, .08); }
-.bf em { font-style: normal; font-family: var(--mono); font-size: 14px; color: var(--dim); }
-.chip { display: inline-flex !important; align-items: center; gap: 6px; font-size: 12px !important; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.chip::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.chip.online { color: var(--green) !important; } .chip.away { color: var(--amber) !important; } .chip.saved { color: var(--blue) !important; }
-.bag-top { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
-.bag-top .grow b { font-size: 22px; }
-.send-to { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-.send-to > span { flex: none; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
-.targets { display: flex; flex-wrap: wrap; gap: 8px; max-height: 92px; overflow-y: auto; }
-.target { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line2); background: transparent; color: var(--dim); font-size: 14px; font-weight: 600; cursor: pointer; }
-.target svg { width: 15px; height: 15px; }
-.target:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
-.target.on { background: var(--amber); border-color: var(--amber); color: #1d1404; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; }
-.tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 10px; border-radius: 15px; border: 1px solid var(--line); background: radial-gradient(circle at 50% 32%, rgba(255, 255, 255, .075), rgba(0, 0, 0, .16) 72%); color: var(--text); cursor: pointer; overflow: hidden; transition: transform .12s, border-color .12s; }
-.tile:hover { transform: translateY(-2px); border-color: rgba(244, 184, 71, .6); }
-.ti-img { display: grid; place-items: center; width: 64px; height: 64px; }
-.ti-img img { max-width: 64px; max-height: 64px; }
-.ti-img svg { width: 38px; height: 38px; color: var(--faint); }
-.ti-count { position: absolute; top: 8px; right: 10px; font-family: var(--mono); font-size: 14px; font-weight: 700; text-shadow: 0 1px 3px #000; }
-.ti-name { width: 100%; font-size: 13px; color: var(--dim); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ti-take { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; background: rgba(244, 184, 71, .92); color: #1d1404; font-size: 13px; font-weight: 800; transform: translateY(100%); transition: transform .14s; }
-.ti-take svg { width: 16px; height: 16px; }
-.tile:hover .ti-take { transform: none; }
-.bag-note { display: flex; align-items: center; gap: 10px; margin-top: 18px; font-size: 14px; color: var(--faint); }
-.bag-note svg { flex: none; width: 17px; height: 17px; }
-
-/* skins */
-.skin-ask { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; padding: 14px 18px; border-radius: 13px; background: rgba(244, 184, 71, .08); border: 1px solid rgba(244, 184, 71, .32); color: #ffd98f; font-size: 16px; font-weight: 600; }
-.skin-ask svg { flex: none; width: 20px; height: 20px; }
-.skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px; }
-.skin { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 10px; border-radius: 16px; border: 1px solid var(--line); background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, .07), rgba(0, 0, 0, .16) 72%); color: var(--text); cursor: pointer; transition: transform .12s, border-color .12s, background .12s; }
-.skin:hover { transform: translateY(-2px); border-color: rgba(244, 184, 71, .55); }
-.skin.on { border-color: var(--amber); background: rgba(244, 184, 71, .1); box-shadow: 0 0 0 3px rgba(244, 184, 71, .16); }
-.sk-img { display: grid; place-items: center; width: 104px; height: 104px; border-radius: 13px; overflow: hidden; background: rgba(0, 0, 0, .28); }
-.sk-img img { width: 100%; height: 100%; object-fit: cover; }
-.sk-img svg { width: 48px; height: 48px; color: var(--faint); }
-.sk-name { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; font-size: 14px; font-weight: 600; line-height: 1.3; text-align: center; color: var(--dim); }
-.skin.on .sk-name { color: var(--text); }
-.sk-tick { position: absolute; top: 7px; right: 7px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--amber); color: #1d1404; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
-.sk-tick svg { width: 16px; height: 16px; }
-
-/* empty states and the notice */
-.empty { display: flex; flex-direction: column; align-items: center; padding: 64px 20px; text-align: center; color: var(--dim); }
-.empty .big-ico { display: grid; place-items: center; width: 92px; height: 92px; margin-bottom: 20px; border-radius: 28px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); color: var(--faint); }
-.empty .big-ico svg { width: 44px; height: 44px; }
-.empty b { font-size: 20px; color: var(--text); }
-.empty span { max-width: 440px; margin-top: 8px; font-size: 15px; line-height: 1.55; }
-#notice { position: absolute; left: 50%; bottom: 26px; padding: 12px 20px; border-radius: 13px; background: #23323a; border: 1px solid var(--line2); box-shadow: 0 12px 30px rgba(0, 0, 0, .5); font-size: 15px; font-weight: 600; white-space: nowrap; opacity: 0; transform: translate(-50%, 20px); pointer-events: none; transition: opacity .2s, transform .2s; }
-#notice.show { opacity: 1; transform: translate(-50%, 0); }
-#notice.error { background: #3a201d; border-color: rgba(239, 106, 91, .5); color: #ffc4bb; }
-`;
-
-  // ---------- the shell ----------
-  const host = document.createElement('div');
-
-  host.id = 'slmultiplayer-host';
-  host.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;display:none;';
-
-  const root = host.attachShadow({ mode: 'open' });
-
-  root.innerHTML = `<style>${CSS}</style>
-<div id="stage">
-  <div id="veil" data-act="close"></div>
-  <section id="win" aria-label="Multiplayer">
-    <nav id="rail"></nav>
-    <main id="main"><header id="head"></header><div id="body"></div><div id="notice"></div></main>
-  </section>
-</div>`;
-
-  const $ = (s) => root.querySelector(s);
-
-  // Clicks, wheels and keys stay in the window, so the game under it never reacts to them.
-  ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'click', 'wheel', 'keydown', 'keyup'].forEach((type) => host.addEventListener(type, (e) => e.stopPropagation()));
+#slmultiplayer{z-index:2147483000}
+#slmultiplayer [hidden]{display:none}
+.mp-win{width:min(1240px,96vw);height:min(780px,92vh)}
+.mp-win svg{width:20px;height:20px;flex:none}
+.mp-win .ex-logo svg{width:24px;height:24px}
+.mp-title{display:flex;align-items:center;gap:8px}
+.mp-win .ex-tabs{align-self:stretch;margin:-8px 0;background:none}
+.mp-win .ex-tab{display:flex;align-items:center;flex:none;height:auto;padding:0 14px}
+.mp-pane{display:flex;flex:1;min-width:0;min-height:0}
+.mp-grow{flex:1;min-width:0}
+.mp-side{width:360px;padding:14px 8px 0 14px}
+.mp-side .ex-scroll,.mp-main .ex-scroll{display:flex;flex-direction:column;gap:12px;padding-bottom:14px}
+.mp-side .ex-scroll>*,.mp-main .ex-scroll>*{flex:none}
+.mp-main{padding-top:14px}
+.mp-block{display:flex;flex-direction:column;gap:8px}
+.mp-block+.mp-block{padding-top:12px;border-top:1px solid #ffffff1c}
+.mp-field{display:flex;flex-direction:column;gap:5px;color:#d9cfc0}
+.mp-box{display:flex;gap:6px}
+.mp-box .ex-in{flex:1;height:34px}
+.mp-box .ex-btn{height:34px}
+.mp-peek{display:flex;align-items:center;padding:0 8px}
+.mp-wide{width:100%}
+.mp-warn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:#4a2620;color:#ffd9d1}
+.mp-warn svg{color:#ff8a78}
+.mp-ico{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:10px;background:#0f0c0a;color:#c9a46a}
+.mp-av{position:relative;display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;overflow:hidden;border-radius:10px;color:#fff;font-size:14px;font-weight:700}
+.mp-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mp-av.big{width:76px;height:76px;border-radius:14px;font-size:24px}
+.mp-av.free{border:2px dashed #5a4d3e}
+.mp-list{display:flex;flex-direction:column;gap:6px}
+.mp-list .ex-row{min-height:56px;padding:7px 10px;background:#211b16;contain:content}
+.mp-list .ex-two>*{white-space:normal;overflow-wrap:anywhere}
+.mp-code{flex:1;min-width:0;font-size:16px;font-weight:700;overflow-wrap:anywhere;user-select:text}
+.mp-code.soft{color:#a9a196;font-size:13px;font-weight:400}
+.mp-both{display:inline-grid;justify-items:center}
+.mp-both>*{grid-area:1/1;visibility:hidden}
+.mp-both>.now{visibility:visible}
+.mp-hero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;margin:auto;max-width:520px;padding:16px;text-align:center}
+.mp-hero .ex-name{font-size:22px}
+.mp-hero .ex-go{height:46px;padding:0 34px;font-size:16px}
+.mp-hero p{margin:0;color:#d9cfc0;font-size:14px;line-height:1.5}
+.mp-badge{display:flex;align-items:center;justify-content:center;width:84px;height:84px;border-radius:18px;background:#211b16;color:#ffc933}
+.mp-win .mp-badge svg{width:46px;height:46px}
+.mp-seats{display:flex;flex-wrap:wrap;gap:6px}
+.mp-steps{display:flex;flex-direction:column;gap:6px;width:380px;text-align:left}
+.mp-steps .ex-row{background:#211b16;color:#a9a196}
+.mp-steps .now{color:#f4efe6;font-weight:700}
+.mp-num{display:flex;align-items:center;justify-content:center;width:28px;height:28px;flex:none;border-radius:14px;background:#40372d;font-weight:700}
+.mp-steps .now .mp-num{background:#ffc933;color:#17110a}
+.mp-steps .done .mp-num{background:#74d162;color:#17110a}
+.mp-steps .ex-bar{height:6px}
+.mp-names{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.mp-names b{overflow-wrap:anywhere}
+.mp-state{width:150px;flex:none}
+.mp-state .ex-bar{margin-top:5px}
+.mp-ping{display:flex;align-items:center;gap:7px;width:86px;flex:none;color:#d9cfc0}
+.mp-sig{display:flex;align-items:flex-end;gap:2px;height:14px;color:#74d162}
+.mp-sig.ok{color:#ffb02e}.mp-sig.bad{color:#ff6b57}
+.mp-sig i{width:4px;border-radius:1px;background:#40372d}
+.mp-sig i:nth-child(1){height:5px}.mp-sig i:nth-child(2){height:8px}.mp-sig i:nth-child(3){height:11px}.mp-sig i:nth-child(4){height:14px}
+.mp-sig.n1 i:nth-child(-n+1),.mp-sig.n2 i:nth-child(-n+2),.mp-sig.n3 i:nth-child(-n+3),.mp-sig.n4 i{background:currentColor}
+.mp-mods{width:170px;flex:none;text-align:right}
+.mp-mods .ex-btn{height:auto;min-height:28px;white-space:normal}
+.mp-mods .same{color:#74d162}
+.mp-kick{width:110px;flex:none;text-align:right}
+.mp-diff{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:-2px 0 4px;padding:10px 14px 12px;border-radius:8px;background:#1b1612}
+.mp-diff .ex-h{margin-bottom:6px}
+.mp-mod{display:flex;gap:8px;padding:3px 0;color:#d9cfc0}
+.mp-mod span{flex:1;min-width:0;overflow-wrap:anywhere}
+.mp-mod small{flex:none;max-width:50%;color:#a9a196;font-size:12px;overflow-wrap:anywhere}
+.mp-friends{width:250px}
+.mp-friends .ex-scroll{display:flex;flex-direction:column;gap:4px;padding-bottom:12px}
+.mp-friend{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;flex:none;padding:7px 10px;border:0;border-radius:8px;background:#14181b;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mp-friend:hover{background:#2c251e}.mp-friend.on{background:#51442f}
+.mp-friend .ex-two>*{white-space:normal;overflow-wrap:anywhere}
+.mp-top{display:flex;align-items:center;flex:none;gap:12px;padding-right:8px}
+.mp-send{display:flex;align-items:flex-start;flex:none;gap:10px}
+.mp-send>span{flex:none;line-height:30px;color:#a9a196}
+.mp-send .ex-chips{flex:1;min-width:0;max-height:102px;overflow-y:auto}
+.mp-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.mp-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:142px;padding:10px 6px 8px;border:0;border-radius:10px;background:#211b16;color:inherit;font:inherit;text-align:center;cursor:pointer;contain:content}
+.mp-tile:hover{background:#352d25}
+.mp-pic{display:flex;align-items:center;justify-content:center;width:60px;height:60px;color:#a9a196}
+.mp-pic img{width:100%;height:100%;object-fit:contain}
+.mp-pic.none img,.mp-pic svg{display:none}
+.mp-pic.none svg{display:block;width:34px;height:34px}
+.mp-tile em{position:absolute;right:8px;top:54px;padding:0 6px;border-radius:6px;background:#0f0c0a;color:#fff;font-size:14px;font-style:normal;font-weight:700;line-height:20px}
+.mp-tile em:empty{display:none}
+.mp-tile b{flex:1;overflow-wrap:anywhere}
+.mp-tile small{color:#a9a196;font-size:12px}
+.mp-tile:hover small{color:#ffc933}
+.mp-skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;padding-right:4px}
+.mp-skin{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:176px;padding:12px 8px 10px;border:2px solid transparent;border-radius:10px;background:#211b16;color:inherit;font:inherit;text-align:center;cursor:pointer;contain:content}
+.mp-skin:hover{background:#2c251e}
+.mp-skin.on{border-color:#ffc933;background:#2c251e}
+.mp-skin .mp-pic{width:104px;height:104px;border-radius:10px;background:#0f0c0a}
+.mp-skin .mp-pic.none svg{width:54px;height:54px}
+.mp-foot{gap:10px;min-height:50px}
+.mp-foot .ex-say.sub{color:#a9a196;font-size:12px}
+.mp-foot .ex-go{height:36px}
+.mp-foot .ex-go.danger{background:#5a2b22;color:#ffd9d1}
+.mp-foot .ex-go.danger:hover{background:#74372b}`;
 
   // ---------- state ----------
   const state = {
@@ -397,7 +151,7 @@ button { font: inherit; }
     skinPics: {},
     // What the player typed and hasn't sent yet, by field. A box keeps it until the plugin's view says the same.
     drafts: {},
-    // The address just copied, which shows a tick for a moment.
+    // The address just copied; its button says so for a moment.
     copied: null,
     // The button waiting for its second click (stop hosting, a kick, leaving).
     armed: null,
@@ -405,10 +159,29 @@ button { font: inherit; }
     // The open bag's items go here: the host's character or a box, by owner id.
     target: null,
     modsOpen: {},
+    // The bag on show, what is searched for in it, and how many of its items are drawn.
+    bag: null,
+    find: '',
+    shown: 0,
+    // The item just clicked, so a double click does not ask for it twice.
+    taking: null,
   };
   const timers = {};
   // Fields the plugin keeps: sent when the box is left or Enter is pressed, and after a short pause in typing.
   const KEPT = { name: 'name', password: 'password', port: 'port' };
+  // Items drawn at first, and added each time the list is scrolled near its end.
+  const ITEM_STEP = 48;
+  const COPIED_MS = 1600;
+  const NOTICE_MS = 5000;
+  const SURE_MS = 3000;
+  const TAKE_AGAIN_MS = 600;
+
+  let ui = null;
+  // The boxes the player types in, by field.
+  const boxes = {};
+  // Labels that only change with the language, each { node, name, attribute }.
+  const labels = [];
+  let seenWords = null;
 
   // ---------- words ----------
   // The plugin sends the words in the game's language (Core/PageTexts.cs) before it draws the window, and the page
@@ -422,367 +195,85 @@ button { font: inherit; }
   // A line that changes with a count, such as "1 friend" and "2 friends". The count is {0}, the rest {1} and on.
   const counted = (name, count, ...more) => window.ExiledText.countNamed(words(), name, count, ...more);
 
-  const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c]));
+  // A label that stays the same until the language changes.
+  function word(node, name, attribute) {
+    labels.push({ node, name, attribute });
 
-  // ---------- drawing ----------
-  function render() {
-    const view = state.view;
-
-    if (!view) return;
-    if (state.tab === 'bags' && !view.bags) state.tab = 'players';
-
-    morph($('#rail'), rail(view));
-    morph($('#head'), head(view));
-    morph($('#body'), body(view));
+    return node;
   }
 
-  function rail(view) {
-    const tabs = [
-      { id: 'host', icon: ICON.host, label: t('tabHost') },
-      { id: 'join', icon: ICON.join, label: t('tabJoin') },
-      { id: 'players', icon: ICON.players, label: t('tabPlayers'), count: view.role === 'alone' ? 0 : view.players.length },
-    ];
+  function drawLabels() {
+    if (seenWords === words()) return;
 
-    if (view.bags) tabs.push({ id: 'bags', icon: ICON.bags, label: t('tabBags'), count: view.bags.friends.filter((f) => f.items > 0).length });
-
-    tabs.push({ id: 'skin', icon: ICON.shirt, label: t('tabSkin') });
-
-    return `<div class="brand">${ICON.host}<div><b>${esc(t('brand'))}</b><span>${esc(t('brandSub'))}</span></div></div>
-${status(view)}
-<div class="tabs">${tabs.map((tab) => `<button class="tab${tab.id === state.tab ? ' on' : ''}" data-act="tab" data-tab="${tab.id}">${tab.icon}<span>${esc(tab.label)}</span>${tab.count ? `<em>${tab.count}</em>` : ''}</button>`).join('')}</div>
-<div class="foot"><span class="key">${view.hotkey ? `${esc(t('hotkey'))}<kbd>${esc(view.hotkey)}</kbd>` : esc(t('noHotkey'))}</span><button class="closer" data-act="close">${ICON.x}${esc(t('close'))}</button></div>`;
+    seenWords = words();
+    labels.forEach((label) => {
+      if (label.attribute) look.attr(label.node, label.attribute, t(label.name));
+      else look.text(label.node, t(label.name));
+    });
   }
 
-  function status(view) {
-    const hostName = hostOf(view);
-    const lines = {
-      alone: [t('alone'), t('aloneSub')],
-      hosting: [t('hosting'), counted('hostingSub', view.host.most, view.host.friends)],
-      joining: [t('joining'), view.join.progress ? view.join.progress.host : ''],
-      joined: [t('joined'), t('joinedSub', hostName)],
-    }[view.role] || [view.role, ''];
-    const isLive = view.role !== 'alone';
+  // ---------- making nodes ----------
+  const el = (tag, className) => look.el(document, tag, className);
 
-    return `<div class="status s-${esc(view.role)}${isLive ? ' live' : ''}"><i class="orb"></i><div><b>${esc(lines[0])}</b><span>${esc(lines[1])}</span></div></div>`;
+  function put(parent, ...kids) {
+    kids.forEach((kid) => { if (kid) parent.appendChild(kid); });
+
+    return parent;
   }
 
-  function head(view) {
-    const titles = { host: ['tabHost', 'subHost'], join: ['tabJoin', 'subJoin'], players: ['tabPlayers', 'subPlayers'], bags: ['tabBags', 'subBags'], skin: ['tabSkin', 'subSkin'] }[state.tab];
-    const canInvite = state.tab === 'players' && view.role === 'hosting' && view.host.steam;
+  function act(node, action, id) {
+    look.attr(node, 'data-act', action);
+    look.attr(node, 'data-id', id);
 
-    return `<div><h1>${esc(t(titles[0]))}</h1><p>${esc(t(titles[1]))}</p></div>${canInvite ? `<button class="btn blue" data-act="invite">${ICON.send}${esc(t('invite'))}</button>` : ''}`;
+    return node;
   }
 
-  function body(view) {
-    switch (state.tab) {
-      case 'join': return joinTab(view);
-      case 'players': return playersTab(view);
-      case 'bags': return bagsTab(view);
-      case 'skin': return skinTab(view.skin);
-      default: return hostTab(view);
-    }
+  function icon(node, name) {
+    if (node.mpIcon === name) return node;
+
+    node.mpIcon = name;
+    node.innerHTML = ICON[name];
+
+    return node;
   }
 
-  // ---------- host ----------
-  function hostTab(view) {
-    if (view.role === 'joining' || view.role === 'joined') return empty(ICON.host, t('inOther'), '');
-    if (view.role === 'hosting') return hostingNow(view.host);
+  // A button with two lines on one spot, so it keeps its width when it changes from one to the other.
+  function twoLineButton(className) {
+    const button = el('button', className);
 
-    return hostIdle(view.host);
+    button.mpFirst = el('span');
+    button.mpSecond = el('span');
+    put(button, put(el('span', 'mp-both'), button.mpFirst, button.mpSecond));
+
+    return button;
   }
 
-  function hostIdle(panel) {
-    return `<div class="cols">
-  <section class="card hero">
-    <div class="beacon${panel.canHost ? '' : ' quiet'}"><i></i><i></i><i></i><span>${ICON.host}</span></div>
-    <h2>${esc(t('heroTitle'))}</h2>
-    <p>${esc(t('heroText'))}</p>
-    <button class="btn primary big" data-act="host"${panel.canHost ? '' : ' disabled'}>${ICON.power}${esc(t('startHosting'))}</button>
-    ${!panel.canHost && panel.why ? `<div class="why">${ICON.warn}<span>${esc(panel.why)}</span></div>` : ''}
-  </section>
-  <div class="stack">
-    <section class="card">
-      <h3>${ICON.lock}${esc(t('settings'))}</h3>
-      ${passwordField(panel)}
-      <label class="field"><span>${esc(t('port'))}</span><div class="box${timers.badPort ? ' bad' : ''}">${ICON.lan}<input class="mono" data-field="port" inputmode="numeric" maxlength="5" value="${esc(draft('port', panel.port))}"></div></label>
-      <p class="hint">${esc(t('portHint'))}</p>
-    </section>
-    <section class="card">
-      <h3>${ICON.players}${esc(t('friends'))}</h3>
-      <div class="seat-note"><b>${esc(counted('seats', panel.most))}</b></div>
-      <p class="hint">${esc(t('seatsHint'))}</p>
-    </section>
-  </div>
-</div>`;
+  function drawTwoLines(button, first, second, isSecond) {
+    look.text(button.mpFirst, first);
+    look.text(button.mpSecond, second);
+    look.cls(button.mpFirst, isSecond ? '' : 'now');
+    look.cls(button.mpSecond, isSecond ? 'now' : '');
   }
 
-  function hostingNow(panel) {
-    return `<div class="cols">
-  <div class="stack">
-    <section class="card">
-      <h3>${ICON.send}${esc(t('share'))}</h3>
-      <div class="addr-label first">${ICON.lan}${esc(t('lan'))}</div>
-      ${panel.lan.length ? panel.lan.map((address) => lcd(address)).join('') : `<div class="lcd quiet"><span class="lcd-text">${esc(t('noLan'))}</span></div>`}
-      <div class="addr-label">${ICON.globe}${esc(t('internet'))}</div>
-      ${internet(panel.public)}
-    </section>
-    <section class="card">
-      <div class="steam-row${panel.steam ? '' : ' off'}"><div class="ico">${ICON.steam}</div><p>${esc(t(panel.steam ? 'steamOn' : 'steamOff'))}</p>${panel.steam ? `<button class="btn blue" data-act="invite">${ICON.send}${esc(t('invite'))}</button>` : ''}</div>
-    </section>
-  </div>
-  <div class="stack">
-    <section class="card">
-      <h3>${ICON.players}${esc(t('friends'))}</h3>
-      <div class="seat-count"><b>${panel.friends}</b><span>/ ${panel.most}</span></div>
-      <div class="seats">${seats(panel.friends, panel.most)}</div>
-      <div class="seat-note">${esc(t('friendsIn'))}</div>
-    </section>
-    <section class="card">${passwordField(panel)}</section>
-    ${armedButton('stop', 'btn danger wide', ICON.power, t('stopHosting'))}
-  </div>
-</div>`;
+  function avatar(className) {
+    const node = el('span', 'mp-av ' + (className || ''));
+
+    node.mpLetters = el('span');
+    node.mpImage = el('img');
+    node.mpImage.style.display = 'none';
+
+    return put(node, node.mpLetters, node.mpImage);
   }
 
-  function passwordField(panel) {
-    const shown = state.showPassword;
+  // A friend's Steam picture, or their initials on a colour made from the name.
+  function drawAvatar(node, id, name) {
+    look.text(node.mpLetters, initials(name));
+    look.img(node.mpImage, id ? state.avatars[id] : '');
 
-    return `<label class="field"><span>${esc(t('password'))}</span><div class="box">${ICON.lock}<input data-field="password" type="${shown ? 'text' : 'password'}" placeholder="${esc(t('passwordPh'))}" maxlength="64" value="${esc(draft('password', panel.password))}"><button class="icon-btn" data-act="peek" title="${esc(t('password'))}">${shown ? ICON.eyeOff : ICON.eye}</button></div></label>
-<p class="hint">${esc(t('passwordHint'))}</p>`;
-  }
+    if (node.mpName === name) return;
 
-  function lcd(address) {
-    const isCopied = state.copied === address;
-
-    return `<div class="lcd" data-mk="lcd-${esc(address)}"><span class="lcd-text">${esc(address)}</span><button class="copy${isCopied ? ' done' : ''}" data-act="copy" data-text="${esc(address)}">${isCopied ? ICON.check : ICON.copy}<span>${esc(t(isCopied ? 'copied' : 'copy'))}</span></button></div>`;
-  }
-
-  function internet(address) {
-    switch (address.state) {
-      case 'found': return lcd(address.address);
-      case 'looking': return `<div class="lcd quiet"><span class="lcd-text">${esc(t('looking'))}</span><i class="spin"></i></div>`;
-      case 'failed': return `<div class="lcd quiet bad"><span class="lcd-text">${esc(address.why)}</span><button class="copy" data-act="lookup">${esc(t('tryAgain'))}</button></div>`;
-      default: return `<button class="btn ghost" data-act="lookup">${ICON.globe}${esc(t('showInternet'))}</button><p class="hint">${esc(t('internetNote'))}</p>`;
-    }
-  }
-
-  function seats(friends, most) {
-    let html = '';
-
-    for (let i = 0; i < most; i++) html += `<i class="${i < friends ? 'on' : ''}"></i>`;
-
-    return html;
-  }
-
-  // ---------- join ----------
-  function joinTab(view) {
-    const panel = view.join;
-
-    if (panel.progress) return joining(panel.progress);
-    if (view.role === 'joined') return joinedNow(view);
-    if (view.role === 'hosting') return empty(ICON.join, t('hostingNow'), '');
-
-    return `<div class="cols">
-  <section class="card">
-    <h3>${ICON.join}${esc(t('byAddress'))}</h3>
-    ${panel.error ? `<div class="err">${ICON.warn}<span>${esc(panel.error)}</span></div>` : ''}
-    <label class="field"><span>${esc(t('address'))}</span><div class="box">${ICON.lan}<input class="mono" data-field="address" placeholder="192.168.1.20:27960" maxlength="80" value="${esc(draft('address', panel.address))}"><button class="icon-btn" data-act="paste" title="${esc(t('paste'))}">${ICON.paste}</button></div></label>
-    <div class="pair" style="margin-top:18px">
-      <label class="field"><span>${esc(t('yourName'))}</span><div class="box"><input data-field="name" placeholder="${esc(t('namePh'))}" maxlength="32" value="${esc(draft('name', panel.name))}"></div></label>
-      <label class="field"><span>${esc(t('joinPassword'))}</span><div class="box"><input data-field="joinpw" type="password" placeholder="${esc(t('joinPasswordPh'))}" maxlength="64" value="${esc(draft('joinpw', ''))}"></div></label>
-    </div>
-    <button class="btn primary big wide" style="margin-top:24px" data-act="join">${ICON.join}${esc(t('join'))}</button>
-    ${panel.recent.length ? `<div class="recent-wrap"><div class="sub-head">${esc(t('recent'))}</div><div class="recent">${panel.recent.map(recentRow).join('')}</div></div>` : ''}
-  </section>
-  <section class="card">
-    <h3>${ICON.steam}${esc(t('steamHosts'))}${panel.steamHosts.length ? `<span class="count">${panel.steamHosts.length}</span>` : ''}</h3>
-    ${steamHosts(panel)}
-  </section>
-</div>`;
-  }
-
-  function recentRow(recent) {
-    const isSteam = !!recent.steamId;
-
-    return `<div class="recent-row" data-mk="rc-${esc(recent.address)}">
-  <div class="rc-ico${isSteam ? ' steam' : ''}">${isSteam ? ICON.steam : ICON.lan}</div>
-  <div class="grow"><b>${esc(recent.name || recent.address)}</b>${isSteam ? '<span>Steam</span>' : recent.name ? `<span class="mono">${esc(recent.address)}</span>` : ''}</div>
-  <button class="btn ghost sm" data-act="joinrecent" data-addr="${esc(recent.address)}" data-steam="${esc(recent.steamId || '')}">${esc(t('join'))}</button>
-  <button class="icon-btn" data-act="forget" data-addr="${esc(recent.address)}" title="${esc(t('forget'))}">${ICON.x}</button>
-</div>`;
-  }
-
-  function steamHosts(panel) {
-    if (!panel.steam) return `<div class="radar-wrap off"><div class="radar"><i class="cross"></i><i class="dot"></i></div><b>${esc(t('noSteam'))}</b></div>`;
-    if (!panel.steamHosts.length) return `<div class="radar-wrap"><div class="radar"><i class="cross"></i><i class="sweep"></i><i class="dot"></i></div><b>${esc(t('listening'))}</b><span>${esc(t('listeningSub'))}</span></div>`;
-
-    return `<div class="hosts">${panel.steamHosts.map((h) => `<div class="host-card" data-mk="sh-${esc(h.id)}">
-  ${avatar(h.id, h.name)}
-  <div class="grow"><b>${esc(h.name)}</b><span class="ver ${h.sameVersion ? 'ok' : 'bad'}">${esc(h.sameVersion ? t('sameVersion') : t('hostHas', h.version))}</span></div>
-  <button class="btn primary" data-act="joinsteam" data-id="${esc(h.id)}"${h.sameVersion ? '' : ' disabled'}>${esc(t('join'))}</button>
-</div>`).join('')}</div>`;
-  }
-
-  function joining(progress) {
-    if (progress.step === 'rejoining') {
-      return `<div class="connect"><div class="beacon blue"><i></i><i></i><i></i><span>${ICON.join}</span></div><h2>${esc(t('joiningHost', progress.host))}</h2><div class="again"><i class="spin"></i>${esc(t('rejoining'))}</div><button class="btn ghost" data-act="leave">${esc(t('cancel'))}</button></div>`;
-    }
-
-    const order = ['asking', 'receiving', 'loading'];
-    const now = order.indexOf(progress.step);
-    const part = Math.round(progress.part * 100);
-    const steps = [t('stepAsk'), t('stepSave'), t('stepLoad')].map((label, i) => {
-      const kind = i < now ? 'done' : i === now ? 'now' : '';
-      const extra = i === 1 && i === now ? ` <em>${part}%</em>` : '';
-
-      return `<li class="${kind}"><i>${i < now ? ICON.check : i + 1}</i><span>${esc(label)}${extra}</span></li>`;
-    }).join('');
-    const filled = now <= 0 ? 4 : now === 1 ? 8 + part * 0.8 : 92;
-
-    return `<div class="connect"><div class="beacon blue"><i></i><i></i><i></i><span>${ICON.join}</span></div><h2>${esc(t('joiningHost', progress.host))}</h2><ol class="steps">${steps}</ol><div class="bar"><i style="width:${filled.toFixed(1)}%"></i></div><button class="btn ghost" data-act="leave">${esc(t('cancel'))}</button></div>`;
-  }
-
-  function joinedNow(view) {
-    const name = hostOf(view);
-
-    return `<section class="card joined">${avatar(hostIdOf(view), name)}<div class="grow"><b>${esc(t('joinedTitle', name))}</b><span>${esc(t('joinedText'))}</span></div>${armedButton('leave', 'btn danger', ICON.leave, t('leave'))}</section>`;
-  }
-
-  // ---------- players ----------
-  function playersTab(view) {
-    if (view.role === 'alone' || !view.players.length) return empty(ICON.players, t('nobody'), t('nobodySub'));
-
-    const canKick = view.role === 'hosting';
-
-    return `<div class="plist">${view.players.map((p) => playerRow(p, canKick)).join('')}</div>`;
-  }
-
-  function playerRow(p, canKick) {
-    const isPlaying = p.state === 'playing';
-    const badges = `${p.isHost ? `<span class="badge host">${esc(t('host'))}</span>` : ''}${p.isMe ? `<span class="badge me">${esc(t('you'))}</span>` : ''}`;
-    const place = p.where ? `${ICON.pin}<span>${esc(p.where)}</span>` : '';
-    const where = badges || place ? `<div class="p-where">${badges}${place}</div>` : '';
-    const stateCell = isPlaying
-      ? `<span class="live"><i></i>${esc(t('playing'))}</span>`
-      : `<div class="p-join"><span>${esc(t('joiningPart', Math.round(p.part * 100)))}</span><div class="bar"><i style="width:${(p.part * 100).toFixed(1)}%"></i></div></div>`;
-    const ping = p.ping == null ? '' : `${signal(p.ping)}<span>${p.ping} ms</span>`;
-    const kick = canKick && !p.isMe && !p.isHost ? armedButton('kick-' + p.id, 'btn danger sm', ICON.x, t('kick'), { id: p.id }, t('kickSure')) : '';
-    const isOpen = !!state.modsOpen[p.id];
-
-    return `<div class="player${p.isMe ? ' me' : ''}" data-mk="p-${esc(p.id)}">
-  ${avatar(p.id, p.name)}
-  <div><div class="p-name"><b>${esc(p.name)}</b></div>${where}</div>
-  <div>${stateCell}</div>
-  <div class="p-ping">${ping}</div>
-  <div>${modsPill(p, isOpen)}</div>
-  <div class="p-act">${kick}</div>
-</div>${isOpen && p.mods ? modsDetail(p.mods) : ''}`;
-  }
-
-  function modsPill(p, isOpen) {
-    if (!p.mods) return '';
-
-    const count = p.mods.onlyMine.length + p.mods.onlyTheirs.length + p.mods.different.length;
-
-    if (!count) return `<span class="pill same">${ICON.check}${esc(t('modsSame'))}</span>`;
-
-    return `<button class="pill diff${isOpen ? ' open' : ''}" data-act="mods" data-id="${esc(p.id)}">${ICON.layers}${esc(counted('modsDiff', count))}</button>`;
-  }
-
-  function modsDetail(mods) {
-    const list = (rows, line) => rows.length ? `<ul>${rows.map(line).join('')}</ul>` : `<div class="none">${esc(t('none'))}</div>`;
-    const mod = (m) => `<li><b>${esc(m.name)}</b><span>${esc(m.version)}</span></li>`;
-    const gap = (g) => `<li><b>${esc(g.name)}</b><span>${esc(g.mine)} / ${esc(g.theirs)}</span></li>`;
-
-    return `<div class="mods-detail">
-  <div><h4>${esc(t('onlyMine'))}</h4>${list(mods.onlyMine, mod)}</div>
-  <div><h4>${esc(t('onlyTheirs'))}</h4>${list(mods.onlyTheirs, mod)}</div>
-  <div><h4>${esc(t('versions'))}</h4>${list(mods.different, gap)}</div>
-</div>`;
-  }
-
-  function signal(ping) {
-    const bars = ping < 60 ? 4 : ping < 120 ? 3 : ping < 220 ? 2 : 1;
-    const tone = bars >= 3 ? 'good' : bars === 2 ? 'ok' : 'bad';
-
-    return `<span class="sig ${tone}">${[1, 2, 3, 4].map((i) => `<i class="${i <= bars ? 'on' : ''}"></i>`).join('')}</span>`;
-  }
-
-  // ---------- bags ----------
-  function bagsTab(view) {
-    const bags = view.bags;
-
-    if (!bags) return empty(ICON.bags, t('onlyHost'), '');
-    if (!bags.friends.length) return empty(ICON.bags, t('noFriends'), t('noFriendsSub'));
-
-    const open = bags.open;
-
-    return `<div class="bags">
-  <div class="bag-friends">${bags.friends.map((f) => `<button class="bf${open && open.name === f.name ? ' on' : ''}" data-act="bag" data-name="${esc(f.name)}" data-mk="bf-${esc(f.name)}">${avatar('', f.name, 'sm')}<div class="grow"><b>${esc(f.name)}</b><span class="chip ${esc(f.state)}">${esc(t(f.state))}</span></div><em>${f.items}</em></button>`).join('')}</div>
-  <section class="card">${open ? openBag(open, bags.targets) : empty(ICON.bags, t('pickFriend'), '')}</section>
-</div>`;
-  }
-
-  function openBag(open, targets) {
-    const target = pickTarget(targets);
-    const note = open.state === 'online' ? t('noteOnline') : t('noteAway');
-
-    return `<div class="bag-top">${avatar('', open.name)}<div class="grow"><b>${esc(open.name)}</b><span class="chip ${esc(open.state)}">${esc(t(open.state))}</span></div><button class="btn primary" data-act="takeall"${open.items.length && target ? '' : ' disabled'}>${ICON.take}${esc(t('takeAll'))}</button></div>
-<div class="send-to"><span>${esc(t('sendTo'))}</span><div class="targets">${targets.map((x) => `<button class="target${x.owner === target ? ' on' : ''}" data-act="target" data-owner="${esc(x.owner)}">${x.isMe ? ICON.user : ICON.box}${esc(x.isMe ? x.name || t('you') : x.name)}</button>`).join('')}</div></div>
-${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>` : `<div class="empty"><span>${esc(t('emptyBag'))}</span></div>`}
-<div class="bag-note">${ICON.warn}<span>${esc(note)}</span></div>`;
-  }
-
-  function tile(item) {
-    const image = item.icon ? `<img src="${esc(WEBUI + item.icon)}" alt="">` : ICON.box;
-
-    return `<button class="tile" data-act="take" data-item="${esc(item.key)}" data-mk="it-${esc(item.key)}" title="${esc(item.name)}"><div class="ti-img">${image}</div>${item.count > 1 ? `<b class="ti-count">x${item.count}</b>` : ''}<span class="ti-name">${esc(item.name)}</span><span class="ti-take">${ICON.take}${esc(t('take'))}</span></button>`;
-  }
-
-  function pickTarget(targets) {
-    if (!targets.some((x) => x.owner === state.target)) {
-      const me = targets.find((x) => x.isMe) || targets[0];
-
-      state.target = me ? me.owner : null;
-    }
-
-    return state.target;
-  }
-
-  // ---------- skin ----------
-  // While the setting is on Ask nothing is picked yet, so no card is marked.
-  function skinTab(skin) {
-    const chosen = skin.asking ? null : skin.chosen;
-    const normal = { id: 0, name: t('skinDefault'), sub: t('skinDefaultSub') };
-
-    return `${skin.asking ? `<div class="skin-ask">${ICON.shirt}<span>${esc(t('skinAsk'))}</span></div>` : ''}
-<div class="skins">${[normal].concat(skin.options).map((option) => skinCard(option, option.id === chosen)).join('')}</div>`;
-  }
-
-  function skinCard(option, isChosen) {
-    const url = state.skinPics[option.id];
-    const picture = url ? `<img src="${esc(url)}" alt="">` : option.id ? '' : ICON.user;
-
-    return `<button class="skin${isChosen ? ' on' : ''}" data-act="skin" data-id="${option.id}" data-mk="sk-${option.id}" title="${esc(option.sub || option.name)}"><div class="sk-img">${picture}</div><span class="sk-name">${esc(option.name)}</span>${isChosen ? `<span class="sk-tick">${ICON.check}</span>` : ''}</button>`;
-  }
-
-  // ---------- small parts ----------
-  function empty(icon, title, text) {
-    return `<div class="empty"><div class="big-ico">${icon}</div><b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}</div>`;
-  }
-
-  function avatar(id, name, size) {
-    const url = id ? state.avatars[id] : null;
-
-    return `<span class="av${size ? ' ' + size : ''}" style="--h:${hue(name)}">${url ? `<img src="${esc(url)}" alt="">` : `<b>${esc(initials(name))}</b>`}</span>`;
-  }
-
-  // A button that asks for a second click within a few seconds before it does anything.
-  function armedButton(id, classes, icon, label, data, sureLabel) {
-    const isArmed = state.armed === id;
-    const attrs = data ? Object.keys(data).map((k) => ` data-${k}="${esc(data[k])}"`).join('') : '';
-    const verb = id.indexOf('kick-') === 0 ? 'kick' : id;
-
-    return `<button class="${classes}${isArmed ? ' armed' : ''}" data-act="${verb}"${attrs}>${icon}${esc(isArmed ? sureLabel || t('sure') : label)}</button>`;
+    node.mpName = name;
+    node.style.background = `hsl(${hue(name)},35%,34%)`;
   }
 
   function initials(name) {
@@ -802,132 +293,767 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
     return h;
   }
 
-  function hostOf(view) {
-    const row = view.players.find((p) => p.isHost);
+  // A picture in a box of a fixed size; the icon shows when there is none or it is broken.
+  function picture(iconName) {
+    const node = icon(el('span', 'mp-pic none'), iconName);
 
-    return row ? row.name : view.join.progress ? view.join.progress.host : '';
+    node.mpImage = el('img');
+    node.appendChild(node.mpImage);
+
+    return node;
   }
 
-  function hostIdOf(view) {
-    const row = view.players.find((p) => p.isHost);
+  // Only a new address is drawn, so a picture found broken stays an icon.
+  function drawPicture(node, src) {
+    if (node.mpSrc === src) return;
 
-    return row ? row.id : '';
+    node.mpSrc = src;
+    look.cls(node, src ? 'mp-pic' : 'mp-pic none');
+
+    if (src) node.mpImage.src = src;
+  }
+
+  function onBrokenPicture(e) {
+    const box = e.target && e.target.tagName === 'IMG' && e.target.parentNode;
+
+    if (box && box.mpSrc) look.cls(box, 'mp-pic none');
+  }
+
+  // A labelled text box. The page keeps one of each for good, so typing is never cut off by a redraw.
+  function field(name, label, options) {
+    const input = boxes[name] = el('input', 'ex-in');
+
+    input.setAttribute('data-field', name);
+    input.setAttribute('maxlength', options.max);
+    if (options.isSecret) input.type = 'password';
+    if (options.hint) word(input, options.hint, 'placeholder');
+
+    return put(el('label', 'mp-field'), word(el('span'), label), put(el('div', 'mp-box'), input, options.button));
+  }
+
+  function side(...blocks) {
+    return put(el('div', 'ex-det mp-side'), put(el('div', 'ex-scroll'), ...blocks));
+  }
+
+  // ---------- the window ----------
+  const TABS = { host: ['tabHost', 'subHost'], join: ['tabJoin', 'subJoin'], players: ['tabPlayers', 'subPlayers'], bags: ['tabBags', 'subBags'], skin: ['tabSkin', 'subSkin'] };
+
+  function build() {
+    const root = el('div', 'ex-ui ex-mask');
+
+    root.id = 'slmultiplayer';
+    root.style.display = 'none';
+    ui = { root, win: el('div', 'ex-win mp-win unity-interactive'), panes: {} };
+    ui.role = el('span', 'ex-pill');
+    ui.sub = el('div', 'ex-sub');
+    ui.tabs = el('div', 'ex-tabs');
+    ui.body = el('div', 'ex-cols');
+    ui.say = el('div', 'ex-say sub');
+    ui.hotkey = el('span', 'ex-soft');
+    ui.invite = act(word(el('button', 'ex-go'), 'invite'), 'invite');
+    ui.end = twoLineButton('ex-go danger');
+
+    put(ui.win,
+      put(el('div', 'ex-head'), icon(el('div', 'ex-logo'), 'host'), put(el('div'), put(el('div', 'mp-title'), word(el('span', 'ex-title'), 'brand'), ui.role), ui.sub),
+        el('div', 'ex-gap'), ui.tabs, act(look.el(document, 'button', 'ex-x', '\u2715'), 'close')),
+      ui.body,
+      put(el('div', 'ex-foot mp-foot'), ui.say, ui.hotkey, ui.invite, ui.end));
+    root.appendChild(ui.win);
+    (document.body || document.documentElement).appendChild(root);
+    wire(root);
+  }
+
+  // Each pane is made the first time it shows, then only hidden and shown again.
+  const PANES = { host: hostPane, join: joinPane, joining: joiningPane, joined: joinedPane, players: playersPane, bags: bagsPane, skin: skinPane, note: notePane };
+
+  function paneFor(view) {
+    const isAway = view.role === 'joining' || view.role === 'joined';
+
+    switch (state.tab) {
+      case 'join':
+        if (view.join.progress) return 'joining';
+        if (view.role === 'joined') return 'joined';
+
+        return view.role === 'hosting' ? 'note' : 'join';
+      case 'players': return view.role === 'alone' || !view.players.length ? 'note' : 'players';
+      case 'bags': return view.bags.friends.length ? 'bags' : 'note';
+      case 'skin': return 'skin';
+      default: return isAway ? 'note' : 'host';
+    }
+  }
+
+  function render() {
+    const view = state.view;
+
+    if (!view) return;
+    if (state.tab === 'bags' && !view.bags) state.tab = 'players';
+
+    const name = paneFor(view);
+
+    // A box that goes out of sight must let go of the keyboard, or the game keeps sending it the keys.
+    if (ui.pane !== name) letGo();
+
+    if (!ui.panes[name]) {
+      ui.panes[name] = PANES[name]();
+      seenWords = null;
+      ui.body.appendChild(ui.panes[name].node);
+    }
+
+    ui.pane = name;
+    drawLabels();
+    drawShell(view);
+    Object.keys(ui.panes).forEach((key) => look.show(ui.panes[key].node, key === name));
+    ui.panes[name].draw(view);
+  }
+
+  function drawShell(view) {
+    const tabs = Object.keys(TABS).filter((id) => id !== 'bags' || view.bags);
+    const counts = { players: view.role === 'alone' ? 0 : view.players.length, bags: view.bags ? view.bags.friends.filter((f) => f.items > 0).length : 0 };
+
+    look.list(ui.tabs, tabs, (id) => id, (id) => {
+      const tab = act(el('button'), 'tab', id);
+
+      tab.mpLabel = el('span');
+      tab.mpCount = el('b');
+
+      return put(tab, tab.mpLabel, tab.mpCount);
+    }, (tab, id) => {
+      look.cls(tab, 'ex-tab' + (id === state.tab ? ' on' : ''));
+      look.text(tab.mpLabel, t(TABS[id][0]));
+      look.text(tab.mpCount, counts[id] || '');
+    });
+
+    drawStatus(view);
+    look.text(ui.hotkey, view.hotkey ? t('hotkey') + ' ' + view.hotkey : t('noHotkey'));
+    look.show(ui.invite, view.role === 'hosting' && view.host.steam);
+    drawEnd(view.role);
+    drawSay();
+  }
+
+  function drawStatus(view) {
+    switch (view.role) {
+      case 'hosting':
+        look.text(ui.role, t('hosting'));
+        look.text(ui.sub, counted('hostingSub', view.host.most, view.host.friends));
+        break;
+      case 'joining':
+        look.text(ui.role, t('joining'));
+        look.text(ui.sub, view.join.progress ? view.join.progress.host : '');
+        break;
+      case 'joined':
+        look.text(ui.role, t('joined'));
+        look.text(ui.sub, t('joinedSub', hostOf(view).name));
+        break;
+      default:
+        look.text(ui.role, t('alone'));
+        look.text(ui.sub, t('aloneSub'));
+    }
+
+    look.cls(ui.role, 'ex-pill' + (view.role === 'alone' ? '' : view.role === 'joining' ? ' warn' : ' good'));
+  }
+
+  // The button that ends what is going on, on every tab: stop hosting, leave, or give up joining.
+  function drawEnd(role) {
+    look.show(ui.end, role !== 'alone');
+
+    if (role === 'hosting') {
+      act(ui.end, 'stop');
+      drawTwoLines(ui.end, t('stopHosting'), t('sure'), state.armed === 'stop');
+    } else if (role === 'joined') {
+      act(ui.end, 'leave');
+      drawTwoLines(ui.end, t('leave'), t('sure'), state.armed === 'leave');
+    } else {
+      act(ui.end, 'cancel');
+      drawTwoLines(ui.end, t('cancel'), '', false);
+    }
+  }
+
+  // The last thing that happened, or what the open tab is for.
+  function drawSay() {
+    const said = state.notice;
+
+    look.text(ui.say, said ? said.text : t(TABS[state.tab][1]));
+    look.cls(ui.say, 'ex-say' + (said ? said.isError ? ' bad' : '' : ' sub'));
+  }
+
+  // ---------- host ----------
+  function hostPane() {
+    const bits = {
+      idle: el('div', 'ex-main mp-main'), now: el('div', 'ex-main mp-main'),
+      start: act(word(el('button', 'ex-go'), 'startHosting'), 'host'), why: el('div', 'mp-warn'), whyText: el('span'),
+      steam: [], lan: el('div', 'mp-list'), noLan: word(el('div', 'ex-soft'), 'noLan'), net: addressRow(), netNote: word(el('div', 'ex-soft'), 'internetNote'),
+      seatCount: el('b'), seats: el('div', 'mp-seats'), most: el('span'), port: null,
+    };
+
+    bits.peek = act(el('button', 'ex-btn mp-peek'), 'peek');
+    put(bits.why, icon(el('span'), 'warn'), bits.whyText);
+    put(bits.idle, put(el('div', 'ex-scroll'),
+      put(el('div', 'mp-hero'), icon(el('div', 'mp-badge'), 'host'), word(el('div', 'ex-name'), 'heroTitle'), word(el('p'), 'heroText'), bits.start, bits.why),
+      steamRow(bits)));
+    put(bits.now, put(el('div', 'ex-scroll'),
+      word(el('div', 'ex-h'), 'share'),
+      put(el('div', 'mp-block'), word(el('div', 'ex-soft'), 'lan'), bits.lan, bits.noLan),
+      put(el('div', 'mp-block'), word(el('div', 'ex-soft'), 'internet'), put(el('div', 'mp-list'), bits.net), bits.netNote),
+      put(el('div', 'mp-block'), word(el('div', 'ex-soft'), 'steam'), steamRow(bits))));
+    bits.port = put(el('div', 'mp-block'), field('port', 'port', { max: 5 }), word(el('div', 'ex-soft'), 'portHint'));
+
+    const friends = put(el('div', 'mp-block'),
+      put(el('div', 'ex-h'), word(el('span', 'mp-grow'), 'friends'), bits.seatCount), bits.seats, bits.most, word(el('div', 'ex-soft'), 'seatsHint'));
+    const password = put(el('div', 'mp-block'), field('password', 'password', { max: 64, hint: 'passwordPh', isSecret: true, button: bits.peek }), word(el('div', 'ex-soft'), 'passwordHint'));
+
+    return { node: put(el('div', 'mp-pane'), bits.idle, bits.now, side(friends, password, bits.port)), draw: (view) => drawHost(bits, view) };
+  }
+
+  function steamRow(bits) {
+    const text = el('div', 'mp-grow');
+
+    bits.steam.push(text);
+
+    return put(el('div', 'mp-list'), put(el('div', 'ex-row'), icon(el('span', 'mp-ico'), 'steam'), text));
+  }
+
+  function drawHost(bits, view) {
+    const panel = view.host;
+    const isHosting = view.role === 'hosting';
+
+    look.show(bits.idle, !isHosting);
+    look.show(bits.now, isHosting);
+    look.show(bits.port, !isHosting);
+    bits.steam.forEach((node) => look.text(node, t(panel.steam ? 'steamOn' : 'steamOff')));
+
+    if (isHosting) {
+      look.list(bits.lan, panel.lan, (address) => address, addressRow, (row, address) => drawAddress(row, { icon: 'lan', address }));
+      look.show(bits.noLan, !panel.lan.length);
+      drawAddress(bits.net, internet(panel.public));
+      look.show(bits.netNote, panel.public.state === 'hidden');
+    } else {
+      look.off(bits.start, !panel.canHost);
+      look.show(bits.why, !panel.canHost && panel.why);
+      look.text(bits.whyText, panel.why);
+    }
+
+    drawSeats(bits, view, isHosting);
+    fillBox('password', panel.password);
+    fillBox('port', panel.port);
+    boxes.password.type = state.showPassword ? 'text' : 'password';
+    icon(bits.peek, state.showPassword ? 'eyeOff' : 'eye');
+  }
+
+  function drawSeats(bits, view, isHosting) {
+    const friends = isHosting ? view.players.filter((p) => !p.isHost) : [];
+    const seats = friends.slice();
+
+    while (seats.length < view.host.most) seats.push(null);
+
+    look.text(bits.seatCount, isHosting ? t('ofSeats', view.host.friends, view.host.most) : '');
+    look.text(bits.most, counted('seats', view.host.most));
+    look.list(bits.seats, seats, (p, i) => (p ? p.id : 'free' + i), (p) => avatar(p ? '' : 'free'), (node, p) => { if (p) drawAvatar(node, p.id, p.name); });
+  }
+
+  // One address a friend can type, with its button.
+  function addressRow() {
+    const row = el('div', 'ex-row');
+
+    row.mpIcon2 = el('span', 'mp-ico');
+    row.mpCode = el('span');
+    row.mpCopy = twoLineButton('ex-btn');
+    row.mpAsk = act(el('button', 'ex-btn'), 'lookup');
+
+    return put(row, row.mpIcon2, row.mpCode, row.mpCopy, row.mpAsk);
+  }
+
+  function drawAddress(row, is) {
+    icon(row.mpIcon2, is.icon);
+    look.text(row.mpCode, is.address || is.text);
+    look.cls(row.mpCode, 'mp-code' + (is.address ? '' : is.isBad ? ' soft ex-bad' : ' soft'));
+    look.show(row.mpCopy, is.address);
+    look.show(row.mpAsk, is.ask);
+    look.text(row.mpAsk, is.ask);
+
+    if (!is.address) return;
+
+    act(row.mpCopy, 'copy', is.address);
+    drawTwoLines(row.mpCopy, t('copy'), t('copied'), state.copied === is.address);
+  }
+
+  function internet(address) {
+    switch (address.state) {
+      case 'found': return { icon: 'globe', address: address.address };
+      case 'looking': return { icon: 'globe', text: t('looking') };
+      case 'failed': return { icon: 'globe', text: address.why, isBad: true, ask: t('tryAgain') };
+      default: return { icon: 'globe', text: t('netHidden'), ask: t('showInternet') };
+    }
+  }
+
+  // ---------- join ----------
+  function joinPane() {
+    const bits = {
+      error: el('div', 'mp-warn'), errorText: el('span'), count: el('em'), hosts: el('div', 'mp-list'),
+      quiet: el('div', 'mp-list'), quietTitle: el('b'), quietText: el('small'), recentTop: word(el('div', 'ex-h'), 'recent'), recent: el('div', 'mp-list'),
+    };
+    const paste = act(word(el('button', 'ex-btn'), 'paste'), 'paste');
+
+    put(bits.error, icon(el('span'), 'warn'), bits.errorText);
+    put(bits.quiet, put(el('div', 'ex-row'), icon(el('span', 'mp-ico'), 'steam'), put(el('div', 'ex-two'), bits.quietTitle, bits.quietText)));
+
+    const main = put(el('div', 'ex-main mp-main'), put(el('div', 'ex-scroll'),
+      bits.error, put(el('div', 'ex-h'), word(el('span'), 'steamHosts'), bits.count), bits.quiet, bits.hosts, bits.recentTop, bits.recent));
+    const you = put(el('div', 'mp-block'), word(el('div', 'ex-h'), 'settings'),
+      field('name', 'yourName', { max: 32, hint: 'namePh' }), field('joinpw', 'joinPassword', { max: 64, hint: 'joinPasswordPh', isSecret: true }));
+    const address = put(el('div', 'mp-block'), word(el('div', 'ex-h'), 'byAddress'),
+      field('address', 'address', { max: 80, button: paste }), act(word(el('button', 'ex-go mp-wide'), 'join'), 'join'));
+
+    boxes.address.setAttribute('placeholder', '192.168.1.20:27960');
+
+    return { node: put(el('div', 'mp-pane'), main, side(you, address)), draw: (view) => drawJoin(bits, view.join) };
+  }
+
+  function drawJoin(bits, panel) {
+    const isQuiet = !panel.steam || !panel.steamHosts.length;
+
+    look.show(bits.error, panel.error);
+    look.text(bits.errorText, panel.error);
+    look.text(bits.count, panel.steamHosts.length || '');
+    look.show(bits.quiet, isQuiet);
+    look.text(bits.quietTitle, t(panel.steam ? 'listening' : 'noSteam'));
+    look.text(bits.quietText, panel.steam ? t('listeningSub') : '');
+    look.list(bits.hosts, panel.steam ? panel.steamHosts : [], (h) => h.id, makeHost, drawSteamHost);
+    look.show(bits.recentTop, panel.recent.length);
+    look.list(bits.recent, panel.recent, (r) => r.address, makeRecent, drawRecent);
+    fillBox('address', panel.address);
+    fillBox('name', panel.name);
+    fillBox('joinpw', '');
+  }
+
+  function makeHost() {
+    const row = el('div', 'ex-row');
+
+    row.mpBits = { avatar: avatar(), name: el('b'), version: el('small'), join: el('button', 'ex-btn on') };
+
+    return put(row, row.mpBits.avatar, put(el('div', 'ex-two'), row.mpBits.name, row.mpBits.version), row.mpBits.join);
+  }
+
+  function drawSteamHost(row, h) {
+    const bits = row.mpBits;
+
+    drawAvatar(bits.avatar, h.id, h.name);
+    look.text(bits.name, h.name);
+    look.text(bits.version, h.sameVersion ? t('sameVersion') : t('hostHas', h.version));
+    look.cls(bits.version, h.sameVersion ? '' : 'ex-bad');
+    look.text(act(bits.join, 'joinsteam', h.id), t('join'));
+    look.off(bits.join, !h.sameVersion);
+  }
+
+  function makeRecent() {
+    const row = el('div', 'ex-row');
+
+    row.mpBits = { icon: el('span', 'mp-ico'), name: el('b'), where: el('small'), join: el('button', 'ex-btn on'), forget: el('button', 'ex-btn') };
+
+    return put(row, row.mpBits.icon, put(el('div', 'ex-two'), row.mpBits.name, row.mpBits.where), row.mpBits.join, row.mpBits.forget);
+  }
+
+  function drawRecent(row, r) {
+    const bits = row.mpBits;
+
+    icon(bits.icon, r.steamId ? 'steam' : 'lan');
+    look.text(bits.name, r.name || r.address);
+    look.text(bits.where, r.steamId ? t('steam') : r.name ? r.address : '');
+    look.text(r.steamId ? act(bits.join, 'joinsteam', r.steamId) : act(bits.join, 'joinrecent', r.address), t('join'));
+    look.text(act(bits.forget, 'forget', r.address), t('forget'));
+  }
+
+  function joiningPane() {
+    const bits = { title: el('div', 'ex-name'), text: word(el('p'), 'rejoining'), steps: el('div', 'mp-steps'), rows: [], bar: put(el('div', 'ex-bar'), el('i')) };
+
+    ['stepAsk', 'stepSave', 'stepLoad'].forEach(() => {
+      const row = el('div');
+
+      row.mpBits = { mark: el('span', 'mp-num'), label: el('span', 'mp-grow'), part: el('b') };
+      bits.rows.push(row);
+      put(bits.steps, put(row, row.mpBits.mark, row.mpBits.label, row.mpBits.part));
+    });
+    put(bits.steps, bits.bar);
+
+    return {
+      node: put(el('div', 'mp-pane'), put(el('div', 'mp-hero'), icon(el('div', 'mp-badge'), 'join'), bits.title, bits.text, bits.steps)),
+      draw: (view) => drawJoining(bits, view.join.progress),
+    };
+  }
+
+  function drawJoining(bits, progress) {
+    const isAgain = progress.step === 'rejoining';
+    const now = ['asking', 'receiving', 'loading'].indexOf(progress.step);
+    const part = Math.round(progress.part * 100);
+    const names = [t('stepAsk'), t('stepSave'), t('stepLoad')];
+
+    look.text(bits.title, t('joiningHost', progress.host));
+    look.show(bits.text, isAgain);
+    look.show(bits.steps, !isAgain);
+
+    bits.rows.forEach((row, i) => {
+      look.cls(row, 'ex-row' + (i < now ? ' done' : i === now ? ' now' : ''));
+      look.text(row.mpBits.mark, i < now ? '\u2713' : i + 1);
+      look.text(row.mpBits.label, names[i]);
+      look.text(row.mpBits.part, i === 1 && i === now ? part + '%' : '');
+    });
+    // Getting the save is the long part, so it takes most of the bar.
+    look.bar(bits.bar, now <= 0 ? 0.04 : now === 1 ? 0.08 + part * 0.008 : 0.92);
+  }
+
+  function joinedPane() {
+    const bits = { avatar: avatar('big'), title: el('div', 'ex-name') };
+
+    return {
+      node: put(el('div', 'mp-pane'), put(el('div', 'mp-hero'), bits.avatar, bits.title, word(el('p'), 'joinedText'))),
+      draw: (view) => {
+        const host = hostOf(view);
+
+        drawAvatar(bits.avatar, host.id, host.name);
+        look.text(bits.title, t('joinedTitle', host.name));
+      },
+    };
+  }
+
+  // ---------- players ----------
+  function playersPane() {
+    const list = el('div', 'mp-list');
+
+    return { node: put(el('div', 'ex-main mp-main'), put(el('div', 'ex-scroll'), list)), draw: (view) => look.list(list, view.players, (p) => p.id, makePlayer, (node, p) => drawPlayer(node, p, view.role === 'hosting')) };
+  }
+
+  function makePlayer() {
+    const node = el('div');
+    const bits = node.mpBits = {
+      avatar: avatar(), name: el('b'), host: el('span', 'ex-pill warn'), me: el('span', 'ex-pill'), where: el('small'),
+      state: el('span'), bar: put(el('div', 'ex-bar'), el('i')), ping: el('div', 'mp-ping'), signal: el('span'), ms: el('span'),
+      same: el('span', 'same'), differ: el('button', 'ex-btn'), kick: twoLineButton('ex-btn danger'), diff: null,
+    };
+
+    for (let i = 0; i < 4; i++) bits.signal.appendChild(el('i'));
+
+    put(bits.ping, bits.signal, bits.ms);
+
+    return put(node, put(el('div', 'ex-row'),
+      bits.avatar, put(el('div', 'ex-two'), put(el('div', 'mp-names'), bits.name, bits.host, bits.me), bits.where),
+      put(el('div', 'mp-state'), bits.state, bits.bar), bits.ping, put(el('div', 'mp-mods'), bits.same, bits.differ), put(el('div', 'mp-kick'), bits.kick)));
+  }
+
+  function drawPlayer(node, p, canKick) {
+    const bits = node.mpBits;
+    const isPlaying = p.state === 'playing';
+    const count = p.mods ? p.mods.onlyMine.length + p.mods.onlyTheirs.length + p.mods.different.length : 0;
+
+    drawAvatar(bits.avatar, p.id, p.name);
+    look.text(bits.name, p.name);
+    look.text(bits.host, t('host'));
+    look.show(bits.host, p.isHost);
+    look.text(bits.me, t('you'));
+    look.show(bits.me, p.isMe);
+    look.text(bits.where, p.where);
+    look.text(bits.state, isPlaying ? t('playing') : t('joiningPart', Math.round(p.part * 100)));
+    look.cls(bits.state, isPlaying ? 'ex-good' : 'ex-warn');
+    look.show(bits.bar, !isPlaying);
+    look.bar(bits.bar, p.part);
+    drawPing(bits, p.ping);
+
+    look.text(bits.same, t('modsSame'));
+    look.show(bits.same, p.mods && !count);
+    look.show(bits.differ, count);
+    look.text(act(bits.differ, 'mods', p.id), count ? counted('modsDiff', count) : '');
+    look.cls(bits.differ, 'ex-btn' + (state.modsOpen[p.id] ? ' on' : ''));
+
+    look.show(bits.kick, canKick && !p.isMe && !p.isHost);
+    act(bits.kick, 'kick', p.id);
+    drawTwoLines(bits.kick, t('kick'), t('kickSure'), state.armed === 'kick-' + p.id);
+    drawDiff(node, p.mods, count > 0 && state.modsOpen[p.id]);
+  }
+
+  function drawPing(bits, ping) {
+    // A visible but empty cell keeps the columns lined up for a player without a ping.
+    look.show(bits.signal, ping != null);
+    look.text(bits.ms, ping == null ? '' : ping + ' ms');
+
+    if (ping == null) return;
+
+    const bars = ping < 60 ? 4 : ping < 120 ? 3 : ping < 220 ? 2 : 1;
+
+    look.cls(bits.signal, 'mp-sig n' + bars + (bars >= 3 ? '' : bars === 2 ? ' ok' : ' bad'));
+  }
+
+  // The three lists of mods that differ, made the first time they are opened.
+  function drawDiff(node, mods, isOpen) {
+    const bits = node.mpBits;
+
+    if (!isOpen) {
+      if (bits.diff) look.show(bits.diff, false);
+
+      return;
+    }
+
+    if (!bits.diff) {
+      bits.lists = [el('div'), el('div'), el('div')];
+      bits.titles = [el('div', 'ex-h'), el('div', 'ex-h'), el('div', 'ex-h')];
+      bits.diff = put(el('div', 'mp-diff'), ...bits.lists.map((list, i) => put(el('div'), bits.titles[i], list)));
+      node.appendChild(bits.diff);
+    }
+
+    look.show(bits.diff, true);
+    [t('onlyMine'), t('onlyTheirs'), t('versions')].forEach((title, i) => look.text(bits.titles[i], title));
+    drawMods(bits.lists[0], mods.onlyMine, (m) => m.version);
+    drawMods(bits.lists[1], mods.onlyTheirs, (m) => m.version);
+    drawMods(bits.lists[2], mods.different, (m) => m.mine + ' / ' + m.theirs);
+  }
+
+  function drawMods(list, mods, versionOf) {
+    const rows = mods.length ? mods : [{ name: t('none'), isNone: true }];
+
+    look.list(list, rows, (m) => m.name, () => {
+      const row = el('div', 'mp-mod');
+
+      row.mpName = el('span');
+      row.mpVersion = el('small');
+
+      return put(row, row.mpName, row.mpVersion);
+    }, (row, m) => {
+      look.text(row.mpName, m.name);
+      look.text(row.mpVersion, m.isNone ? '' : versionOf(m));
+    });
+  }
+
+  // ---------- bags ----------
+  function bagsPane() {
+    const bits = {
+      friends: el('div', 'ex-scroll'), main: el('div', 'ex-main mp-main'), pick: word(el('div', 'ex-note'), 'pickFriend'), open: [],
+      avatar: avatar(), name: el('div', 'ex-name'), state: el('div', 'ex-sub'), all: act(word(el('button', 'ex-go'), 'takeAll'), 'takeall'),
+      targets: el('div', 'ex-chips'), scroll: el('div', 'ex-scroll'), tiles: el('div', 'mp-tiles'), empty: el('div', 'ex-note'),
+    };
+
+    bits.find = word(el('input'), 'findItems', 'placeholder');
+    bits.find.setAttribute('data-find', '1');
+    bits.open = [
+      put(el('div', 'mp-top'), bits.avatar, put(el('div', 'mp-grow'), bits.name, bits.state), bits.all),
+      put(el('div', 'mp-send'), word(el('span'), 'sendTo'), bits.targets),
+      put(el('div', 'ex-find'), bits.find),
+      put(bits.scroll, bits.tiles, bits.empty),
+    ];
+    bits.grow = look.grow(bits.scroll, () => {
+      if (state.shown >= bits.total) return;
+
+      state.shown += ITEM_STEP;
+      drawItems(bits, state.view.bags.open);
+      bits.grow.again();
+    });
+    ui.bagBits = bits;
+    put(bits.main, bits.pick, ...bits.open);
+
+    return { node: put(el('div', 'mp-pane'), put(el('div', 'ex-side mp-friends'), bits.friends), bits.main), draw: (view) => drawBags(bits, view.bags) };
+  }
+
+  function drawBags(bits, bags) {
+    const open = bags.open;
+
+    look.list(bits.friends, bags.friends, (f) => f.name, makeBagFriend, (node, f) => {
+      drawAvatar(node.mpBits.avatar, '', f.name);
+      look.text(node.mpBits.name, f.name);
+      look.text(node.mpBits.state, t(f.state));
+      look.cls(node.mpBits.state, f.state === 'online' ? 'ex-good' : '');
+      look.text(node.mpBits.items, f.items);
+      look.cls(node, 'mp-friend' + (open && open.name === f.name ? ' on' : ''));
+      act(node, 'bag', f.name);
+    });
+    look.show(bits.pick, !open);
+    bits.open.forEach((node) => look.show(node, open));
+
+    if (!open) return;
+
+    if (state.bag !== open.name) {
+      state.bag = open.name;
+      bits.find.value = '';
+      search('');
+    }
+
+    drawAvatar(bits.avatar, '', open.name);
+    look.text(bits.name, open.name);
+    look.text(bits.state, open.state === 'online' ? t('noteOnline') : t('noteAway'));
+    drawTargets(bits, bags.targets);
+    drawItems(bits, open);
+  }
+
+  function makeBagFriend() {
+    const node = el('button');
+
+    node.mpBits = { avatar: avatar(), name: el('b'), state: el('small'), items: el('b') };
+
+    return put(node, node.mpBits.avatar, put(el('span', 'ex-two'), node.mpBits.name, node.mpBits.state), node.mpBits.items);
+  }
+
+  function drawTargets(bits, targets) {
+    const target = pickTarget(targets);
+
+    look.list(bits.targets, targets, (x) => x.owner, () => el('button'), (chip, x) => {
+      act(chip, 'target', x.owner);
+      look.cls(chip, 'ex-chip' + (x.owner === target ? ' on' : ''));
+      look.text(chip, x.isMe ? x.name || t('you') : x.name);
+    });
+  }
+
+  function pickTarget(targets) {
+    if (!targets.some((x) => x.owner === state.target)) {
+      const me = targets.find((x) => x.isMe) || targets[0];
+
+      state.target = me ? me.owner : null;
+    }
+
+    return state.target;
+  }
+
+  function drawItems(bits, open) {
+    const found = state.find ? open.items.filter((item) => item.name.toLowerCase().includes(state.find)) : open.items;
+
+    bits.total = found.length;
+    // Take all takes the whole bag, so it waits while a search hides part of it.
+    look.off(bits.all, !open.items.length || !state.target || state.find !== '');
+    look.show(bits.empty, !found.length);
+    look.text(bits.empty, open.items.length ? t('noMatch') : t('emptyBag'));
+    look.list(bits.tiles, found.slice(0, state.shown), (item) => item.key, makeTile, drawTile);
+  }
+
+  function makeTile() {
+    const tile = el('button', 'mp-tile');
+
+    tile.mpBits = { picture: picture('box'), count: el('em'), name: el('b'), take: el('small') };
+
+    return put(tile, tile.mpBits.picture, tile.mpBits.count, tile.mpBits.name, tile.mpBits.take);
+  }
+
+  function drawTile(tile, item) {
+    act(tile, 'take', item.key);
+    drawPicture(tile.mpBits.picture, item.icon || '');
+    look.text(tile.mpBits.count, item.count > 1 ? item.count : '');
+    look.text(tile.mpBits.name, item.name);
+    look.text(tile.mpBits.take, t('take'));
+  }
+
+  function search(text) {
+    state.find = text.trim().toLowerCase();
+    state.shown = ITEM_STEP;
+    ui.bagBits.scroll.scrollTop = 0;
+  }
+
+  // ---------- skin ----------
+  function skinPane() {
+    const bits = { ask: word(el('div', 'ex-h'), 'skinAsk'), skins: el('div', 'mp-skins') };
+
+    return { node: put(el('div', 'ex-main mp-main'), put(el('div', 'ex-scroll'), bits.ask, bits.skins)), draw: (view) => drawSkins(bits, view.skin) };
+  }
+
+  // While the setting is on Ask nothing is picked yet, so no card is marked.
+  function drawSkins(bits, skin) {
+    const chosen = skin.asking ? null : skin.chosen;
+    const normal = { id: 0, name: t('skinDefault'), sub: t('skinDefaultSub') };
+
+    look.show(bits.ask, skin.asking);
+    look.list(bits.skins, [normal].concat(skin.options), (option) => option.id, () => {
+      const card = el('button');
+
+      card.mpBits = { picture: picture('user'), name: el('b'), sub: el('small', 'ex-soft') };
+
+      return put(card, card.mpBits.picture, card.mpBits.name, card.mpBits.sub);
+    }, (card, option) => {
+      act(card, 'skin', option.id);
+      look.cls(card, 'mp-skin' + (option.id === chosen ? ' on' : ''));
+      drawPicture(card.mpBits.picture, state.skinPics[option.id] || '');
+      look.text(card.mpBits.name, option.name);
+      look.text(card.mpBits.sub, option.sub);
+    });
+  }
+
+  // ---------- a tab with nothing to do on it ----------
+  function notePane() {
+    const bits = { badge: el('div', 'mp-badge'), title: el('div', 'ex-name'), text: el('p') };
+
+    return {
+      node: put(el('div', 'mp-pane'), put(el('div', 'mp-hero'), bits.badge, bits.title, bits.text)),
+      draw: () => {
+        const note = noteFor(state.tab);
+
+        icon(bits.badge, state.tab);
+        look.text(bits.title, note[0]);
+        look.text(bits.text, note[1]);
+      },
+    };
+  }
+
+  function noteFor(tab) {
+    switch (tab) {
+      case 'join': return [t('hostingNow'), ''];
+      case 'players': return [t('nobody'), t('nobodySub')];
+      case 'bags': return [t('noFriends'), t('noFriendsSub')];
+      default: return [t('inOther'), ''];
+    }
+  }
+
+  // ---------- small parts ----------
+  function hostOf(view) {
+    return view.players.find((p) => p.isHost) || { id: '', name: view.join.progress ? view.join.progress.host : '' };
   }
 
   // A box shows what the player typed until the plugin's view catches up, then the view again. The plugin keeps a
   // kept field without spaces at the ends, so the box drops them too once the player leaves it.
-  function draft(field, fromView) {
-    const typed = state.drafts[field];
+  function draft(name, fromView) {
+    const typed = state.drafts[name];
 
     if (typed == null) return fromView;
 
-    if (KEPT[field] && String(fromView) === typed.trim() && !isFocused(field)) {
-      delete state.drafts[field];
+    if (KEPT[name] && String(fromView) === typed.trim() && !isFocused(name)) {
+      delete state.drafts[name];
+
       return fromView;
     }
 
     return typed;
   }
 
-  function isFocused(field) {
-    const el = root.activeElement;
+  function fillBox(name, fromView) {
+    const value = String(draft(name, fromView));
 
-    return !!(el && el.dataset && el.dataset.field === field);
+    if (!isFocused(name) && boxes[name].value !== value) boxes[name].value = value;
   }
 
-  // ---------- updating the page in place ----------
-  // Swaps in new HTML by changing only what differs, so a box being typed in keeps its text and cursor, and the
-  // beacon and radar keep turning instead of starting over twice a second.
-  function morph(into, html) {
-    const next = document.createElement('div');
-
-    next.innerHTML = html;
-    morphChildren(into, next);
+  function isFocused(name) {
+    return !!boxes[name] && document.activeElement === boxes[name];
   }
 
-  function morphChildren(from, to) {
-    const keyed = new Map();
+  function letGo() {
+    const active = document.activeElement;
 
-    Array.from(from.children).forEach((child) => { if (child.dataset.mk) keyed.set(child.dataset.mk, child); });
-
-    let current = from.firstChild;
-
-    Array.from(to.childNodes).forEach((next) => {
-      const key = next.nodeType === 1 ? next.dataset.mk : null;
-      let match = null;
-
-      if (key) {
-        match = keyed.get(key) || null;
-        keyed.delete(key);
-      } else if (current && isSameKind(current, next) && !(current.nodeType === 1 && current.dataset.mk)) {
-        match = current;
-      }
-
-      if (!match) {
-        from.insertBefore(next, current);
-        return;
-      }
-
-      if (match === current) current = current.nextSibling;
-      else from.insertBefore(match, current);
-
-      morphNode(match, next);
-    });
-
-    while (current) {
-      const after = current.nextSibling;
-
-      from.removeChild(current);
-      current = after;
-    }
-  }
-
-  function isSameKind(a, b) {
-    return a.nodeType === b.nodeType && (a.nodeType !== 1 || a.tagName === b.tagName);
-  }
-
-  function morphNode(from, to) {
-    if (from.nodeType !== 1) {
-      if (from.nodeValue !== to.nodeValue) from.nodeValue = to.nodeValue;
-      return;
-    }
-
-    Array.from(from.attributes).forEach((a) => { if (!to.hasAttribute(a.name)) from.removeAttribute(a.name); });
-    Array.from(to.attributes).forEach((a) => { if (from.getAttribute(a.name) !== a.value) from.setAttribute(a.name, a.value); });
-
-    if (from.tagName === 'INPUT') {
-      const value = to.getAttribute('value') || '';
-
-      if (root.activeElement !== from && from.value !== value) from.value = value;
-      return;
-    }
-
-    morphChildren(from, to);
+    if (active && active.blur && ui.root.contains(active)) active.blur();
   }
 
   // ---------- what the player does ----------
   const ACTS = {
-    tab: (el) => showTab(el.dataset.tab),
+    tab: (id) => showTab(id),
     close: () => send('close'),
     host: () => send('host'),
     stop: () => armThen('stop', () => send('stop')),
-    leave: () => (state.view && state.view.role === 'joined' ? armThen('leave', () => send('leave')) : send('leave')),
-    kick: (el) => armThen('kick-' + el.dataset.id, () => send('kick', el.dataset.id)),
-    copy: (el) => copy(el.dataset.text),
+    leave: () => armThen('leave', () => send('leave')),
+    cancel: () => send('leave'),
+    kick: (id) => armThen('kick-' + id, () => send('kick', id)),
+    copy: (id) => copy(id),
     lookup: () => send('lookup'),
     invite: () => send('invite'),
     paste: () => send('paste'),
     peek: () => { state.showPassword = !state.showPassword; render(); },
     join: () => joinByAddress(),
-    joinsteam: (el) => send('joinsteam', el.dataset.id, state.drafts.joinpw || ''),
-    joinrecent: (el) => (el.dataset.steam ? send('joinsteam', el.dataset.steam, state.drafts.joinpw || '') : send('join', el.dataset.addr, state.drafts.joinpw || '')),
-    forget: (el) => send('forget', el.dataset.addr),
-    mods: (el) => { state.modsOpen[el.dataset.id] = !state.modsOpen[el.dataset.id]; render(); },
-    bag: (el) => send('bag', el.dataset.name),
-    target: (el) => { state.target = el.dataset.owner; render(); },
-    take: (el) => { if (state.target) send('take', el.dataset.item, state.target); },
+    joinsteam: (id) => joinWith('joinsteam', id),
+    joinrecent: (id) => joinWith('join', id),
+    forget: (id) => send('forget', id),
+    mods: (id) => { state.modsOpen[id] = !state.modsOpen[id]; render(); },
+    bag: (id) => send('bag', id),
+    target: (id) => { state.target = id; render(); },
+    take: (id) => take(id),
     takeall: () => { if (state.target) send('takeall', state.target); },
-    skin: (el) => send('skin', el.dataset.id),
+    skin: (id) => send('skin', id),
   };
 
   function showTab(tab) {
@@ -936,7 +1062,6 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
     state.tab = tab;
     send('tab', tab);
     render();
-    $('#body').scrollTop = 0;
   }
 
   function armThen(id, run) {
@@ -947,7 +1072,7 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
       run();
     } else {
       state.armed = id;
-      timers.armed = setTimeout(() => { state.armed = null; render(); }, 3000);
+      timers.armed = setTimeout(() => { state.armed = null; render(); }, SURE_MS);
     }
 
     render();
@@ -957,130 +1082,157 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
     send('copy', text);
     state.copied = text;
     clearTimeout(timers.copied);
-    timers.copied = setTimeout(() => { state.copied = null; render(); }, 1600);
+    timers.copied = setTimeout(() => { state.copied = null; render(); }, COPIED_MS);
     render();
   }
 
+  function take(key) {
+    if (!state.target || state.taking === key) return;
+
+    state.taking = key;
+    clearTimeout(timers.taking);
+    timers.taking = setTimeout(() => { state.taking = null; }, TAKE_AGAIN_MS);
+    send('take', key, state.target);
+  }
+
   function joinByAddress() {
-    const address = String(draft('address', state.view ? state.view.join.address : '') || '').trim();
+    const address = String(draft('address', state.view.join.address) || '').trim();
 
     if (!address) {
       notice(t('needAddress'), 'error');
+
       return;
     }
 
+    joinWith('join', address);
+  }
+
+  function joinWith(verb, where) {
     commit('name');
-    send('join', address, state.drafts.joinpw || '');
+    send(verb, where, state.drafts.joinpw || '');
   }
 
   // Sends a kept field the player changed. A port outside the range goes back to what it was.
-  function commit(field) {
-    clearTimeout(timers['type-' + field]);
+  function commit(name) {
+    clearTimeout(timers['type-' + name]);
 
-    const typed = state.drafts[field];
+    const typed = state.drafts[name];
 
     if (typed == null || !state.view) return;
 
-    if (field === 'port') {
-      const port = Number(typed);
+    if (name === 'port') {
+      commitPort(typed.trim());
 
-      if (!/^\d{4,5}$/.test(typed.trim()) || port < 1024 || port > 65535) {
-        delete state.drafts.port;
-        notice(t('badPort'), 'error');
-        render();
-        return;
-      }
-
-      if (port !== state.view.host.port) send('port', port);
       return;
     }
 
-    const current = field === 'name' ? state.view.join.name : state.view.host.password;
+    const current = name === 'name' ? state.view.join.name : state.view.host.password;
     const kept = typed.trim();
 
-    if (kept !== current) send(field, kept);
+    if (kept !== current) send(name, kept);
+  }
+
+  function commitPort(typed) {
+    const port = Number(typed);
+
+    if (!/^\d{4,5}$/.test(typed) || port < 1024 || port > 65535) {
+      delete state.drafts.port;
+      notice(t('badPort'), 'error');
+      render();
+
+      return;
+    }
+
+    if (port !== state.view.host.port) send('port', port);
   }
 
   function notice(text, kind) {
-    const el = $('#notice');
-
-    el.textContent = text;
-    el.className = 'show' + (kind === 'error' ? ' error' : '');
+    state.notice = { text, isError: kind === 'error' };
+    drawSay();
     clearTimeout(timers.notice);
-    timers.notice = setTimeout(() => { el.className = kind === 'error' ? 'error' : ''; }, 3200);
+    timers.notice = setTimeout(() => { state.notice = null; drawSay(); }, NOTICE_MS);
   }
 
-  function wire() {
-    root.addEventListener('click', (e) => {
-      const el = e.target.closest && e.target.closest('[data-act]');
+  function onClick(e) {
+    // A click beside the window closes it.
+    if (e.target === ui.root) {
+      send('close');
 
-      if (!el || el.disabled || !ACTS[el.dataset.act]) return;
+      return;
+    }
 
-      e.preventDefault();
-      ACTS[el.dataset.act](el);
-    });
-    root.addEventListener('input', (e) => {
-      const field = e.target.dataset && e.target.dataset.field;
+    const button = e.target.closest('[data-act]');
 
-      if (!field) return;
+    if (!button || button.disabled) return;
 
-      state.drafts[field] = e.target.value;
+    e.preventDefault();
+    ACTS[button.getAttribute('data-act')](button.getAttribute('data-id'));
+  }
 
-      if (KEPT[field]) {
-        clearTimeout(timers['type-' + field]);
-        timers['type-' + field] = setTimeout(() => commit(field), field === 'port' ? 1200 : 700);
-      }
-    });
+  function onInput(e) {
+    if (e.target.hasAttribute('data-find')) {
+      search(e.target.value);
+      drawItems(ui.bagBits, state.view.bags.open);
+
+      return;
+    }
+
+    const name = e.target.getAttribute('data-field');
+
+    if (!name) return;
+
+    state.drafts[name] = e.target.value;
+
+    if (!KEPT[name]) return;
+
+    clearTimeout(timers['type-' + name]);
+    timers['type-' + name] = setTimeout(() => commit(name), name === 'port' ? 1200 : 700);
+  }
+
+  function onKeyDown(e) {
+    if (e.key === 'Escape') {
+      send('close');
+
+      return;
+    }
+
+    const name = e.target.getAttribute('data-field');
+
+    if (e.key !== 'Enter' || !name) return;
+
+    if (name === 'address' || name === 'joinpw') joinByAddress();
+    else e.target.blur();
+  }
+
+  function wire(root) {
+    root.addEventListener('click', onClick);
+    root.addEventListener('input', onInput);
     root.addEventListener('change', (e) => {
-      const field = e.target.dataset && e.target.dataset.field;
+      const name = e.target.getAttribute('data-field');
 
-      if (field && KEPT[field]) commit(field);
+      if (KEPT[name]) commit(name);
     });
-    host.addEventListener('keydown', (e) => {
-      const target = e.composedPath()[0];
-      const field = target && target.dataset ? target.dataset.field : null;
-
-      if (e.key === 'Escape') {
-        send('close');
-        return;
-      }
-
-      if (e.key !== 'Enter' || !field) return;
-
-      if (field === 'address' || field === 'joinpw') joinByAddress();
-      else if (KEPT[field]) target.blur();
-    });
+    root.addEventListener('keydown', onKeyDown);
+    // Error events do not bubble, so they are caught on the way down.
+    root.addEventListener('error', onBrokenPicture, true);
     // The game sends keys to the web UI only while it is told a text box is in use, so a focused box says so.
-    const isTextBox = (el) => !!(el && el.matches && el.matches('input'));
-
-    host.addEventListener('focusin', (e) => { if (isTextBox(e.composedPath()[0])) send('focus', 1); });
-    host.addEventListener('focusout', (e) => { if (isTextBox(e.composedPath()[0])) send('focus', 0); });
-    addEventListener('resize', fitStage);
+    root.addEventListener('focusin', (e) => { if (e.target.tagName === 'INPUT') send('focus', 1); });
+    root.addEventListener('focusout', (e) => { if (e.target.tagName === 'INPUT') send('focus', 0); });
+    // Clicks, wheels and keys stay in the window, so the game under it never reacts to them.
+    ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'click', 'wheel', 'keydown', 'keyup'].forEach((type) => root.addEventListener(type, (e) => e.stopPropagation()));
   }
 
-  function fitStage() {
-    const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
-
-    $('#stage').style.transform = `scale(${scale}) translate(-50%, -50%)`;
-  }
-
-  function replay(el) {
-    el.classList.remove('opening');
-    void el.offsetWidth;
-    el.classList.add('opening');
-  }
-
-  // Runs once the Toolkit's page API is there: at once when its script ran first, else when it runs. The stage fills
-  // the screen at any size, so the window on it is what follows the UI size.
+  // Runs once the Toolkit's page API is there: at once when its script ran first, else when it runs. The mask always
+  // fills the screen, so the window on it is what must fit.
   function startWithToolkit(api) {
     etk = api;
-    etk.addStyle(document, FONTS_ID, FONTS);
-    etk.size($('#win'), { mod: 'Multiplayer' });
+    look.dress(document);
+    etk.addStyle(document, STYLE_ID, CSS);
+    etk.size(ui.root, { mod: UI_SIZE_NAME, fit: ui.win });
     send('ready');
   }
 
-  (document.body || document.documentElement).appendChild(host);
-  wire();
+  build();
 
   // ---------- what the plugin calls ----------
   window.__slmultiplayer = {
@@ -1088,16 +1240,9 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
       state.view = view;
       state.tab = view.tab;
       state.armed = null;
-
-      if (!state.isOpen) {
-        state.isOpen = true;
-        host.style.display = 'block';
-        replay($('#win'));
-        replay($('#veil'));
-      }
-
-      fitStage();
+      state.isOpen = true;
       render();
+      look.show(ui.root, true);
     },
     update(view) {
       state.view = view;
@@ -1105,8 +1250,8 @@ ${open.items.length ? `<div class="tiles">${open.items.map(tile).join('')}</div>
     },
     close() {
       state.isOpen = false;
-      if (root.activeElement && root.activeElement.blur) root.activeElement.blur();
-      host.style.display = 'none';
+      letGo();
+      look.show(ui.root, false);
     },
     avatar(id, url) {
       state.avatars[id] = url;

@@ -31,7 +31,9 @@
   <!-- The window's page as the plugin ships it, run in Jint on a fake game page with the Toolkit's text helpers. -->
   <ItemGroup>
     <EmbeddedResource Include="..\..\src\Multiplayer\page.js" LogicalName="Multiplayer.page.js" Link="web\page.js" />
+    <EmbeddedResource Include="$(ToolkitSrc)\api.js" LogicalName="Multiplayer.Tests.api.js" Link="web\api.js" />
     <EmbeddedResource Include="$(ToolkitSrc)\text.js" LogicalName="Multiplayer.Tests.text.js" Link="web\text.js" />
+    <EmbeddedResource Include="$(ToolkitSrc)\look.js" LogicalName="Multiplayer.Tests.look.js" Link="web\look.js" />
     <EmbeddedResource Include="PageFake.js" LogicalName="Multiplayer.Tests.PageFake.js" />
   </ItemGroup>
 

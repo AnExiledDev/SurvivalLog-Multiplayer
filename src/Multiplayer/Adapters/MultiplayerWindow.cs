@@ -57,7 +57,7 @@ internal sealed class MultiplayerWindow
         {
             Name = "window",
             Words = PageTexts.Words.Script,
-            ToolkitScripts = new[] { WebPage.Text },
+            ToolkitScripts = new[] { WebPage.Text, WebPage.Look },
         };
     }
 

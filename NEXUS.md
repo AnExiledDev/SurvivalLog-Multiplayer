@@ -19,7 +19,7 @@ Everything happens in the [b]Multiplayer[/b] window. Open it with the [b]Multipl
 [*]The Host tab shows the addresses friends join at. Press [b]Copy[/b] next to one and send it to your friend. A friend on your home network uses the local network address. A friend somewhere else uses your internet address, and needs the port forwarded on your router. Your internet address stays hidden until you press [b]Show internet address[/b], so it never shows on stream by accident.[/*]
 [*]With Steam running, Steam friends don't need an address or a port. You show up in their Join tab, they can press [b]Join Game[/b] on your Steam profile, and [b]Invite friends[/b] sends them a Steam invite.[/*]
 [*]Set a [b]Password[/b] to keep out anyone you didn't send it to.[/*]
-[*]When you're done, press [b]Stop hosting[/b], then press it again to make sure.[/*]
+[*]When you're done, press [b]Stop hosting[/b] at the bottom of the window, then press it again to make sure.[/*]
 [/list]
 
 [b]To join:[/b]
@@ -27,7 +27,7 @@ Everything happens in the [b]Multiplayer[/b] window. Open it with the [b]Multipl
 [*]On the title screen, open the Multiplayer window and go to the [b]Join[/b] tab.[/*]
 [*]Type the host's address, like [font=Courier New]192.168.1.20:27960[/font], and their password if they set one, then press [b]Join[/b]. You can also press [b]Join[/b] on a Steam friend who is hosting, or on a host under [b]Recent[/b].[/*]
 [*]Your game gets the host's save and opens it, and you play a new character that starts next to the host's.[/*]
-[*]To stop, press [b]Leave game[/b] on the Join tab, then quit to the title to play your own saves again.[/*]
+[*]To stop, press [b]Leave game[/b] at the bottom of the window, then quit to the title to play your own saves again.[/*]
 [/list]
 
 [b]Players, bags and skins:[/b]
@@ -70,7 +70,7 @@ To try it by yourself, run a second copy of the game next to the Steam one:
 Both copies use the same saves. Use the second copy only for joining, not for runs of your own, and close it when you're done. When you update Multiplayer, put the new [font=Courier New]Multiplayer.dll[/font] in the second copy's [font=Courier New]BepInEx\plugins[/font] folder too, since both copies need the same version.
 Windows may ask whether to let the game through the firewall. Either answer works on one PC. Between two PCs, allow it on private networks.
 
-Works in English, Chinese, Korean, Japanese, Russian and French. Korean, Japanese, Russian and French are machine translations and need Exiled's Toolkit 0.47.0 or later. The game has no French pack, so to get French, pick it in the Toolkit's Language setting.
+Works in English, Chinese, Korean, Japanese, Russian and French. Korean, Japanese, Russian and French are machine translations. The game has no French pack, so to get French, pick it in the Toolkit's Language setting.
 
 [size=5]What doesn't work yet[/size]
 [list]
@@ -95,7 +95,7 @@ Works in English, Chinese, Korean, Japanese, Russian and French. Korean, Japanes
 [list]
 [*]Survival Log 1.3.25706. A game update can break it until the mod is updated.[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]. Install it first.[/*]
-[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.38.0 or newer. Multiplayer does not load without it.[/*]
+[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.51.0 or newer. Multiplayer does not load without it.[/*]
 [*]Optional: [url=https://www.nexusmods.com/survivallog/mods/73]Mod Manager[/url]. With it, you can change every setting in game on its Mods screen and see what each one does, without opening the config file.[/*]
 [/list]
 
@@ -151,7 +151,7 @@ Open source under MIT. The icons on the plates over each player are from Microso
 [*]「主机」页会显示朋友加入用的地址。点地址旁边的「复制」，发给你的朋友。同一个家庭网络里的朋友用局域网地址。别处的朋友用你的外网地址，你还需要在路由器上转发端口。你点「显示外网地址」之前，外网地址不会显示，直播时不会意外露出。[/*]
 [*]Steam 运行时，Steam 好友不需要地址和端口。你会出现在他们的「加入」页里，他们也可以在你的 Steam 资料上点「加入游戏」，点「邀请好友」可以给他们发 Steam 邀请。[/*]
 [*]设置一个「密码」，不知道密码的人就进不来。[/*]
-[*]结束时点「停止开主机」，再点一次确认。[/*]
+[*]结束时点窗口底部的「停止开主机」，再点一次确认。[/*]
 [/list]
 
 [b]加入：[/b]
@@ -159,7 +159,7 @@ Open source under MIT. The icons on the plates over each player are from Microso
 [*]在标题画面打开多人联机窗口，进入「加入」页。[/*]
 [*]输入主机的地址（例如 [font=Courier New]192.168.1.20:27960[/font]），主机设置了密码就再输入密码，然后点「加入」。也可以在正在开主机的 Steam 好友或「最近加入」里的主机上点「加入」。[/*]
 [*]你的游戏会收到主机的存档并打开，你操控一个新角色，出现在主机的角色旁边。[/*]
-[*]要结束时，在「加入」页点「离开游戏」，然后退回标题画面，就能再玩自己的存档。[/*]
+[*]要结束时，点窗口底部的「离开游戏」，然后退回标题画面，就能再玩自己的存档。[/*]
 [/list]
 
 [b]玩家、背包和外观：[/b]
@@ -202,7 +202,7 @@ Open source under MIT. The icons on the plates over each player are from Microso
 两个游戏共用同一份存档。第二个游戏只用来加入，不要用它玩自己的存档，用完就关掉。更新多人联机后，也要把新的 [font=Courier New]Multiplayer.dll[/font] 放进第二个游戏的 [font=Courier New]BepInEx\plugins[/font] 文件夹，因为两个游戏需要同一个版本。
 Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上怎么选都可以；两台电脑之间请允许专用网络。
 
-支持英文、中文、韩文、日文、俄文和法文。韩文、日文、俄文和法文是机器翻译，需要 Exiled's Toolkit 0.47.0 或更高版本。游戏没有法语翻译包，想用法语请在 Toolkit 的「Language」设置中选择。
+支持英文、中文、韩文、日文、俄文和法文。韩文、日文、俄文和法文是机器翻译。游戏没有法语翻译包，想用法语请在 Toolkit 的「Language」设置中选择。
 
 [size=5]还不能用的功能[/size]
 [list]
@@ -226,7 +226,7 @@ Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上
 [list]
 [*]《Survival Log》1.3.25706。游戏更新后，在模组更新之前可能无法使用。[/*]
 [*][url=https://www.nexusmods.com/survivallog/mods/12]BepInEx for Survival Log[/url]，请先安装它。[/*]
-[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.38.0 或更新版本。没有它本模组不会加载。[/*]
+[*][url=https://www.nexusmods.com/survivallog/mods/61]Exiled's Toolkit[/url] 0.51.0 或更新版本。没有它本模组不会加载。[/*]
 [*]可选：[url=https://www.nexusmods.com/survivallog/mods/73]Mod Manager[/url]。有了它，可以在游戏里的「模组」界面修改每项设置并查看说明，不用打开配置文件。[/*]
 [/list]
 

@@ -10,11 +10,6 @@
       "zh": "多人联机",
       "text": "Multiplayer"
     },
-    "Multiplayer.PageTexts.Lines.brandSub": {
-      "en": "Play together",
-      "zh": "一起玩",
-      "text": "みんなでプレイ"
-    },
     "Multiplayer.PageTexts.Lines.tabHost": {
       "en": "Host",
       "zh": "主机",
@@ -104,11 +99,6 @@
       "en": "No hotkey set",
       "zh": "未设置快捷键",
       "text": "ショートカットキー未設定"
-    },
-    "Multiplayer.PageTexts.Lines.close": {
-      "en": "Close",
-      "zh": "关闭",
-      "text": "閉じる"
     },
     "Multiplayer.PageTexts.Lines.heroTitle": {
       "en": "Host this world",
@@ -234,11 +224,6 @@
       "en": "Friends",
       "zh": "朋友",
       "text": "フレンド"
-    },
-    "Multiplayer.PageTexts.Lines.friendsIn": {
-      "en": "friends in your world",
-      "zh": "位朋友在你的世界",
-      "text": "ワールドにいるフレンド"
     },
     "Multiplayer.PageTexts.Lines.stopHosting": {
       "en": "Stop hosting",
@@ -440,11 +425,6 @@
       "zh": "开主机或加入游戏后就能一起玩。",
       "text": "ホストするかゲームに参加すると、一緒にプレイできます。"
     },
-    "Multiplayer.PageTexts.Lines.onlyHost": {
-      "en": "Only the host can open friends' bags, in their own world.",
-      "zh": "只有主机能在自己的世界里打开朋友的背包。",
-      "text": "フレンドのバッグを開けるのは、自分のワールドにいるホストだけです。"
-    },
     "Multiplayer.PageTexts.Lines.noFriends": {
       "en": "No friend has played in this world yet",
       "zh": "还没有朋友在这个世界玩过",
@@ -519,6 +499,31 @@
       "en": "Your own character",
       "zh": "你自己的角色",
       "text": "自分のキャラクターのまま"
+    },
+    "Multiplayer.PageTexts.Lines.netHidden": {
+      "en": "Hidden",
+      "zh": "已隐藏",
+      "text": "非表示"
+    },
+    "Multiplayer.PageTexts.Lines.steam": {
+      "en": "Steam",
+      "zh": "Steam",
+      "text": "Steam"
+    },
+    "Multiplayer.PageTexts.Lines.ofSeats": {
+      "en": "{0} of {1}",
+      "zh": "{0} / {1}",
+      "text": "{0} / {1}"
+    },
+    "Multiplayer.PageTexts.Lines.findItems": {
+      "en": "Search items",
+      "zh": "搜索物品",
+      "text": "アイテムを検索"
+    },
+    "Multiplayer.PageTexts.Lines.noMatch": {
+      "en": "Nothing matches.",
+      "zh": "没有匹配项。",
+      "text": "一致するものがありません。"
     },
     "Multiplayer.PageTexts.Counts.hostingSub.One": {
       "en": "{1} of {0} friend",

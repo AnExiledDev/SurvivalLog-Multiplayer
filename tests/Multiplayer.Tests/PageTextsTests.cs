@@ -55,10 +55,14 @@ public class PageTextsTests
         });
     }
 
-    // t('name'), t(isX ? 'a' : 'b') and the tab titles, which the page looks up as t(titles[0]) and t(titles[1]).
+    // t('name'), t(isX ? 'a' : 'b'), word(node, 'name'), field('box', 'name', { hint: 'name' }) and the tab titles, which
+    // the page looks up as t(TABS[id][0]) and t(TABS[id][1]).
     private static IEnumerable<string> LineNamesCalled() =>
         Matches(@"\bt\('(\w+)'\s*[,)]")
             .Concat(Regex.Matches(Page, @"\bt\([\w.]+ \? '(\w+)' : '(\w+)'\)").SelectMany(m => new[] { m.Groups[1].Value, m.Groups[2].Value }))
+            .Concat(Matches(@"\bword\((?:act\()?(?:el\([^()]*\)|\w+), '(\w+)'"))
+            .Concat(Matches(@"\bfield\('\w+', '(\w+)'"))
+            .Concat(Matches(@"\bhint: '(\w+)'"))
             .Concat(Regex.Matches(Page, @"\w+: \['(tab\w+)', '(sub\w+)'\]").SelectMany(m => new[] { m.Groups[1].Value, m.Groups[2].Value }));
 
     private static IEnumerable<string> CountNamesCalled() => Matches(@"\bcounted\('(\w+)'\s*[,)]");

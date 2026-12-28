@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0
+
+- The Multiplayer window has a new look that matches Cooking Hub, Crafting Hub and Storage Hub.
+- Stop hosting, Leave game and Invite friends are at the bottom of the window on every tab.
+- Search a friend's bag for an item by name.
+- The window opens faster and reacts faster, most of all with a full bag open.
+- Needs Exiled's Toolkit 0.51.0 or newer.
+- Everyone needs this version to play together.
+- Made for Survival Log 1.2.25264.
+
 ## 0.12.18
 
 - Made for Survival Log 1.3.25706.

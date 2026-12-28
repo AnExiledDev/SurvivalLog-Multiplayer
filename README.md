@@ -14,18 +14,18 @@ To host:
 2. The Host tab shows the addresses friends join at. Press **Copy** next to one and send it to your friend. A friend on your home network uses the local network address. A friend somewhere else uses your internet address, and needs the port forwarded on your router. Your internet address stays hidden until you press **Show internet address**, so it never shows on stream by accident.
 3. With Steam running, Steam friends don't need an address or a port. You show up in their Join tab, they can press **Join Game** on your Steam profile, and **Invite friends** sends them a Steam invite.
 4. Set a **Password** to keep out anyone you didn't send it to. When it's empty, your Steam friends and anyone who has your address can join.
-5. When you're done, press **Stop hosting**, then press it again to make sure.
+5. When you're done, press **Stop hosting** at the bottom of the window, then press it again to make sure.
 
 To join:
 
 1. On the title screen, open the Multiplayer window and go to the **Join** tab.
 2. Type the host's address, like `192.168.1.20:27960`, and their password if they set one, then press **Join**. A Steam friend who is hosting shows up in the list next to it, and hosts you joined before show under **Recent**. Press **Join** on either one.
 3. Your game gets the host's save and opens it, and you play a new character that starts next to the host's.
-4. To stop, press **Leave game** on the Join tab, then quit to the title to play your own saves again.
+4. To stop, press **Leave game** at the bottom of the window, then quit to the title to play your own saves again.
 
 The **Players** tab shows everyone in the game, where they are and their ping. It also shows how the host's mods differ from each friend's. Click that line to see which ones. The host can press **Kick** on a friend, then press it again to make sure. There are no bans: a kicked friend can join again, so change the password to keep them out.
 
-The host can get items back from a friend's bag on the **Bags** tab, for example when they left with the loot. It lists every friend who played in this world, even ones who aren't playing now. Pick a friend, pick where the items go (your bag or a box at home), then click an item to take it, or press **Take all**. A friend who is playing sees what you took right away. Anyone else sees a list of it the next time they join. Like anything else in a run, it only sticks once you save.
+The host can get items back from a friend's bag on the **Bags** tab, for example when they left with the loot. It lists every friend who played in this world, even ones who aren't playing now. Pick a friend, pick where the items go (your bag or a box at home), then click an item to take it, or press **Take all**. In a full bag, search for the item by name. A friend who is playing sees what you took right away. Anyone else sees a list of it the next time they join. Like anything else in a run, it only sticks once you save.
 
 On the **Skin** tab you pick how everyone sees your character. There are 16 people from the game to pick from, like the Veteran or the Police Officer, and **Default** keeps the look your character has. The tab opens by itself the first time you join a friend after starting the game. Pick one, or close the window to keep your look. Your pick is saved in the `Skin` setting, and setting it to `Default` stops the tab from opening by itself. A skin only shows while you host or play in a friend's world. You pick a whole character, so clothes and hair can't be changed on their own.
 
@@ -79,13 +79,13 @@ Windows may ask whether to let the game through the firewall. Either answer work
 - The day's survival points come only from the host's morale.
 - The defense experience for killing a zombie that wanders up between waves uses the host's talents, whoever killed it.
 
-Works in English, Chinese, Korean, Japanese, Russian and French. Korean, Japanese, Russian and French are machine translations and need Exiled's Toolkit 0.47.0 or later. The game has no French pack, so to get French, pick it in the Toolkit's `Language` setting.
+Works in English, Chinese, Korean, Japanese, Russian and French. Korean, Japanese, Russian and French are machine translations. The game has no French pack, so to get French, pick it in the Toolkit's `Language` setting.
 
 ## Requirements
 
 - Survival Log 1.3.25706. A game update can break it until the mod is updated.
 - The [BepInEx Pack for Survival Log](https://www.nexusmods.com/survivallog/mods/12), the BepInEx 6 (IL2CPP) build for the game.
-- [Exiled's Toolkit](https://github.com/AnExiledDev/SurvivalLog-ExiledToolkit) 0.38.0 or newer. Multiplayer does not load without it.
+- [Exiled's Toolkit](https://github.com/AnExiledDev/SurvivalLog-ExiledToolkit) 0.51.0 or newer. Multiplayer does not load without it.
 - Optional: [Mod Manager](https://www.nexusmods.com/survivallog/mods/73). With it, you can change every setting in game on its Mods screen and see what each one does. Without it, edit the config file.
 
 ## Install

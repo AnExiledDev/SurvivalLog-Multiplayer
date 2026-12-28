@@ -15,7 +15,6 @@ public static class PageTexts
     public static readonly (string Name, Phrase Phrase)[] Lines =
     {
         ("brand", new("Multiplayer", "多人联机")),
-        ("brandSub", new("Play together", "一起玩")),
         ("tabHost", new("Host", "主机")),
         ("tabJoin", new("Join", "加入")),
         ("tabPlayers", new("Players", "玩家")),
@@ -36,7 +35,6 @@ public static class PageTexts
 
         ("hotkey", new("Hotkey", "快捷键")),
         ("noHotkey", new("No hotkey set", "未设置快捷键")),
-        ("close", new("Close", "关闭")),
 
         ("heroTitle", new("Host this world", "用这个世界开主机")),
         ("heroText", new("Friends join your game and play their own character. The save stays yours.", "朋友加入你的游戏，操控自己的角色。存档仍然归你。")),
@@ -54,16 +52,18 @@ public static class PageTexts
         ("internet", new("Internet", "外网")),
         ("noLan", new("No network address found", "未找到网络地址")),
         ("showInternet", new("Show internet address", "显示外网地址")),
+        ("netHidden", new("Hidden", "已隐藏")),
         ("internetNote", new("Looks it up on api.ipify.org. It stays hidden until you ask, so it never shows on stream by accident.", "通过 api.ipify.org 查询。你点之前不会显示，直播时不会意外露出。")),
         ("looking", new("Looking it up...", "查询中...")),
         ("tryAgain", new("Try again", "重试")),
         ("copy", new("Copy", "复制")),
         ("copied", new("Copied", "已复制")),
+        ("steam", new("Steam", "Steam")),
         ("steamOn", new("Steam friends see you in their Join tab, and can use Join Game on your Steam profile.", "Steam 好友能在「加入」页看到你，也可以在你的 Steam 资料上点「加入游戏」。")),
         ("steamOff", new("Steam isn't running, so friends can only join by address.", "Steam 未运行，朋友只能通过地址加入。")),
         ("invite", new("Invite friends", "邀请好友")),
         ("friends", new("Friends", "朋友")),
-        ("friendsIn", new("friends in your world", "位朋友在你的世界")),
+        ("ofSeats", new("{0} of {1}", "{0} / {1}")),
         ("stopHosting", new("Stop hosting", "停止开主机")),
         ("sure", new("Click again to confirm", "再点一次确认")),
 
@@ -111,7 +111,6 @@ public static class PageTexts
         ("nobody", new("Nobody here yet", "还没有人")),
         ("nobodySub", new("Host or join a game to play together.", "开主机或加入游戏后就能一起玩。")),
 
-        ("onlyHost", new("Only the host can open friends' bags, in their own world.", "只有主机能在自己的世界里打开朋友的背包。")),
         ("noFriends", new("No friend has played in this world yet", "还没有朋友在这个世界玩过")),
         ("noFriendsSub", new("When friends join and leave, their bags show up here.", "朋友加入并离开后，他们的背包会出现在这里。")),
         ("online", new("Online", "在线")),
@@ -122,6 +121,8 @@ public static class PageTexts
         ("take", new("Take", "取出")),
         ("pickFriend", new("Pick a friend to see their bag.", "选择一位朋友查看背包。")),
         ("emptyBag", new("Their bag is empty.", "背包是空的。")),
+        ("findItems", new("Search items", "搜索物品")),
+        ("noMatch", new("Nothing matches.", "没有匹配项。")),
         ("noteOnline", new("They see what you took right away.", "对方会立刻看到你取走了什么。")),
         ("noteAway", new("They see a list of what you took the next time they join.", "对方下次加入时会看到你取走的物品清单。")),
 
