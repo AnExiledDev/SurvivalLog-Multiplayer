@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.17
+
+- Fixed: friends couldn't place packages or move furniture. The piece they picked ended up in the host's game, so clicking a spot did nothing.
+- Fixed: friends couldn't buy defense squares. Squares anyone buys now also open for every friend already playing.
+- Fixed: things you can do once a day, like reading, showering or playing a game, were once a day for the whole group. Now each player gets their own. Anything that gives items or food is still shared, except using the toilet.
+- Fixed: if a friend left with a shelf or shop open, nobody else could use it until they came back.
+- Fixed: with two staircases between the same floors, a friend's character could take the wrong one.
+- Everyone needs this version to play together.
+
 ## 0.12.16
 
 - With no password set, only your Steam friends can join over Steam. Before, anyone on Steam who had your Steam id could join too. Anyone else needs a password.
