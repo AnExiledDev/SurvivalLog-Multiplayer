@@ -78,6 +78,17 @@ public class OrderOutboxTests
     }
 
     [Fact]
+    public void The_stairs_the_player_picked_go_along_so_the_host_takes_the_same_ones()
+    {
+        var outbox = new OrderOutbox();
+        var stairs = new StairPick(4012, 1.5f, 0, -7f, 102);
+
+        outbox.QueueAction(54, -1, Spot, Ids(), stairs: stairs);
+
+        Assert.Equal(new Order[] { new QueueAction(54, -1, Spot, Stairs: stairs) }, outbox.Take());
+    }
+
+    [Fact]
     public void A_map_jump_action_never_goes_since_on_the_host_it_would_move_the_hosts_character()
     {
         var outbox = new OrderOutbox();
@@ -97,6 +108,77 @@ public class OrderOutboxTests
         outbox.GoToMap(102, 101);
 
         Assert.Equal(new Order[] { new ClearQueued(), new QueueAction(Walk, -1, Spot), new StartQueued(), new GoToMap(102, 101) }, outbox.Take());
+    }
+
+    // A piece put in from the bag has an item id. The friend's screens list the host's items, so that id is already the
+    // host's, and the table of agents has no match for it.
+    private const long HostBagItem = (2L << 32) | 731;
+
+    [Fact]
+    public void A_bag_item_picked_on_the_hosts_screens_goes_out_as_it_is()
+    {
+        var outbox = new OrderOutbox();
+
+        var sent = outbox.QueueAction(7, HostBagItem, Spot, Ids(), hasHostItems: true);
+
+        Assert.Equal(ActionSent.Sent, sent);
+        Assert.Equal(new Order[] { new QueueAction(7, HostBagItem, Spot) }, outbox.Take());
+    }
+
+    [Fact]
+    public void A_bag_item_from_the_friends_own_screens_is_not_sent_since_its_id_is_only_the_friends()
+    {
+        var outbox = new OrderOutbox();
+
+        Assert.Equal(ActionSent.TargetNotOnHost, outbox.QueueAction(7, HostBagItem, Spot, Ids()));
+        Assert.Empty(outbox.Take());
+    }
+
+    [Fact]
+    public void An_unknown_agent_is_not_sent_even_while_showing_the_hosts_items()
+    {
+        var outbox = new OrderOutbox();
+
+        Assert.Equal(ActionSent.TargetNotOnHost, outbox.QueueAction(7, LocalBench + 1, Spot, Ids(), hasHostItems: true));
+        Assert.Empty(outbox.Take());
+    }
+
+    [Fact]
+    public void A_moved_piece_goes_out_with_the_hosts_id_and_the_spot_picked_for_it()
+    {
+        var outbox = new OrderOutbox();
+
+        Assert.True(outbox.PlanMove(LocalBench, "F1_Slot_12", Ids()));
+        Assert.Equal(new Order[] { new PlanMove(HostBench, "F1_Slot_12") }, outbox.Take());
+    }
+
+    [Fact]
+    public void Moving_a_piece_the_host_has_no_match_for_sends_nothing()
+    {
+        var outbox = new OrderOutbox();
+
+        Assert.False(outbox.PlanMove(LocalBench + 1, "F1_Slot_12", Ids()));
+        Assert.Empty(outbox.Take());
+    }
+
+    [Fact]
+    public void Buying_defense_squares_sends_the_squares_picked()
+    {
+        var outbox = new OrderOutbox();
+
+        outbox.BuySlots(new[] { "Ring1_A", "Ring1_B" });
+
+        Assert.Equal(new Order[] { new BuySlots(new[] { "Ring1_A", "Ring1_B" }) }, outbox.Take());
+    }
+
+    [Fact]
+    public void Buying_with_no_squares_picked_sends_nothing()
+    {
+        var outbox = new OrderOutbox();
+
+        outbox.BuySlots(System.Array.Empty<string>());
+
+        Assert.True(outbox.IsEmpty);
     }
 
     [Fact]

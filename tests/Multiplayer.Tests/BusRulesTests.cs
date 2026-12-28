@@ -468,4 +468,31 @@ public class BusRulesTests
     {
         Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback));
     }
+
+    // The friend's click on a spot runs on their copy and looks for the pick there. Sent to the host, the pick was lost
+    // and the click did nothing, so a friend could put in or move no furniture at all.
+    [Theory]
+    [InlineData(BusKeys.SetPendingInstallBag, false)]
+    [InlineData(BusKeys.SetPendingMoveFurniture, false)]
+    [InlineData(BusKeys.InstallHoverReplaceQuery, true)]
+    public void Picking_furniture_to_put_in_or_move_stays_on_the_friends_copy(int key, bool hasCallback)
+    {
+        Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback));
+    }
+
+    // The host has none of the friend's picks, so a buy sent there bought nothing. It runs here and sends the picks.
+    [Fact]
+    public void Buying_defense_squares_runs_on_the_friends_copy_where_the_picks_are()
+    {
+        Assert.Equal(CallPlan.RunHere, BusRules.PlanOf(BusKeys.TowerSlotPickBuy, isNested: false, isMine: false, hasCallback: false));
+    }
+
+    [Theory]
+    [InlineData(1002)] // CommitInstallTarget
+    [InlineData(1038)] // SetPendingBagFurnitureItem
+    [InlineData(13002)] // the screen's action for a new or moved piece
+    public void Putting_a_piece_in_from_the_bag_or_a_spot_still_goes_to_the_host(int key)
+    {
+        Assert.Equal(CallPlan.SendToHost, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback: false));
+    }
 }

@@ -64,6 +64,7 @@ public static class Protocol
         FurnitureMoved = 44,
         Dropped = 45,
         TakenSeen = 46,
+        TagsAdded = 47,
     }
 
     private enum ShowKind : byte
@@ -84,6 +85,8 @@ public static class Protocol
         StartQueued = 2,
         ClearQueued = 3,
         GoToMap = 4,
+        PlanMove = 5,
+        BuySlots = 6,
     }
 
     /// <summary>The fewest bytes one agent's pose takes: its id, its map, then the pose.</summary>
@@ -368,6 +371,11 @@ public static class Protocol
                 WriteRoster(wire, roster.Players);
                 break;
 
+            case TagsAdded added:
+                wire.Byte((byte)Kind.TagsAdded);
+                WriteStrings(wire, added.Tags);
+                break;
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(message), message.GetType().Name, "no layout for this message");
         }
@@ -440,6 +448,7 @@ public static class Protocol
             Kind.ItemsTaken => new ItemsTaken(ReadNotes(wire)),
             Kind.TakenSeen => new TakenSeen(ReadNoteIds(wire)),
             Kind.Roster => new Roster(ReadRoster(wire)),
+            Kind.TagsAdded => new TagsAdded(ReadStrings(wire, TagsAdded.MostTags, TagsAdded.MostTagChars)),
             _ => throw new WireException($"message kind {(byte)kind} is not one this version knows"),
         };
     }
@@ -928,6 +937,7 @@ public static class Protocol
                 queue.Spot.Write(wire);
                 wire.VarInt(queue.Func);
                 wire.VarInt(queue.JumpMap);
+                WriteStairs(wire, queue.Stairs);
                 break;
 
             case StartQueued:
@@ -944,10 +954,32 @@ public static class Protocol
                 wire.VarInt(go.FromMap);
                 break;
 
+            case PlanMove move:
+                wire.Byte((byte)OrderKind.PlanMove);
+                wire.VarInt(move.Furniture);
+                wire.String(move.Node);
+                break;
+
+            case BuySlots buy:
+                wire.Byte((byte)OrderKind.BuySlots);
+                WriteStrings(wire, buy.Nodes);
+                break;
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(step), step.GetType().Name, "no layout for this order");
         }
     }
+
+    private static void WriteStairs(WireWriter wire, StairPick stairs)
+    {
+        wire.VarInt(stairs.Furniture);
+        wire.Float(stairs.GoalX);
+        wire.Float(stairs.GoalY);
+        wire.Float(stairs.GoalZ);
+        wire.VarInt(stairs.GoalFloor);
+    }
+
+    private static StairPick ReadStairs(WireReader wire) => new(wire.Int(), wire.Float(), wire.Float(), wire.Float(), wire.Int());
 
     private static List<Order> ReadOrders(WireReader wire)
     {
@@ -965,11 +997,31 @@ public static class Protocol
 
         return kind switch
         {
-            OrderKind.QueueAction => new QueueAction(wire.Int(), wire.VarInt(), Pose.Read(wire), wire.Int(), wire.Int()),
+            OrderKind.QueueAction => new QueueAction(wire.Int(), wire.VarInt(), Pose.Read(wire), wire.Int(), wire.Int(), ReadStairs(wire)),
             OrderKind.StartQueued => new StartQueued(),
             OrderKind.ClearQueued => new ClearQueued(),
             OrderKind.GoToMap => new GoToMap(wire.Int(), wire.Int()),
+            OrderKind.PlanMove => new PlanMove(wire.VarInt(), wire.String(PlanMove.MostNodeChars)),
+            OrderKind.BuySlots => new BuySlots(ReadStrings(wire, BuySlots.MostNodes, BuySlots.MostNodeChars)),
             _ => throw new WireException($"order kind {(byte)kind} is not one this version knows"),
         };
+    }
+
+    private static void WriteStrings(WireWriter wire, IReadOnlyList<string> strings)
+    {
+        wire.VarUInt((ulong)strings.Count);
+
+        foreach (var text in strings) wire.String(text);
+    }
+
+    /// <summary>Up to <paramref name="most"/> names. Each takes at least one byte on the wire, for its length.</summary>
+    private static List<string> ReadStrings(WireReader wire, int most, int mostChars)
+    {
+        var count = wire.Items(1, most);
+        var strings = new List<string>(WireReader.Presize(count));
+
+        for (var i = 0; i < count; i++) strings.Add(wire.String(mostChars));
+
+        return strings;
     }
 }

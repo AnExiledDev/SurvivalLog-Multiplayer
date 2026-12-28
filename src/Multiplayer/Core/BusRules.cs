@@ -261,7 +261,19 @@ public static class BusKeys
     public const int EnterFromItem = 43002;
     public const int EnterFromDyeItem = 43025;
 
-    /// <summary>The defense squares picked to buy: dropping the picks, and asking what they cost.</summary>
+    /// <summary>
+    /// Picking a package to put in, picking a placed piece to move, and asking which piece a spot would replace. The pick
+    /// stays on the friend's copy, where the spot click that follows it runs.
+    /// </summary>
+    public const int SetPendingInstallBag = 1039;
+    public const int SetPendingMoveFurniture = 1040;
+    public const int InstallHoverReplaceQuery = 1251;
+
+    /// <summary>
+    /// The defense squares picked to buy: buying them, dropping the picks, and asking what they cost. A friend's buy
+    /// goes to the host as an order with the picks, since the host has none of them.
+    /// </summary>
+    public const int TowerSlotPickBuy = 35021;
     public const int TowerSlotPickClear = 35024;
     public const int QueryTowerSlotPick = 35060;
 
@@ -337,7 +349,9 @@ public static class BusKeys
     /// Calls that stay on the friend's copy. The action queue, item uses, map changes and the speed already reach the host as
     /// orders; pausing only pauses this copy's screens; plan mode and the floor view are this player's own view. Moving
     /// furniture in bulk is planned on this copy too, and confirming the plan adds the moves to the action queue.
-    /// Repair all adds its repairs to the queue the same way. The defense squares a player picked are on their own copy.
+    /// Repair all adds its repairs to the queue the same way. The defense squares a player picked are on their own copy,
+    /// and buying them sends the picks to the host as an order. The package or piece a player picked to put in or move is
+    /// on their own copy too, and the spot they click for it adds the work to the queue.
     /// </summary>
     private static readonly HashSet<int> KeptHere = new()
     {
@@ -345,7 +359,8 @@ public static class BusKeys
         FloorMoveRequest, MapJumpRequest, SwitchFloor, ChangeGameSpeed, DaySettlementCommitted,
         PauseBattleLogic, RequestInitialState, ResumeBattleLogic, UserUIPauseHoldBegin, UserUIPauseHoldEnd,
         BatchLayoutBegin, BatchLayoutCancel, BatchLayoutQuery, BatchLayoutConfirm, BatchLayoutUndo, BatchLayoutPlanSummary,
-        SwitchPlanType, EnterFromItem, EnterFromDyeItem, TowerSlotPickClear, QueryTowerSlotPick, RequestRepairAll,
+        SwitchPlanType, EnterFromItem, EnterFromDyeItem, TowerSlotPickBuy, TowerSlotPickClear, QueryTowerSlotPick, RequestRepairAll,
+        SetPendingInstallBag, SetPendingMoveFurniture, InstallHoverReplaceQuery,
     };
 
     /// <summary>Calls that pass a callback the host's game can answer over the connection, since nothing waits on the answer.</summary>
@@ -361,12 +376,12 @@ public static class BusKeys
     /// </summary>
     private static readonly HashSet<int> SentByScreens = new()
     {
-        1002, 1030, 1038, 1039, 1040, 1047, 1048, 1050, 1051, 1057, 1063, 1066,
+        1002, 1030, 1038, SetPendingInstallBag, SetPendingMoveFurniture, 1047, 1048, 1050, 1051, 1057, 1063, 1066,
         1070, 1071, 1072, 1073, 1082, 1083, 1090, 1091, 1092, 1094, 1096, 1097,
         1098, 1099, 1104, 1105, 1113, 1116, 1117, 1152, 1153, 1154, 1155, 1156,
         1157, 1159, 1163, 1164, 1166, 1167, 1168, 1169, 1170, 1171, 1172, HusbandryMoveEggToPen, 1174, 1175,
         1176, 1191, 1195, 1198, 1201, 1205, 1206, 1207, 1210, 1211, 1213, 1214,
-        1215, 1216, 1217, 1221, 1225, 1228, 1229, 1231, 1251, 1270, 2024, 2052, 2083,
+        1215, 1216, 1217, 1221, 1225, 1228, 1229, 1231, InstallHoverReplaceQuery, 1270, 2024, 2052, 2083,
         2093, 2126, 3002, 3007, 3012, 3013, 3015, 3016, 3017, 3025, 3026, 3028, 3029,
         3032, 3035, 3036, 3038, 3039, 3041, 3043, 3045, 3047, 3049, 3051, 3052,
         3054, 3056, 3057, 3058, 3059, 3060, 3062, 3063, 3070, 3071, 3073, 3080,
@@ -388,7 +403,7 @@ public static class BusKeys
         26006, 26009, 26010, 26011, 26013, 26016, 26017, 27000, 27001, 27002, 27003, 27004,
         27007, 27008, 28004, 28009, 29003, 29004, 29007, 29008, 30000, 30001, 30007, 30009,
         30013, 31004, 32001, 32003, 32004, 32010, 32012, 32015, 32016, 33000, 35006, 35007,
-        35012, AimPointSelected, AimCancel, 35021, TowerSlotPickClear, 35025, 35029, 35030, 35037, 35038, 35045, QueryTowerSlotPick, 35061, RequestRepairAll, 35100, 37000, 37002, 37005, 38000,
+        35012, AimPointSelected, AimCancel, TowerSlotPickBuy, TowerSlotPickClear, 35025, 35029, 35030, 35037, 35038, 35045, QueryTowerSlotPick, 35061, RequestRepairAll, 35100, 37000, 37002, 37005, 38000,
         38001, 38002, 38003, 38006, 39002, 39003, 39004, 39005, 40000, 40004, 40005, 40006,
         40007, 40008, 40009, 40011, 40012, 40013, 41005, 41006, 41008, 41010, 41011, 42004, 42005, 42006, 42007,
         42008, 42009, 42010, 43000, EnterFromItem, 43012, 43013, 43019, 43023, 43024, EnterFromDyeItem, 43029, 44001, 45101,

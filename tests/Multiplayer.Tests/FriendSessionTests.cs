@@ -414,6 +414,19 @@ public class FriendSessionTests
     }
 
     [Fact]
+    public void Defense_squares_the_host_opened_reach_a_friend_already_playing()
+    {
+        // Squares opened after the save went out are only on the friend's copy if the host sends them.
+        var friend = Ask();
+        var opened = new TagsAdded(new[] { "TAG_TOWER_SLOT_Tower_R1_03" });
+
+        Receive(friend, SaveBytes);
+        friend.Heard(HostId, Bytes(opened), now: 1000);
+
+        Assert.Equal(opened, friend.World.TakeChange());
+    }
+
+    [Fact]
     public void Ground_items_from_the_host_wait_in_line_with_what_it_made()
     {
         var friend = Ask();

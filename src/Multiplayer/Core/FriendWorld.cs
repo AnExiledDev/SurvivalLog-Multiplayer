@@ -133,6 +133,9 @@ public sealed class FriendWorld
     /// <summary>Furniture the host's world moved, waiting in line with what it made and took away.</summary>
     public void Heard(FurnitureMoved moved) => AddChange(moved);
 
+    /// <summary>Defense squares the host opened, waiting in line with what the host's world made and took away.</summary>
+    public void Heard(TagsAdded added) => AddChange(added);
+
     /// <summary>
     /// The oldest change from the host's world that the friend's copy hasn't made yet, or null when none waits. With a
     /// <paramref name="showTime"/>, a change waits until the world is shown at the moment it was heard, so a wall goes

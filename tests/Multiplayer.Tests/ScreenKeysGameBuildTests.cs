@@ -32,12 +32,15 @@ public class ScreenKeysGameBuildTests
     /// <summary>The calls that stay on the friend's copy, by their game names, so a key the game moves or renames fails here.</summary>
     private static readonly Dictionary<int, string> KeptHere = new()
     {
+        [1039] = "EnumNotify_Furniture.SetPendingInstallBag",
+        [1040] = "EnumNotify_Furniture.SetPendingMoveFurniture",
         [1214] = "EnumNotify_Furniture.BatchLayoutBegin",
         [1215] = "EnumNotify_Furniture.BatchLayoutCancel",
         [1216] = "EnumNotify_Furniture.BatchLayoutQuery",
         [1217] = "EnumNotify_Furniture.BatchLayoutConfirm",
         [1221] = "EnumNotify_Furniture.BatchLayoutUndo",
         [1225] = "EnumNotify_Furniture.BatchLayoutPlanSummary",
+        [1251] = "EnumNotify_Furniture.InstallHoverReplaceQuery",
         [6000] = "EnumNotify_Action.AddLeadingRoleAction",
         [6006] = "EnumNotify_Action.ClearLeadingRoleAction",
         [6007] = "EnumNotify_Action.DoLeadingRoleActionCache",
@@ -55,6 +58,7 @@ public class ScreenKeysGameBuildTests
         [19005] = "EnumNotify_Lifecycle.ResumeBattleLogic",
         [19011] = "EnumNotify_Lifecycle.UserUIPauseHoldBegin",
         [19012] = "EnumNotify_Lifecycle.UserUIPauseHoldEnd",
+        [35021] = "EnumNotify_TowerDefense.TowerSlotPickBuy",
         [35024] = "EnumNotify_TowerDefense.TowerSlotPickClear",
         [35060] = "EnumNotify_TowerDefense.QueryTowerSlotPick",
         [35062] = "EnumNotify_TowerDefense.RequestRepairAll",

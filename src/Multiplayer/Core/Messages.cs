@@ -402,9 +402,10 @@ public abstract record Order;
 /// Adds an action to the character's queue: <paramref name="ActionId"/> is the game's action config (1 is walking),
 /// <paramref name="Target"/> the agent it is done to in the host's world, or zero or less for no agent.
 /// <paramref name="Func"/> is the furniture menu entry that was clicked, and <paramref name="JumpMap"/> the map the
-/// action leads to, both zero when there is none.
+/// action leads to, both zero when there is none. <paramref name="Stairs"/> is the staircase the player picked, so
+/// in a home with two between the same floors the host walks the character up the same one.
 /// </summary>
-public sealed record QueueAction(int ActionId, long Target, Pose Spot, int Func = 0, int JumpMap = 0) : Order
+public sealed record QueueAction(int ActionId, long Target, Pose Spot, int Func = 0, int JumpMap = 0, StairPick Stairs = default) : Order
 {
     /// <summary>
     /// The action that takes a character to another map. It always moves the host's character, whoever it was
@@ -415,6 +416,13 @@ public sealed record QueueAction(int ActionId, long Target, Pose Spot, int Func 
     /// <summary>The action that walks a character to something on the ground and picks it up.</summary>
     public const int PickUp = 53;
 }
+
+/// <summary>
+/// The stairs an action takes, as the game gives them with the action: <paramref name="Furniture"/> is the config
+/// id of the staircase (the same on every copy), then where the character heads after it and that floor. All zero
+/// when the action takes no stairs, or the game picks them itself.
+/// </summary>
+public readonly record struct StairPick(int Furniture, float GoalX, float GoalY, float GoalZ, int GoalFloor);
 
 /// <summary>Starts the actions added since the last start.</summary>
 public sealed record StartQueued : Order;

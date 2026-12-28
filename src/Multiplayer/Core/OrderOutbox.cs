@@ -8,23 +8,29 @@ namespace Multiplayer.Core;
 /// </summary>
 public sealed class OrderOutbox
 {
+    /// <summary>The kind the game gives item ids, its InstanceIdType.Item.</summary>
+    private const long ItemIdKind = 2;
+
     private readonly List<Order> _steps = new();
 
     public bool IsEmpty => _steps.Count == 0;
 
     /// <summary>
     /// Adds an action, and says why when it doesn't. <paramref name="localTarget"/> is in the friend's ids; zero or
-    /// less means no agent and goes as it is.
+    /// less means no agent and goes as it is. <paramref name="hasHostItems"/> is true while the friend's screens list
+    /// the host's items: then an item the friend picked there already has the host's id, like a piece of furniture
+    /// carried in the bag, and it goes as it is.
     /// </summary>
-    public ActionSent QueueAction(int actionId, long localTarget, Pose spot, IdTable ids, int func = 0, int jumpMap = 0)
+    public ActionSent QueueAction(int actionId, long localTarget, Pose spot, IdTable ids, int func = 0, int jumpMap = 0, StairPick stairs = default,
+        bool hasHostItems = false)
     {
-        var target = localTarget <= 0 ? localTarget : ids.Host(localTarget);
+        var target = localTarget <= 0 ? localTarget : ids.Host(localTarget) ?? HostItem(localTarget, hasHostItems);
 
         if (actionId <= 0) return ActionSent.NoSuchAction;
         if (actionId == Core.QueueAction.MapJump) return ActionSent.MapJump;
         if (target is null) return ActionSent.TargetNotOnHost;
 
-        _steps.Add(new QueueAction(actionId, target.Value, spot, func, jumpMap));
+        _steps.Add(new QueueAction(actionId, target.Value, spot, func, jumpMap, stairs));
 
         return ActionSent.Sent;
     }
@@ -34,6 +40,31 @@ public sealed class OrderOutbox
     public void ClearQueued() => _steps.Add(new ClearQueued());
 
     public void GoToMap(int map, int fromMap) => _steps.Add(new GoToMap(map, fromMap));
+
+    /// <summary>
+    /// Adds the slot the friend picked for a piece of furniture they move. False when the host has no match for the
+    /// piece, so it can't be planned there.
+    /// </summary>
+    public bool PlanMove(long localFurniture, string node, IdTable ids)
+    {
+        if (ids.Host(localFurniture) is not { } furniture) return false;
+
+        _steps.Add(new PlanMove(furniture, node));
+
+        return true;
+    }
+
+    /// <summary>Adds a buy of the defense squares the friend picked. No picks buy nothing, so nothing is added.</summary>
+    public void BuySlots(IReadOnlyList<string> nodes)
+    {
+        if (nodes.Count > 0) _steps.Add(new BuySlots(nodes));
+    }
+
+    /// <summary>
+    /// The id as it is when it names an item and the friend's screens list the host's items, else null. The game keeps
+    /// what kind of thing an id names above its low 32 bits.
+    /// </summary>
+    private static long? HostItem(long id, bool hasHostItems) => hasHostItems && id >> 32 == ItemIdKind ? id : null;
 
     /// <summary>The orders so far, in the order they were given. The outbox is empty afterwards.</summary>
     public List<Order> Take()

@@ -172,6 +172,7 @@ internal sealed class FriendGame : IFriendGame
             consequence: "a friend's Daily Log may open twice");
 
         ApplyGround(hooks);
+        MovePlans.Apply(hooks);
     }
 
     /// <summary>
@@ -628,6 +629,9 @@ internal sealed class FriendGame : IFriendGame
                 break;
             case FurnitureMoved moved:
                 Relocate(agents, moved);
+                break;
+            case TagsAdded added:
+                SlotWatch.Open(added.Tags);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(change), change, "not a change to the host's world");
@@ -1332,7 +1336,7 @@ internal sealed class FriendGame : IFriendGame
     }
 
     /// <summary>An action the friend's click added for their character goes to the host instead of the queue here.</summary>
-    private static bool SendAction(ActionCacheComponent __instance, int __0, long __1, Vector3 __2, Quaternion __3, int __4)
+    private static bool SendAction(ActionCacheComponent __instance, int __0, long __1, Vector3 __2, Quaternion __3, int __4, int __6, Vector3 __7, int __8)
     {
         if (_joined == null) return true;
 
@@ -1352,7 +1356,7 @@ internal sealed class FriendGame : IFriendGame
                 return false;
             }
 
-            game.Queue(__0, __1, Game.PoseOf(__2, __3), __instance._PendingClickedFuncId_k__BackingField, __4);
+            game.Queue(__0, __1, Game.PoseOf(__2, __3), __instance._PendingClickedFuncId_k__BackingField, __4, new StairPick(__6, __7.x, __7.y, __7.z, __8));
 
             return false;
         }
@@ -1366,9 +1370,9 @@ internal sealed class FriendGame : IFriendGame
     }
 
     /// <summary>Sends an action to the host. When it can't go, the click does nothing, so the log says why.</summary>
-    private void Queue(int actionId, long target, Pose spot, int func = 0, int jumpMap = 0)
+    private void Queue(int actionId, long target, Pose spot, int func = 0, int jumpMap = 0, StairPick stairs = default)
     {
-        var sent = _outbox.QueueAction(actionId, target, spot, _ids, func, jumpMap);
+        var sent = _outbox.QueueAction(actionId, target, spot, _ids, func, jumpMap, stairs, hasHostItems: _bus != null);
 
         if (sent == ActionSent.Sent || _unsentLogged >= MostUnsentLogged) return;
 
@@ -1383,6 +1387,29 @@ internal sealed class FriendGame : IFriendGame
         ActionSent.TargetNotOnHost => "nothing on the host's copy is matched to it",
         _ => sent.ToString(),
     };
+
+    /// <summary>
+    /// Sends the spot the friend picked for a piece they move, so the host's move goes there. False when no friend is
+    /// playing on this copy.
+    /// </summary>
+    internal static bool SendMovePlan(long furniture, string node)
+    {
+        if (_joined is not { _session: { State: FriendState.Playing } } game) return false;
+
+        if (!game._outbox.PlanMove(furniture, node, game._ids)) game._log($"Moving {furniture} didn't go to the host: nothing on the host's copy is matched to it");
+
+        return true;
+    }
+
+    /// <summary>Sends a buy of the defense squares the friend picked. False when no friend is playing on this copy.</summary>
+    internal static bool SendSlotBuy(IReadOnlyList<string> nodes)
+    {
+        if (_joined is not { _session: { State: FriendState.Playing } } game) return false;
+
+        game._outbox.BuySlots(nodes);
+
+        return true;
+    }
 
     /// <summary>
     /// Starting the friend's queue goes to the host. The hook sits on the overload with the deferred flag: the one-argument

@@ -147,6 +147,7 @@ internal sealed class HostGame : IHostGame
         Bodies.FriendDied += TellDied;
         WorldWatch.Apply(hooks);
         GroundWatch.Apply(hooks);
+        SlotWatch.Apply(hooks);
 
         // Everyone spends from one pot of gold, but the game keeps gold on each character, so when one character's gold
         // changes the others get the same total. This goes in with hosting, not with shared screens, so turning
@@ -266,6 +267,7 @@ internal sealed class HostGame : IHostGame
         WatchSteps(log);
         WorldWatch.Start(log);
         GroundWatch.Start(log);
+        SlotWatch.Start();
         _hosting = new HostGame(log, tell, players, Game.WorldPointer);
 
         return _hosting;
@@ -284,6 +286,7 @@ internal sealed class HostGame : IHostGame
 
         WorldWatch.Stop();
         GroundWatch.Stop();
+        SlotWatch.Stop();
         _hosting = null;
     }
 
@@ -298,6 +301,7 @@ internal sealed class HostGame : IHostGame
         ReportOthers(session, now);
         WorldWatch.Frame(session);
         GroundWatch.Frame(session);
+        SlotWatch.Frame(session);
         TakeAwayDead(now);
 
         if (!isSending)
@@ -844,7 +848,8 @@ internal sealed class HostGame : IHostGame
         {
             case QueueAction queue when actions != null:
                 actions._PendingClickedFuncId_k__BackingField = queue.Func;
-                actions.AddAction(queue.ActionId, queue.Target, Game.SpotOf(queue.Spot), Game.FacingOf(queue.Spot), queue.JumpMap, 0, 0, Vector3.zero, 0);
+                actions.AddAction(queue.ActionId, queue.Target, Game.SpotOf(queue.Spot), Game.FacingOf(queue.Spot), queue.JumpMap, 0,
+                    queue.Stairs.Furniture, new Vector3(queue.Stairs.GoalX, queue.Stairs.GoalY, queue.Stairs.GoalZ), queue.Stairs.GoalFloor);
                 break;
 
             case StartQueued when actions != null:
@@ -861,6 +866,14 @@ internal sealed class HostGame : IHostGame
 
             case GoToMap go:
                 _log($"Map {go.Map} doesn't exist, so character {role.InstanceId} stayed put");
+                break;
+
+            case PlanMove move:
+                MovePlans.Plan(move.Furniture, move.Node);
+                break;
+
+            case BuySlots buy:
+                SlotWatch.Buy(buy.Nodes);
                 break;
 
             default:
