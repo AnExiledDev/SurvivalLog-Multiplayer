@@ -144,12 +144,12 @@ public class OrderOutboxTests
     }
 
     [Fact]
-    public void A_moved_piece_goes_out_with_the_hosts_id_and_the_spot_picked_for_it()
+    public void A_moved_piece_goes_out_with_the_hosts_id_the_spot_picked_for_it_and_its_turn()
     {
         var outbox = new OrderOutbox();
 
-        Assert.True(outbox.PlanMove(LocalBench, "F1_Slot_12", Ids()));
-        Assert.Equal(new Order[] { new PlanMove(HostBench, "F1_Slot_12") }, outbox.Take());
+        Assert.True(outbox.PlanMove(LocalBench, "F1_Slot_12", true, Ids()));
+        Assert.Equal(new Order[] { new PlanMove(HostBench, "F1_Slot_12", true) }, outbox.Take());
     }
 
     [Fact]
@@ -157,7 +157,40 @@ public class OrderOutboxTests
     {
         var outbox = new OrderOutbox();
 
-        Assert.False(outbox.PlanMove(LocalBench + 1, "F1_Slot_12", Ids()));
+        Assert.False(outbox.PlanMove(LocalBench + 1, "F1_Slot_12", false, Ids()));
+        Assert.Empty(outbox.Take());
+    }
+
+    [Fact]
+    public void A_package_in_the_friends_bag_sends_its_turn_with_the_hosts_id_ahead_of_the_work()
+    {
+        const long package = (2L << 32) + 77;
+        var outbox = new OrderOutbox();
+
+        Assert.True(outbox.PlanTurn(package, isTurned: true, Ids(), hasHostItems: true));
+        Assert.Equal(ActionSent.Sent, outbox.QueueAction(7, package, Spot, Ids(), hasHostItems: true));
+
+        var sent = outbox.Take();
+
+        Assert.Equal(new PlanTurn(package, true), sent[0]);
+        Assert.IsType<QueueAction>(sent[1]);
+    }
+
+    [Fact]
+    public void A_package_put_in_unturned_says_so_to_clear_an_earlier_turn_on_the_host()
+    {
+        var outbox = new OrderOutbox();
+
+        Assert.True(outbox.PlanTurn(LocalBench, isTurned: false, Ids(), hasHostItems: false));
+        Assert.Equal(new Order[] { new PlanTurn(HostBench, false) }, outbox.Take());
+    }
+
+    [Fact]
+    public void The_turn_of_a_package_the_host_has_no_match_for_sends_nothing()
+    {
+        var outbox = new OrderOutbox();
+
+        Assert.False(outbox.PlanTurn(LocalBench + 1, isTurned: true, Ids(), hasHostItems: true));
         Assert.Empty(outbox.Take());
     }
 

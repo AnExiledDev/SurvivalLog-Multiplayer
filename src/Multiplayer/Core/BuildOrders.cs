@@ -7,13 +7,20 @@ namespace Multiplayer.Core;
 /// <summary>
 /// The slot a friend picked to move a piece of furniture to, sent just before the move goes in the queue. The game
 /// keeps the slot apart from the queued move and reads it when the move runs, so the host needs it first.
-/// <paramref name="Furniture"/> is the piece in the host's ids.
+/// <paramref name="Furniture"/> is the piece in the host's ids. <paramref name="IsTurned"/> is true for a Wire Mesh or a
+/// Fuel Trench the friend turned with R.
 /// </summary>
-public sealed record PlanMove(long Furniture, string Node) : Order
+public sealed record PlanMove(long Furniture, string Node, bool IsTurned) : Order
 {
     /// <summary>The longest slot name the host reads. The game's are short; this only stops a broken message early.</summary>
     public const int MostNodeChars = 256;
 }
+
+/// <summary>
+/// Which way a friend turned a package they are about to put in, sent just before the work goes in the queue. The game
+/// keeps the turn apart from the queued work, like a move's slot. <paramref name="Package"/> is in the host's ids.
+/// </summary>
+public sealed record PlanTurn(long Package, bool IsTurned) : Order;
 
 /// <summary>
 /// The defense squares a friend picked and bought. The picks are kept on the friend's copy, so they go with the buy,

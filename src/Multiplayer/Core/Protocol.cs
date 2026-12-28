@@ -87,6 +87,7 @@ public static class Protocol
         GoToMap = 4,
         PlanMove = 5,
         BuySlots = 6,
+        PlanTurn = 7,
     }
 
     /// <summary>The fewest bytes one agent's pose takes: its id, its map, then the pose.</summary>
@@ -958,6 +959,13 @@ public static class Protocol
                 wire.Byte((byte)OrderKind.PlanMove);
                 wire.VarInt(move.Furniture);
                 wire.String(move.Node);
+                wire.Bool(move.IsTurned);
+                break;
+
+            case PlanTurn turn:
+                wire.Byte((byte)OrderKind.PlanTurn);
+                wire.VarInt(turn.Package);
+                wire.Bool(turn.IsTurned);
                 break;
 
             case BuySlots buy:
@@ -1001,7 +1009,8 @@ public static class Protocol
             OrderKind.StartQueued => new StartQueued(),
             OrderKind.ClearQueued => new ClearQueued(),
             OrderKind.GoToMap => new GoToMap(wire.Int(), wire.Int()),
-            OrderKind.PlanMove => new PlanMove(wire.VarInt(), wire.String(PlanMove.MostNodeChars)),
+            OrderKind.PlanMove => new PlanMove(wire.VarInt(), wire.String(PlanMove.MostNodeChars), wire.Bool()),
+            OrderKind.PlanTurn => new PlanTurn(wire.VarInt(), wire.Bool()),
             OrderKind.BuySlots => new BuySlots(ReadStrings(wire, BuySlots.MostNodes, BuySlots.MostNodeChars)),
             _ => throw new WireException($"order kind {(byte)kind} is not one this version knows"),
         };

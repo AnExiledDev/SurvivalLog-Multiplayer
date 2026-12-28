@@ -20,13 +20,13 @@ public class ScreenKeysGameBuildTests
 {
     /// <summary>
     /// Keys the list sends that the decomp doesn't show a screen raising. The world view raises the dye target when the
-    /// player picks one and an aim's click and cancel, and the hotkey manager raises the Tab pick up list. The generator and
-    /// heater screens raise their batch fuel keys through a variable, which the search can't read.
+    /// player picks one and an aim's click and cancel, and the hotkey manager raises the Tab pick up list. Leaving a trip is
+    /// raised by the exit dialog's OK, whose code the game shares with another method, so the decomp shows only that one.
     /// </summary>
     private static readonly int[] AddedByHand =
     {
         BusKeys.DyeTargetSelected, BusKeys.CtrlPickup, BusKeys.AimPointSelected, BusKeys.AimCancel,
-        BusKeys.FuelGeneratorFuelAddBatch, BusKeys.HeaterFuelAddBatch,
+        BusKeys.ExploreExitConfirmed,
     };
 
     /// <summary>The calls that stay on the friend's copy, by their game names, so a key the game moves or renames fails here.</summary>
@@ -41,6 +41,7 @@ public class ScreenKeysGameBuildTests
         [1221] = "EnumNotify_Furniture.BatchLayoutUndo",
         [1225] = "EnumNotify_Furniture.BatchLayoutPlanSummary",
         [1251] = "EnumNotify_Furniture.InstallHoverReplaceQuery",
+        [1341] = "EnumNotify_Furniture.TowerTurnToggle",
         [6000] = "EnumNotify_Action.AddLeadingRoleAction",
         [6006] = "EnumNotify_Action.ClearLeadingRoleAction",
         [6007] = "EnumNotify_Action.DoLeadingRoleActionCache",
@@ -147,6 +148,7 @@ public class ScreenKeysGameBuildTests
         var raised = Keys(ClassFiles(decomp, "GameCore.HotUpdate.ReduxUI."), events, RaisedForAll, RaisedForOne);
         var listened = Keys(ClassFiles(decomp, "GameCore.HotUpdate.Battle.Logic."), events, Listened);
 
+        raised.UnionWith(NamedKeysWhereRaised(ClassFiles(decomp, "GameCore.HotUpdate.ReduxUI."), events));
         raised.IntersectWith(listened);
 
         return raised;
@@ -168,6 +170,29 @@ public class ScreenKeysGameBuildTests
                 {
                     if (KeyOf(match.Groups[1].Value, events) is { } key) keys.Add(key);
                 }
+            }
+        }
+
+        return keys;
+    }
+
+    /// <summary>
+    /// Every key named in a method that raises one. A screen that picks between two keys puts the pick in a variable
+    /// first, so the call itself doesn't name it.
+    /// </summary>
+    private static HashSet<int> NamedKeysWhereRaised(IEnumerable<string> files, Dictionary<string, int> events)
+    {
+        var keys = new HashSet<int>();
+
+        foreach (var file in files)
+        {
+            var code = File.ReadAllText(file);
+
+            if (!code.Contains("EventDispatcherTools::Notify", StringComparison.Ordinal)) continue;
+
+            foreach (Match match in NamedKey.Matches(code))
+            {
+                if (events.TryGetValue(match.Value, out var key)) keys.Add(key);
             }
         }
 

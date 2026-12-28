@@ -16,7 +16,7 @@ Description (Steam BBCode):
 [*]BepInEx mods can do anything on your PC, and nobody checks them. Only install mods from authors you trust.[/*]
 [*]Mod Manager installs this mod when you subscribe and removes it when you unsubscribe.[/*]
 [*]Everyone who plays needs this mod, in the same version, and the same version of the game. Other mods can differ.[/*]
-[*]Made for Survival Log 1.2.25264. A game update can break it until the mod is updated.[/*]
+[*]Made for Survival Log 1.3.25706. A game update can break it until the mod is updated.[/*]
 [/list]
 
 Play Survival Log with friends. One player hosts, and up to 3 friends join that world, each with their own character. A setting raises that to 7.
@@ -58,7 +58,7 @@ For bugs, send LogOutput.log and multiplayer.log from the BepInEx folder.
 [*]BepInEx 模组能在你的电脑上做任何事，且无人审核。只安装你信任的作者的模组。[/*]
 [*]Mod Manager 会在你订阅时自动安装本模组，取消订阅时自动移除。[/*]
 [*]每个人都要装本模组，模组版本和游戏版本都必须相同。其他模组可以不同。[/*]
-[*]适用于 Survival Log 1.2.25264。游戏更新后模组可能暂时失效，直到模组更新为止。[/*]
+[*]适用于 Survival Log 1.3.25706。游戏更新后模组可能暂时失效，直到模组更新为止。[/*]
 [/list]
 
 和朋友一起玩《Survival Log》。一名玩家开主机，最多 3 个朋友加入这个世界，每人操控自己的角色。在设置里最多可以改到 7 个。

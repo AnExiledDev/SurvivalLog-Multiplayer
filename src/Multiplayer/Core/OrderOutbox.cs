@@ -42,14 +42,27 @@ public sealed class OrderOutbox
     public void GoToMap(int map, int fromMap) => _steps.Add(new GoToMap(map, fromMap));
 
     /// <summary>
-    /// Adds the slot the friend picked for a piece of furniture they move. False when the host has no match for the
+    /// Adds which way the friend turned a package they put in. False when the host has no match for the package.
+    /// <paramref name="hasHostItems"/> is as in <see cref="QueueAction"/>.
+    /// </summary>
+    public bool PlanTurn(long localPackage, bool isTurned, IdTable ids, bool hasHostItems)
+    {
+        if ((ids.Host(localPackage) ?? HostItem(localPackage, hasHostItems)) is not { } package) return false;
+
+        _steps.Add(new PlanTurn(package, isTurned));
+
+        return true;
+    }
+
+    /// <summary>
+    /// Adds the slot the friend picked for a piece of furniture they move, and whether they turned it. False when the host has no match for the
     /// piece, so it can't be planned there.
     /// </summary>
-    public bool PlanMove(long localFurniture, string node, IdTable ids)
+    public bool PlanMove(long localFurniture, string node, bool isTurned, IdTable ids)
     {
         if (ids.Host(localFurniture) is not { } furniture) return false;
 
-        _steps.Add(new PlanMove(furniture, node));
+        _steps.Add(new PlanMove(furniture, node, isTurned));
 
         return true;
     }

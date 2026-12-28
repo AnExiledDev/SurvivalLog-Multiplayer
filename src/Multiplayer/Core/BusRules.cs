@@ -270,6 +270,12 @@ public static class BusKeys
     public const int InstallHoverReplaceQuery = 1251;
 
     /// <summary>
+    /// Turning the Wire Mesh or Fuel Trench in hand, with R or the button in the build tips. Which way it is turned goes
+    /// to the host with the work that places or moves it.
+    /// </summary>
+    public const int TowerTurnToggle = 1341;
+
+    /// <summary>
     /// The defense squares picked to buy: buying them, dropping the picks, and asking what they cost. A friend's buy
     /// goes to the host as an order with the picks, since the host has none of them.
     /// </summary>
@@ -360,7 +366,7 @@ public static class BusKeys
         PauseBattleLogic, RequestInitialState, ResumeBattleLogic, UserUIPauseHoldBegin, UserUIPauseHoldEnd,
         BatchLayoutBegin, BatchLayoutCancel, BatchLayoutQuery, BatchLayoutConfirm, BatchLayoutUndo, BatchLayoutPlanSummary,
         SwitchPlanType, EnterFromItem, EnterFromDyeItem, TowerSlotPickBuy, TowerSlotPickClear, QueryTowerSlotPick, RequestRepairAll,
-        SetPendingInstallBag, SetPendingMoveFurniture, InstallHoverReplaceQuery,
+        SetPendingInstallBag, SetPendingMoveFurniture, InstallHoverReplaceQuery, TowerTurnToggle,
     };
 
     /// <summary>Calls that pass a callback the host's game can answer over the connection, since nothing waits on the answer.</summary>
@@ -370,7 +376,7 @@ public static class BusKeys
     };
 
     /// <summary>
-    /// Every key a screen raises that the game's logic listens to, from the game's code (build 1.2.25264), plus the
+    /// Every key a screen raises that the game's logic listens to, from the game's code (build 1.3.25706), plus the
     /// ones raised outside the screens: the dye target and the aim's click and cancel from the world view, and the Tab
     /// pick up list from the hotkey manager.
     /// </summary>
@@ -381,16 +387,17 @@ public static class BusKeys
         1098, 1099, 1104, 1105, 1113, 1116, 1117, 1152, 1153, 1154, 1155, 1156,
         1157, 1159, 1163, 1164, 1166, 1167, 1168, 1169, 1170, 1171, 1172, HusbandryMoveEggToPen, 1174, 1175,
         1176, 1191, 1195, 1198, 1201, 1205, 1206, 1207, 1210, 1211, 1213, 1214,
-        1215, 1216, 1217, 1221, 1225, 1228, 1229, 1231, InstallHoverReplaceQuery, 1270, 2024, 2052, 2083,
-        2093, 2126, 3002, 3007, 3012, 3013, 3015, 3016, 3017, 3025, 3026, 3028, 3029,
+        1215, 1216, 1217, 1221, 1225, 1228, 1229, 1231, InstallHoverReplaceQuery, 1254, 1255, 1270, 1272, 1321, 1322, 1323,
+        TowerTurnToggle, 2024, 2052, 2083,
+        2093, 2126, 2135, 2145, 3002, 3007, 3012, 3013, 3015, 3016, 3017, 3025, 3026, 3028, 3029,
         3032, 3035, 3036, 3038, 3039, 3041, 3043, 3045, 3047, 3049, 3051, 3052,
         3054, 3056, 3057, 3058, 3059, 3060, 3062, 3063, 3070, 3071, 3073, 3080,
-        3081, 3082, 3090, 3100, 4002, 4009, 4011, 4014, 4015, 4016, 4019, 4031,
+        3081, 3082, 3090, 3100, 4002, 4009, 4011, 4014, 4015, 4016, 4019, 4020, 4031,
         4034, 4036, 4037, 4039, 4040, 4041, 4042, 4043, 5001, 5002, 5004, 5017,
-        5018, 5026, 5027, 5028, 5031, 5032, 5035, 5036, 5037, 5041, 5043, 5047, 5048, 6000,
+        5018, 5026, 5027, 5028, 5031, 5032, 5035, 5036, 5037, 5041, 5043, 5047, 5048, 5051, 6000,
         6002, 6006, 6007, 6008, 6009, 6010, 6011, 6019, SwitchPlanType, 6023, 6025, 6026, 6027, 6029,
-        7004, 7013, 7015, 7017, 7020, 7025, 8000, 8011, 8012, 8017, 8020, 8024,
-        8032, 9014, 10001, 10008, 10016, 10018, 11013, 11014, 11015, 11020, 12000, 12002,
+        7000, 7004, 7013, 7015, 7016, 7017, 7020, 7025, 8000, 8011, 8012, 8017, 8020, 8023, 8024,
+        8029, 8032, 8034, 8036, 9014, 10001, 10008, 10016, 10018, 11013, 11014, 11015, 11020, 11022, 12000, 12002,
         12003, 12005, 12006, 12007, 12009, 12010, 12011, 12015, 12016, 12017, 12018, 12020,
         12021, 12027, 12028, 12029, 12030, 12031, 12032, 12035, 12037, 12039, 12041, 12042,
         12043, 12045, 12048, 12049, 12051, 12055, 12056, 12057, 12060, 13000, 13001, 13002,
@@ -398,8 +405,8 @@ public static class BusKeys
         15012, 15013, 15014, 15017, 15019, 15020, 15022, 16004, 16008, 16009, 16010, 16012,
         17001, 17002, 17006, 17008, 17013, 18004, 18005, 18006, 18007, 18012, 18015, 18016,
         18017, 18018, 18020, 18021, 19003, 19004, 19005, 19007, 19011, 19012, 21000, 21005,
-        21011, 21013, 21014, 21016, 21017, 22002, 22004, 22005, 22007, 22008, 22010, CtrlPickup,
-        24003, 24004, 24005, 24008, 24012, 24013, 24014, 24015, 24016, 25005, 26001, 26002,
+        21011, 21012, 21013, 21014, 21016, 21017, 22002, 22004, 22005, 22007, 22008, 22010, CtrlPickup,
+        24003, 24004, 24005, 24008, 24012, 24013, 24014, 24015, 24016, 25003, 25005, 26001, 26002,
         26006, 26009, 26010, 26011, 26013, 26016, 26017, 27000, 27001, 27002, 27003, 27004,
         27007, 27008, 28004, 28009, 29003, 29004, 29007, 29008, 30000, 30001, 30007, 30009,
         30013, 31004, 32001, 32003, 32004, 32010, 32012, 32015, 32016, 33000, 35006, 35007,
@@ -408,7 +415,7 @@ public static class BusKeys
         40007, 40008, 40009, 40011, 40012, 40013, 41005, 41006, 41008, 41010, 41011, 42004, 42005, 42006, 42007,
         42008, 42009, 42010, 43000, EnterFromItem, 43012, 43013, 43019, 43023, 43024, EnterFromDyeItem, 43029, 44001, 45101,
         45103, 45107, 45300, 45400, 46002, 46004, 46006, 46007, 46008, 47003, 47006, 47007,
-        47008, 47012, 48004, 52001, 52004, 52005, 53006, 53011, 53012, 55000, 55001, 55002, 58001, 58003,
+        47008, 47012, 48004, 48009, 52001, 52004, 52005, 53006, 53011, 53012, 55000, 55001, 55002, 58001, 58003,
         58004, 58006, 60000, 60003, 60004,
     };
 

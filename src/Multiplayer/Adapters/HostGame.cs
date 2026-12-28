@@ -893,7 +893,11 @@ internal sealed class HostGame : IHostGame
                 break;
 
             case PlanMove move:
-                MovePlans.Plan(move.Furniture, move.Node);
+                MovePlans.Plan(move.Furniture, move.Node, move.IsTurned);
+                break;
+
+            case PlanTurn turn:
+                MovePlans.Turn(turn.Package, turn.IsTurned);
                 break;
 
             case BuySlots buy:

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.18
+
+- Made for Survival Log 1.3.25706.
+- Friends can use what Survival Log 1.3.25706 added: the fish in the Small Aquarium, picking which zombies a gun shoots first, and turning Wire Mesh and Fuel Trenches.
+- Fixed: some things a friend did only happened on their own screen. That was dropping one item from a stack, adding fertilizer, giving a pet food or medicine, and handing over supplies to some people.
+- Everyone needs this version to play together.
+
 ## 0.12.17
 
 - Fixed: friends couldn't place packages or move furniture. The piece they picked ended up in the host's game, so clicking a spot did nothing.

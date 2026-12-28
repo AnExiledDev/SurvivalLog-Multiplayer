@@ -71,7 +71,7 @@ public class ProtocolTests
         new BusQuestions(new[] { new BusCall(3059, 0, "GameCore.HotUpdate.Battle.Logic.QuickStore::OnQuery", new BusValue[] { new CallbackValue(0) }) }),
         new BusQuestions(Array.Empty<BusCall>()),
         new BusAnswer(new BusCall(1094, 4_294_967_310, "Robots::OnQueryPanel", new BusValue[] { new IntValue(12), new CallbackValue(0) }), BusTests.EveryValue),
-        new Orders(new Order[] { new ClearQueued(), new QueueAction(1, -1, Turned), new QueueAction(40, 3000000000001, Pose.Origin), new QueueAction(7, 12884947300, Turned, 3, 105), new QueueAction(54, -1, Pose.Origin, 0, 0, new StairPick(4012, 1.5f, -3f, 22.25f, 102)), new StartQueued(), new GoToMap(102, 101), new PlanMove(3000000000001, "Building_Floor2_07 二"), new BuySlots(new[] { "Tower_R1_03", "Tower_R2_11" }) }),
+        new Orders(new Order[] { new ClearQueued(), new QueueAction(1, -1, Turned), new QueueAction(40, 3000000000001, Pose.Origin), new QueueAction(7, 12884947300, Turned, 3, 105), new QueueAction(54, -1, Pose.Origin, 0, 0, new StairPick(4012, 1.5f, -3f, 22.25f, 102)), new StartQueued(), new GoToMap(102, 101), new PlanMove(3000000000001, "Building_Floor2_07 二", false), new PlanMove(3000000000001, "Tower_R1_04", true), new PlanTurn(8589934599, true), new PlanTurn(8589934599, false), new BuySlots(new[] { "Tower_R1_03", "Tower_R2_11" }) }),
         new Orders(Array.Empty<Order>()),
         new Refuse(RefuseReason.NoCharacter, ""),
         new Refuse(RefuseReason.NoSave, ""),

@@ -759,7 +759,7 @@ internal static class KeptCharacters
             polluted: item._Polluted_k__BackingField, isMapPreset: item._IsMapPreset_k__BackingField, noPackage: item._NoPackage_k__BackingField,
             instanceWeight: item._InstanceWeight_k__BackingField, animalState: item._AnimalState_k__BackingField,
             soaked: item._Soaked_k__BackingField, originalTimeLeft: item._OriginalTimeLeft_k__BackingField,
-            plannedLoadPos: new Il2CppSystem.Nullable<Vector2Int>());
+            plannedLoadPos: new Il2CppSystem.Nullable<Vector2Int>(), ownStack: item._Locked_k__BackingField);
 
         return added != null;
     }

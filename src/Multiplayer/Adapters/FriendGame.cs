@@ -707,7 +707,11 @@ internal sealed class FriendGame : IFriendGame
             return;
         }
 
-        plans.RelocateFurniture(furniture, moved.Node, Game.SpotOf(moved.Place), Game.FacingOf(moved.Place));
+        var spot = Game.SpotOf(moved.Place);
+        var facing = Game.FacingOf(moved.Place);
+
+        plans.RelocateFurniture(furniture, moved.Node, spot, facing);
+        MovePlans.ReadTurn(furniture, moved.Node, spot, facing);
     }
 
     /// <summary>Makes what the host made, or loads it over the one here when the save already had it.</summary>
@@ -1396,14 +1400,24 @@ internal sealed class FriendGame : IFriendGame
     };
 
     /// <summary>
-    /// Sends the spot the friend picked for a piece they move, so the host's move goes there. False when no friend is
-    /// playing on this copy.
+    /// Sends the spot the friend picked for a piece they move and whether they turned it, so the host's move goes there.
+    /// False when no friend is playing on this copy.
     /// </summary>
-    internal static bool SendMovePlan(long furniture, string node)
+    internal static bool SendMovePlan(long furniture, string node, bool isTurned)
     {
         if (_joined is not { _session: { State: FriendState.Playing } } game) return false;
 
-        if (!game._outbox.PlanMove(furniture, node, game._ids)) game._log($"Moving {furniture} didn't go to the host: nothing on the host's copy is matched to it");
+        if (!game._outbox.PlanMove(furniture, node, isTurned, game._ids)) game._log($"Moving {furniture} didn't go to the host: nothing on the host's copy is matched to it");
+
+        return true;
+    }
+
+    /// <summary>Sends which way the friend turned a package they put in. False when no friend is playing on this copy.</summary>
+    internal static bool SendTurn(long package, bool isTurned)
+    {
+        if (_joined is not { _session: { State: FriendState.Playing } } game) return false;
+
+        if (!game._outbox.PlanTurn(package, isTurned, game._ids, hasHostItems: game._bus != null)) game._log($"The turn of package {package} didn't go to the host: nothing on the host's copy is matched to it");
 
         return true;
     }

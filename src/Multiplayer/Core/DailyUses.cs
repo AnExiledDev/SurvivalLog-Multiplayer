@@ -13,7 +13,7 @@ namespace Multiplayer.Core;
 /// </summary>
 public static class DailyUses
 {
-    /// <summary>The start of every daily furniture count key (FurnitureFuncGlobalUsage.DailyKey, build 1.2.25264).</summary>
+    /// <summary>The start of every daily furniture count key (FurnitureFuncGlobalUsage.DailyKey, build 1.3.25706).</summary>
     public const string Prefix = "ffuse.daily.";
 
     /// <summary>Where a friend's item uses of the day are kept. Under <see cref="Prefix"/>, so the game clears them at midnight.</summary>

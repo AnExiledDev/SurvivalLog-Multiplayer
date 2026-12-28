@@ -450,6 +450,32 @@ public class BusRulesTests
     }
 
     [Theory]
+    [InlineData(1255)] // HusbandryPutItemToPen
+    [InlineData(1321)] // HusbandryTakeDown
+    [InlineData(1323)] // AquariumOp
+    [InlineData(48009)] // SetGunPriority
+    public void A_friends_clicks_on_the_screens_added_in_1_3_go_to_the_host(int key)
+    {
+        Assert.Equal(CallPlan.SendToHost, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback: false));
+    }
+
+    // The screens pick between two of these in a variable, so the search missed them and they ran on the friend's copy only.
+    [Theory]
+    [InlineData(4020)] // StartTrapDismantle
+    [InlineData(7000)] // AddFertilizerConfirm
+    [InlineData(7016)] // TillSoilFertConfirm
+    [InlineData(8023)] // VeteranRescueFeedSend
+    [InlineData(8029)] // PetFeedConfirm
+    [InlineData(8034)] // PetMedicineConfirm
+    [InlineData(8036)] // VetComradeSupplySend
+    [InlineData(21012)] // DropOneFromBag
+    [InlineData(25003)] // LoanSharkFeedSend
+    public void Feeding_giving_fertilizing_and_dropping_one_item_go_to_the_host(int key)
+    {
+        Assert.Equal(CallPlan.SendToHost, BusRules.PlanOf(key, isNested: false, isMine: false, hasCallback: false));
+    }
+
+    [Theory]
     [InlineData(13028)] // QueryHomeShareSnapshot
     [InlineData(35061)] // QueryRepairAllPlan
     public void Sharing_the_home_and_the_cost_of_repair_all_ask_the_host(int key)
