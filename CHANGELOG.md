@@ -8,7 +8,7 @@
 - The window opens faster and reacts faster, most of all with a full bag open.
 - Needs Exiled's Toolkit 0.51.0 or newer.
 - Everyone needs this version to play together.
-- Made for Survival Log 1.2.25264.
+- Made for Survival Log 1.3.25706.
 
 ## 0.12.18
 
