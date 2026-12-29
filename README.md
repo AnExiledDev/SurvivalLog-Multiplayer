@@ -45,7 +45,7 @@ How it works:
 - When the host's game unlocks something, like the map or power, it unlocks for everyone.
 - A talent a friend picks goes to their own character. Survival plan buffs, morale from a wave's kills, and insomnia from a raid on the house or from the loan shark reach every player.
 - Toasts from other mods that use Exiled's Toolkit show on the screen of the player whose action made them.
-- Anyone can start a trip or head home, and everyone goes. Before the disaster, everyone moves between home and the stores right away. When a trip loads a new run, or the host loads another save, friends go back to the title and join again by themselves once it has loaded.
+- Anyone can start a trip or head home, and everyone goes. Before the disaster, everyone moves between home and the stores together, without joining again. A friend who is crafting or cooking comes when it's done. When a trip loads a new run, or the host loads another save, friends go back to the title and join again by themselves once it has loaded.
 - When a friend's character dies, they're told, and a few seconds later the character leaves the world on every screen. Joining again starts them with a new character.
 - Only one player can use a piece of furniture at a time. A player who goes to use furniture someone else is using gets a message, and their character waits until it's free.
 - Anyone can use the speed buttons and the pause key, and the speed changes for everyone. The host can turn this off with `FriendsChangeSpeed`.

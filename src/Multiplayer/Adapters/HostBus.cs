@@ -764,9 +764,29 @@ internal sealed unsafe class HostBus : IBusListener
     }
 
     // These run before the game acts on the answer, since that can show the event's next part right away.
-    private static void EventAnswered(int __0) => _sharing?._events.Answered(__0);
+    private static void EventAnswered(int __0)
+    {
+        try
+        {
+            _sharing?._events.Answered(__0);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("noting an event someone answered", ex);
+        }
+    }
 
-    private static void EventShowing(int __0, bool __3) => _sharing?._events.Showing(__0, isTrackingOnly: __3);
+    private static void EventShowing(int __0, bool __3)
+    {
+        try
+        {
+            _sharing?._events.Showing(__0, isTrackingOnly: __3);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("noting an event the game is showing", ex);
+        }
+    }
 
     /// <summary>Drops the events someone answered from the ones put off, and leaves the rest there while a friend has one open.</summary>
     private static bool HoldBackEvents(DynamicEventManager __instance)
