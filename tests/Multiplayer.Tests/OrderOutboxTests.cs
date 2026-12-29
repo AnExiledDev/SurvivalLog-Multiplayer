@@ -126,12 +126,23 @@ public class OrderOutboxTests
     }
 
     [Fact]
-    public void A_bag_item_from_the_friends_own_screens_is_not_sent_since_its_id_is_only_the_friends()
+    public void An_item_that_is_not_in_the_friends_bag_is_not_sent_since_its_id_is_only_the_friends()
     {
         var outbox = new OrderOutbox();
 
         Assert.Equal(ActionSent.TargetNotOnHost, outbox.QueueAction(7, HostBagItem, Spot, Ids()));
         Assert.Empty(outbox.Take());
+    }
+
+    [Fact]
+    public void A_bag_item_from_the_friends_own_screens_is_sent_as_its_kind_so_the_host_picks_one_from_their_bag()
+    {
+        var outbox = new OrderOutbox();
+
+        var sent = outbox.QueueAction(7, HostBagItem, Spot, Ids(), bagItem: 20014);
+
+        Assert.Equal(ActionSent.Sent, sent);
+        Assert.Equal(new Order[] { new QueueAction(7, 0, Spot, BagItem: 20014) }, outbox.Take());
     }
 
     [Fact]
@@ -162,17 +173,17 @@ public class OrderOutboxTests
     }
 
     [Fact]
-    public void A_package_in_the_friends_bag_sends_its_turn_with_the_hosts_id_ahead_of_the_work()
+    public void A_package_in_the_friends_bag_sends_its_spot_and_turn_with_the_hosts_id_ahead_of_the_work()
     {
         const long package = (2L << 32) + 77;
         var outbox = new OrderOutbox();
 
-        Assert.True(outbox.PlanTurn(package, isTurned: true, Ids(), hasHostItems: true));
+        Assert.True(outbox.PlanInstall(package, "F1_Slot_3", isTurned: true, Ids(), hasHostItems: true));
         Assert.Equal(ActionSent.Sent, outbox.QueueAction(7, package, Spot, Ids(), hasHostItems: true));
 
         var sent = outbox.Take();
 
-        Assert.Equal(new PlanTurn(package, true), sent[0]);
+        Assert.Equal(new PlanInstall(package, "F1_Slot_3", true), sent[0]);
         Assert.IsType<QueueAction>(sent[1]);
     }
 
@@ -181,16 +192,16 @@ public class OrderOutboxTests
     {
         var outbox = new OrderOutbox();
 
-        Assert.True(outbox.PlanTurn(LocalBench, isTurned: false, Ids(), hasHostItems: false));
-        Assert.Equal(new Order[] { new PlanTurn(HostBench, false) }, outbox.Take());
+        Assert.True(outbox.PlanInstall(LocalBench, "F1_Slot_3", isTurned: false, Ids(), hasHostItems: false));
+        Assert.Equal(new Order[] { new PlanInstall(HostBench, "F1_Slot_3", false) }, outbox.Take());
     }
 
     [Fact]
-    public void The_turn_of_a_package_the_host_has_no_match_for_sends_nothing()
+    public void The_spot_of_a_package_the_host_has_no_match_for_sends_nothing()
     {
         var outbox = new OrderOutbox();
 
-        Assert.False(outbox.PlanTurn(LocalBench + 1, isTurned: true, Ids(), hasHostItems: true));
+        Assert.False(outbox.PlanInstall(LocalBench + 1, "F1_Slot_3", isTurned: true, Ids(), hasHostItems: true));
         Assert.Empty(outbox.Take());
     }
 

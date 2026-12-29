@@ -65,12 +65,9 @@ internal static class SlotWatch
 
         var hostPicks = Read(picked);
 
-        Fill(picked, nodes);
+        Fill(picked, SlotPicks.ToBuy(nodes));
         slots.OnPickBuy();
-
-        var wasBought = picked.Count == 0;
-
-        Fill(picked, wasBought ? hostPicks.FindAll(node => !Contains(nodes, node)) : hostPicks);
+        Fill(picked, SlotPicks.StillPicked(hostPicks, TowerRingUnlockManager.IsTowerCellUnlocked));
         slots.RevalidatePicked();
     }
 
@@ -136,15 +133,5 @@ internal static class SlotWatch
         list.Clear();
 
         foreach (var node in nodes) list.Add(node);
-    }
-
-    private static bool Contains(IReadOnlyList<string> nodes, string node)
-    {
-        foreach (var each in nodes)
-        {
-            if (each == node) return true;
-        }
-
-        return false;
     }
 }

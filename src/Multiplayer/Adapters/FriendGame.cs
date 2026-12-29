@@ -1290,6 +1290,7 @@ internal sealed class FriendGame : IFriendGame
             puppet.Map = map;
 
             if (FloorRouteHelper.GetRoute(old, map) is { Count: > 0 }) EventDispatcherTools.NotifyGlobal<int, int>(EnumNotify_MapJump.FloorChanged, map, old);
+            else Game.ShowPlace(map, old);
 
             return;
         }
@@ -1383,12 +1384,23 @@ internal sealed class FriendGame : IFriendGame
     /// <summary>Sends an action to the host. When it can't go, the click does nothing, so the log says why.</summary>
     private void Queue(int actionId, long target, Pose spot, int func = 0, int jumpMap = 0, StairPick stairs = default)
     {
-        var sent = _outbox.QueueAction(actionId, target, spot, _ids, func, jumpMap, stairs, hasHostItems: _bus != null);
+        var sent = _outbox.QueueAction(actionId, target, spot, _ids, func, jumpMap, stairs, hasHostItems: _bus != null, bagItem: _bus == null ? BagItemOf(target) : 0);
 
         if (sent == ActionSent.Sent || _unsentLogged >= MostUnsentLogged) return;
 
         _unsentLogged++;
         _log($"Action {actionId} on {target} didn't go to the host: {WhyUnsent(sent)}");
+    }
+
+    /// <summary>
+    /// The kind of an item in the friend's own bag on this copy, or zero for anything else. With the host's screens off,
+    /// items here have their own ids, so the host is told what kind to use instead.
+    /// </summary>
+    private int BagItemOf(long id)
+    {
+        if (id <= 0 || _myUser is not { } me || Game.World?._ItemManager?.GetItemData(id) is not { } item) return 0;
+
+        return item.OwnerId == me._ownerInstanceId_k__BackingField ? item.ItemConfigId : 0;
     }
 
     private static string WhyUnsent(ActionSent sent) => sent switch
@@ -1412,12 +1424,12 @@ internal sealed class FriendGame : IFriendGame
         return true;
     }
 
-    /// <summary>Sends which way the friend turned a package they put in. False when no friend is playing on this copy.</summary>
-    internal static bool SendTurn(long package, bool isTurned)
+    /// <summary>Sends the slot the friend picked for a package they put in and whether they turned it. False when no friend is playing on this copy.</summary>
+    internal static bool SendInstallPlan(long package, string node, bool isTurned)
     {
         if (_joined is not { _session: { State: FriendState.Playing } } game) return false;
 
-        if (!game._outbox.PlanTurn(package, isTurned, game._ids, hasHostItems: game._bus != null)) game._log($"The turn of package {package} didn't go to the host: nothing on the host's copy is matched to it");
+        if (!game._outbox.PlanInstall(package, node, isTurned, game._ids, hasHostItems: game._bus != null)) game._log($"The spot for package {package} didn't go to the host: nothing on the host's copy is matched to it");
 
         return true;
     }

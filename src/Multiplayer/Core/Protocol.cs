@@ -87,7 +87,7 @@ public static class Protocol
         GoToMap = 4,
         PlanMove = 5,
         BuySlots = 6,
-        PlanTurn = 7,
+        PlanInstall = 7,
     }
 
     /// <summary>The fewest bytes one agent's pose takes: its id, its map, then the pose.</summary>
@@ -939,6 +939,7 @@ public static class Protocol
                 wire.VarInt(queue.Func);
                 wire.VarInt(queue.JumpMap);
                 WriteStairs(wire, queue.Stairs);
+                wire.VarInt(queue.BagItem);
                 break;
 
             case StartQueued:
@@ -962,10 +963,11 @@ public static class Protocol
                 wire.Bool(move.IsTurned);
                 break;
 
-            case PlanTurn turn:
-                wire.Byte((byte)OrderKind.PlanTurn);
-                wire.VarInt(turn.Package);
-                wire.Bool(turn.IsTurned);
+            case PlanInstall install:
+                wire.Byte((byte)OrderKind.PlanInstall);
+                wire.VarInt(install.Package);
+                wire.String(install.Node);
+                wire.Bool(install.IsTurned);
                 break;
 
             case BuySlots buy:
@@ -1005,12 +1007,12 @@ public static class Protocol
 
         return kind switch
         {
-            OrderKind.QueueAction => new QueueAction(wire.Int(), wire.VarInt(), Pose.Read(wire), wire.Int(), wire.Int(), ReadStairs(wire)),
+            OrderKind.QueueAction => new QueueAction(wire.Int(), wire.VarInt(), Pose.Read(wire), wire.Int(), wire.Int(), ReadStairs(wire), wire.Int()),
             OrderKind.StartQueued => new StartQueued(),
             OrderKind.ClearQueued => new ClearQueued(),
             OrderKind.GoToMap => new GoToMap(wire.Int(), wire.Int()),
             OrderKind.PlanMove => new PlanMove(wire.VarInt(), wire.String(PlanMove.MostNodeChars), wire.Bool()),
-            OrderKind.PlanTurn => new PlanTurn(wire.VarInt(), wire.Bool()),
+            OrderKind.PlanInstall => new PlanInstall(wire.VarInt(), wire.String(PlanMove.MostNodeChars), wire.Bool()),
             OrderKind.BuySlots => new BuySlots(ReadStrings(wire, BuySlots.MostNodes, BuySlots.MostNodeChars)),
             _ => throw new WireException($"order kind {(byte)kind} is not one this version knows"),
         };

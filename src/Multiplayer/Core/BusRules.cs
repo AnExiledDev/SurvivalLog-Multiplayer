@@ -89,8 +89,10 @@ public enum KeyRule : byte
     /// <summary>Goes to every player, whoever caused it: shared things like what the boxes and the cart hold.</summary>
     Everyone,
 
-    /// <summary>Only ever goes to the host's screen.</summary>
-    HostOnly,
+    /// <summary>
+    /// Goes to whoever the game was running for, and to the host's screen alone when that was nobody in particular.
+    /// </summary>
+    NeverEveryone,
 }
 
 public enum CallPlan : byte
@@ -123,7 +125,7 @@ public static class BusRules
             case KeyRule.Everyone:
                 return Route.ToEveryone;
 
-            case KeyRule.HostOnly:
+            case KeyRule.NeverEveryone when window.Kind == WindowKind.World:
                 return Route.ToHost;
         }
 
@@ -244,6 +246,22 @@ public static class BusKeys
     public const int ResumeBattleLogic = 19005;
     public const int UserUIPauseHoldBegin = 19011;
     public const int UserUIPauseHoldEnd = 19012;
+
+    /// <summary>
+    /// A cutscene turning the player's input off and on, and hiding their screens and showing them again. The scene
+    /// plays only on the host's game, and turns things back on from outside the world's update. A friend who got just
+    /// the first half would be locked out until they joined again.
+    /// </summary>
+    public const int BlockInput = 19000;
+    public const int HideScreens = 9004;
+    public const int ShowScreens = 9011;
+
+    /// <summary>
+    /// An event window opening and closing. The game keeps one flag for this, and it has to mean the host's own window,
+    /// so what a friend's window does is kept in <see cref="EventDialogs"/>.
+    /// </summary>
+    public const int EventWindowOpened = 26010;
+    public const int EventWindowClosed = 26017;
 
     /// <summary>
     /// Holding Tab. The game lists the items lying near the player's character in the pick up window, so the host makes
@@ -407,7 +425,7 @@ public static class BusKeys
         18017, 18018, 18020, 18021, 19003, 19004, 19005, 19007, 19011, 19012, 21000, 21005,
         21011, 21012, 21013, 21014, 21016, 21017, 22002, 22004, 22005, 22007, 22008, 22010, CtrlPickup,
         24003, 24004, 24005, 24008, 24012, 24013, 24014, 24015, 24016, 25003, 25005, 26001, 26002,
-        26006, 26009, 26010, 26011, 26013, 26016, 26017, 27000, 27001, 27002, 27003, 27004,
+        26006, 26009, EventWindowOpened, 26011, 26013, 26016, EventWindowClosed, 27000, 27001, 27002, 27003, 27004,
         27007, 27008, 28004, 28009, 29003, 29004, 29007, 29008, 30000, 30001, 30007, 30009,
         30013, 31004, 32001, 32003, 32004, 32010, 32012, 32015, 32016, 33000, 35006, 35007,
         35012, AimPointSelected, AimCancel, TowerSlotPickBuy, TowerSlotPickClear, 35025, 35029, 35030, 35037, 35038, 35045, QueryTowerSlotPick, 35061, RequestRepairAll, 35100, 37000, 37002, 37005, 38000,
@@ -420,7 +438,10 @@ public static class BusKeys
     };
 
     /// <summary>The item list goes to everyone, and so does a sound at a place in the world, heard by everyone near it.</summary>
-    public static KeyRule RuleOf(int key) => ItemList.Contains(key) || key == PlaySoundAt ? KeyRule.Everyone : KeyRule.ByWindow;
+    public static KeyRule RuleOf(int key) =>
+        ItemList.Contains(key) || key == PlaySoundAt ? KeyRule.Everyone
+        : key is BlockInput or HideScreens or ShowScreens ? KeyRule.NeverEveryone
+        : KeyRule.ByWindow;
 
     /// <summary>
     /// What a friend's screens take from the host alone. Items have other ids on each copy, so the screens list only the

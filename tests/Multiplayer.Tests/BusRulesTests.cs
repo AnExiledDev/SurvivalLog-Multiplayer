@@ -27,6 +27,16 @@ public class BusRulesTests
         Assert.True(BusRules.IsTripStartedByFriend(BusKeys.ExploreGoResult, Window.Friend(Ann), isGoing: true));
     }
 
+    [Theory]
+    [InlineData(BusKeys.BlockInput)]
+    [InlineData(BusKeys.HideScreens)]
+    [InlineData(BusKeys.ShowScreens)]
+    public void Locking_the_screen_for_a_cutscene_never_reaches_friends_who_would_not_get_the_unlock(int key)
+    {
+        Assert.Equal(Route.ToHost, RouteOf(key, Window.World));
+        Assert.Equal(Route.ToFriend(Ann), RouteOf(key, Window.Friend(Ann)));
+    }
+
     [Fact]
     public void A_friend_told_they_cant_go_sees_why_on_their_screen()
     {

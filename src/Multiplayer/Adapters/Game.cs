@@ -93,6 +93,26 @@ internal static class Game
         if (player != null && camera != null) camera.SetFollowCamera(player);
     }
 
+    /// <summary>
+    /// Moves the view from one place to another, like home to a store: the camera, the building that loads first, and
+    /// the go home button. The game does this from the jump's event, which also starts the walk in and stories that run
+    /// on the host.
+    /// </summary>
+    public static void ShowPlace(int map, int old)
+    {
+        var show = GameSingleton.Existing<BattleShowWorld>();
+
+        show?._MapNodeSearch?.PrioritizeBuilding(map);
+        show?._CameraManager?.JumpMap(map, old);
+        ShowPlaceOnHud(map);
+    }
+
+    /// <summary>Shows or hides the go home button for <paramref name="map"/>, like the game does when its player picks a place.</summary>
+    public static void ShowPlaceOnHud(int map)
+    {
+        if (GameSingleton.Existing<ReduxUISystem>()?.IsUIActive(Il2CppType.Of<WebUI_CoreUI0>()) == true) Ac_CoreUI0_MapJump.SendAction(map);
+    }
+
     /// <summary>BaseAgent.OnEventRegister called without the virtual lookup, the way LeadingRole's override calls its base.</summary>
     public static unsafe void RegisterBaseEvents(LeadingRole role, EventDispatcher dispatcher)
     {

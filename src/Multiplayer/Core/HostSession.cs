@@ -226,6 +226,7 @@ public sealed class HostSession
     private readonly List<ulong> _silent = new();
     private readonly List<ulong> _due = new();
     private readonly Failures _messageFailures;
+    private readonly Failures _joinFailures;
     private readonly Failures _updateFailures;
     private double _nextStatus;
     private Speed? _lastSpeed;
@@ -244,6 +245,7 @@ public sealed class HostSession
         _nextStatus = now + StatusSeconds;
         _log = log ?? (_ => { });
         _messageFailures = new Failures(_log);
+        _joinFailures = new Failures(_log);
         _updateFailures = new Failures(_log);
     }
 
@@ -359,7 +361,7 @@ public sealed class HostSession
 
         if (message is Hello hello)
         {
-            Admit(player, hello, now);
+            AdmitOrTurnAway(player, hello, now);
             return;
         }
 
@@ -657,10 +659,10 @@ public sealed class HostSession
         IsMoving = false;
 
         // Taken first, so a friend whose join breaks can't stop the others getting in, or stay waiting for the next move.
-        foreach (var (player, held) in _held.TakeAll()) AdmitAfterMove(player, held.Hello, now);
+        foreach (var (player, held) in _held.TakeAll()) AdmitOrTurnAway(player, held.Hello, now);
     }
 
-    private void AdmitAfterMove(ulong player, Hello hello, double now)
+    private void AdmitOrTurnAway(ulong player, Hello hello, double now)
     {
         try
         {
@@ -669,7 +671,7 @@ public sealed class HostSession
         }
         catch (Exception ex)
         {
-            _log($"Couldn't let {Joining.ForLog(hello.Name)} in once the new world was ready: {ex}");
+            _joinFailures.Note($"let {Joining.ForLog(hello.Name)} in", ex);
         }
 
         // Told no, so their copy stops waiting instead of hanging on until it gives up.

@@ -19,18 +19,19 @@ public sealed class OrderOutbox
     /// Adds an action, and says why when it doesn't. <paramref name="localTarget"/> is in the friend's ids; zero or
     /// less means no agent and goes as it is. <paramref name="hasHostItems"/> is true while the friend's screens list
     /// the host's items: then an item the friend picked there already has the host's id, like a piece of furniture
-    /// carried in the bag, and it goes as it is.
+    /// carried in the bag, and it goes as it is. <paramref name="bagItem"/> is the kind of item the target is when it lies
+    /// in the friend's own bag, else zero. It goes instead of an id the host doesn't have.
     /// </summary>
     public ActionSent QueueAction(int actionId, long localTarget, Pose spot, IdTable ids, int func = 0, int jumpMap = 0, StairPick stairs = default,
-        bool hasHostItems = false)
+        bool hasHostItems = false, int bagItem = 0)
     {
         var target = localTarget <= 0 ? localTarget : ids.Host(localTarget) ?? HostItem(localTarget, hasHostItems);
 
         if (actionId <= 0) return ActionSent.NoSuchAction;
         if (actionId == Core.QueueAction.MapJump) return ActionSent.MapJump;
-        if (target is null) return ActionSent.TargetNotOnHost;
+        if (target is null && bagItem <= 0) return ActionSent.TargetNotOnHost;
 
-        _steps.Add(new QueueAction(actionId, target.Value, spot, func, jumpMap, stairs));
+        _steps.Add(new QueueAction(actionId, target ?? 0, spot, func, jumpMap, stairs, target is null ? bagItem : 0));
 
         return ActionSent.Sent;
     }
@@ -42,14 +43,14 @@ public sealed class OrderOutbox
     public void GoToMap(int map, int fromMap) => _steps.Add(new GoToMap(map, fromMap));
 
     /// <summary>
-    /// Adds which way the friend turned a package they put in. False when the host has no match for the package.
+    /// Adds the slot the friend picked for a package they put in, and whether they turned it. False when the host has no match for the package.
     /// <paramref name="hasHostItems"/> is as in <see cref="QueueAction"/>.
     /// </summary>
-    public bool PlanTurn(long localPackage, bool isTurned, IdTable ids, bool hasHostItems)
+    public bool PlanInstall(long localPackage, string node, bool isTurned, IdTable ids, bool hasHostItems)
     {
         if ((ids.Host(localPackage) ?? HostItem(localPackage, hasHostItems)) is not { } package) return false;
 
-        _steps.Add(new PlanTurn(package, isTurned));
+        _steps.Add(new PlanInstall(package, node, isTurned));
 
         return true;
     }

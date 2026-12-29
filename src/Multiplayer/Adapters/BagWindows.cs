@@ -8,8 +8,8 @@ using GameCore.HotUpdate.ReduxUI;
 namespace Multiplayer.Adapters;
 
 /// <summary>
-/// Keeps a bag window from failing without a word. The screens open bags only when they know each bag's size, and the
-/// game throws for a bag they don't know, so the window never shows. Each copy gives its screens the size of every bag
+/// Keeps a bag window from failing without a word. The screens open bags only when they know each bag's size. For a bag
+/// they don't know, the game shows no window and stops the character's wait for it. Each copy gives its screens the size of every bag
 /// it makes, and the host sends its sizes when a friend's screens start, so this steps in only when one was missed.
 /// It then gives the bag the size the game gave it when it was made, and says so in the log.
 /// </summary>
@@ -41,33 +41,26 @@ internal static class BagWindows
     public static void LogAgain() => _logged = 0;
 
     /// <summary>
-    /// Gives the screens the size of each bag being opened that they don't know. A bag with no size anywhere isn't
-    /// opened, since the game would throw: the screens stay as they were.
+    /// Gives the screens the size of each bag being opened that they don't know. The game goes on either way: with a
+    /// size still missing it opens nothing and ends the action that waits for the window, so nobody keeps the shelf in use.
     /// </summary>
-    private static bool FillMissingSizes(Ac_Item_GetBagList __0, State_Data_Item __1, ref State_Data_Item __result)
+    private static void FillMissingSizes(Ac_Item_GetBagList __0, State_Data_Item __1)
     {
-        if (__0 == null || __1?.BagCache is not { } sizes) return true;
+        if (__0 == null || __1?.BagCache is not { } sizes) return;
 
         try
         {
             var owner = __0._OwnerId_k__BackingField;
             var target = __0._TargetId_k__BackingField;
 
-            if (!HasSize(sizes, owner) || !HasSize(sizes, target))
-            {
-                __result = __1;
+            var isKnown = HasSize(sizes, owner) & HasSize(sizes, target);
 
-                return false;
-            }
-
-            if (IsBagPageUp()) Log($"Bags {owner} and {target} don't open, since the bag window is already up");
+            if (isKnown && IsBagPageUp()) Log($"Bags {owner} and {target} don't open, since the bag window is already up");
         }
         catch (Exception ex)
         {
             _hooks?.Fail(Filling, ex);
         }
-
-        return true;
     }
 
     /// <summary>True when the screens know the bag's size, or now do. The game skips an owner of -1.</summary>

@@ -1910,6 +1910,22 @@ public class HostSessionTests
     }
 
     [Fact]
+    public void A_friend_whose_join_breaks_is_told_no_and_can_try_again()
+    {
+        var host = Host();
+        _game.BreakingNames.Add("Bob");
+
+        host.Heard(Bob, HelloFrom("Bob"), now: 1000);
+
+        Assert.Equal(RefuseReason.NoCharacter, Assert.Single(_link.To<Refuse>(Bob)).Reason);
+
+        _game.BreakingNames.Clear();
+        host.Heard(Bob, HelloFrom("Bob"), now: 1001);
+
+        Assert.Single(_link.To<Welcome>(Bob));
+    }
+
+    [Fact]
     public void A_friend_whose_join_breaks_after_a_move_is_turned_away_and_the_others_still_get_in()
     {
         var host = Host();

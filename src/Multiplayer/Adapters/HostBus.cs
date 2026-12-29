@@ -9,6 +9,7 @@ using Il2CppInterop.Runtime;
 using Multiplayer.Core;
 using UnityEngine;
 using static Multiplayer.Adapters.Il2CppApi;
+using TimedPlaybackManager = GameCore.HotUpdate.Battle.Show.TimedPlaybackManager;
 using BattleMain = GameCore.HotUpdate.Battle.BattleMain;
 
 namespace Multiplayer.Adapters;
@@ -30,9 +31,12 @@ internal sealed unsafe class HostBus : IBusListener
     private const string NoWindow = "screens can't be shared";
     private const string GoldOnOneScreen = "a change to one player's gold can show on every player's screen";
     private const string ActionSoundsForOne = "each player hears only their own character's actions, like chopping wood";
+    private const string SceneLocksFriends = "a cutscene can lock friends out of their game until they join again";
+    private const string EventsComeBack = "an event one player answered can come back while another has an event open";
     private const string UnlockForOne = "an unlock can show twice on a friend's screen and not at all on the host's";
 
     // Private in the game, so they are hooked by name.
+    private const string BringBackEvents = "RequeueDisplacedChoices";
     private const string QueueStep = "TryRecalibrateCrossFloorOnDequeue";
     private const string QueueList = "SyncActionList";
 
@@ -66,6 +70,7 @@ internal sealed unsafe class HostBus : IBusListener
     private readonly HashSet<(nint Method, nint Target)> _ran = new();
     private readonly HashSet<string> _missed = new();
     private readonly Dictionary<long, FriendQuestions> _questions = new();
+    private readonly EventDialogs _events = new();
     private readonly WorldLooks _looks;
     private readonly Answering _answering = new();
     private readonly Failures _questionFailures;
@@ -112,6 +117,7 @@ internal sealed unsafe class HostBus : IBusListener
         _outboxes.Clear();
         _questions.Clear();
         _sentSides.Clear();
+        _events.Clear();
         _looks.Clear();
     }
 
@@ -150,6 +156,7 @@ internal sealed unsafe class HostBus : IBusListener
         {
             _outboxes.Remove(body);
             _questions.Remove(body);
+            _events.Left(body);
         }
 
         _sentSides.Clear();
@@ -238,6 +245,9 @@ internal sealed unsafe class HostBus : IBusListener
     public void FillScreens(long body)
     {
         if (!_outboxes.TryGetValue(body, out var outbox)) outbox = NewOutbox(body);
+
+        // Their screens start over with no window open.
+        _events.Left(body);
 
         // Their copy forgot the answers it had too, and asks again.
         if (_questions.TryGetValue(body, out var questions)) questions.Clear();
@@ -372,6 +382,8 @@ internal sealed unsafe class HostBus : IBusListener
                     _departure = new WayHome(body, call);
                     continue;
                 }
+
+                if (_events.Heard(body, call.Key)) continue;
 
                 TryRunCall(body, call, callbacks);
             }
@@ -720,9 +732,61 @@ internal sealed unsafe class HostBus : IBusListener
         hooks.Patch(typeof(HostBus), typeof(PermissionsManager), nameof(PermissionsManager.SetFuncSwitch), new[] { typeof(FuncSwitch), typeof(bool) },
             prefix: nameof(EnterHostScreen), finalizer: nameof(LeaveHook), done: "hooked PermissionsManager.SetFuncSwitch for screens", consequence: UnlockForOne);
 
+        // A cutscene plays on the host's game alone, whoever set it off, so the lock and the unlock both stay here.
+        hooks.Patch(typeof(HostBus), typeof(TimedPlaybackManager), "LockCinematicInput", Type.EmptyTypes,
+            prefix: nameof(EnterHostScreen), finalizer: nameof(LeaveHook), done: "hooked TimedPlaybackManager.LockCinematicInput", consequence: SceneLocksFriends);
+        hooks.Patch(typeof(HostBus), typeof(TimedPlaybackManager), "HideCinematicUi", new[] { typeof(bool) },
+            prefix: nameof(EnterHostScreen), finalizer: nameof(LeaveHook), done: "hooked TimedPlaybackManager.HideCinematicUi", consequence: SceneLocksFriends);
+        hooks.Patch(typeof(HostBus), typeof(TimedPlaybackManager), "RestoreCinematicScene", Type.EmptyTypes,
+            prefix: nameof(EnterHostScreen), finalizer: nameof(LeaveHook), done: "hooked TimedPlaybackManager.RestoreCinematicScene", consequence: SceneLocksFriends);
+
+        HookEvents(hooks);
+
         _isHooked = isWorldHooked && isStepHooked && isQueueHooked && isCharacterHooked && isActionHooked && areEffectsHooked;
 
         return _isHooked.Value;
+    }
+
+    /// <summary>The game keeps one player's event windows in mind. These keep up with everyone's (see <see cref="EventDialogs"/>).</summary>
+    private static void HookEvents(PatchKit hooks)
+    {
+        hooks.Patch(typeof(HostBus), typeof(DynamicEventManager), "OnChoiceSelected", new[] { typeof(int), typeof(int) },
+            prefix: nameof(EventAnswered), done: "hooked DynamicEventManager.OnChoiceSelected", consequence: EventsComeBack);
+        hooks.Patch(typeof(HostBus), typeof(DynamicEventManager), "OnEndResult", new[] { typeof(int) },
+            prefix: nameof(EventAnswered), done: "hooked DynamicEventManager.OnEndResult", consequence: EventsComeBack);
+        hooks.Patch(typeof(HostBus), typeof(DynamicEventManager), "OnTaskAccepted", new[] { typeof(int) },
+            prefix: nameof(EventAnswered), done: "hooked DynamicEventManager.OnTaskAccepted", consequence: EventsComeBack);
+        hooks.Patch(typeof(HostBus), typeof(DynamicEventManager), nameof(DynamicEventManager.TriggerEventUI),
+            new[] { typeof(int), typeof(DynamicEventType), typeof(bool), typeof(bool) },
+            prefix: nameof(EventShowing), done: "hooked DynamicEventManager.TriggerEventUI", consequence: EventsComeBack);
+        hooks.Patch(typeof(HostBus), typeof(DynamicEventManager), BringBackEvents, Type.EmptyTypes,
+            prefix: nameof(HoldBackEvents), done: $"hooked DynamicEventManager.{BringBackEvents}", consequence: EventsComeBack);
+    }
+
+    // These run before the game acts on the answer, since that can show the event's next part right away.
+    private static void EventAnswered(int __0) => _sharing?._events.Answered(__0);
+
+    private static void EventShowing(int __0, bool __3) => _sharing?._events.Showing(__0, isTrackingOnly: __3);
+
+    /// <summary>Drops the events someone answered from the ones put off, and leaves the rest there while a friend has one open.</summary>
+    private static bool HoldBackEvents(DynamicEventManager __instance)
+    {
+        if (_sharing is not { } bus) return true;
+
+        try
+        {
+            if (__instance._displacedChoices is not { Count: > 0 } putOff) return true;
+
+            foreach (var evt in bus._events.Done) putOff.Remove(evt);
+
+            return bus._events.CanBringBack;
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail("holding back an event someone answered", ex);
+
+            return true;
+        }
     }
 
     /// <summary>

@@ -65,6 +65,7 @@ internal sealed class HostGame : IHostGame
     private const string SharingWaveMorale = "giving every player the morale for a wave's kills";
     private const string SharingInsomnia = "giving every player the insomnia from a bad night";
     private const string SkippingResend = "skipping the queue resend while a player waits for furniture";
+    private const string BringingFriends = "taking friends along when the host travels";
     private const string RemovingDead = "taking a dead friend's character out of the world";
 
     private static HostGame? _hosting;
@@ -104,6 +105,7 @@ internal sealed class HostGame : IHostGame
     private readonly StillAgents _still = new();
     private readonly List<long> _justDied = new();
     private readonly DeadBodies _dead = new();
+    private readonly TravelTogether _travel = new(IsSamePlace);
     private readonly List<PlayerDoing> _othersDoing = new();
     private double _nextPoses;
     private double _nextZombies;
@@ -119,6 +121,7 @@ internal sealed class HostGame : IHostGame
     private readonly Failures _moverFailures;
     private readonly Failures _zombieFailures;
     private readonly Failures _poseFailures;
+    private readonly Failures _travelFailures;
 
     private HostGame(Action<string> log, Action<string, string> tell, PlayerLink players, IntPtr world)
     {
@@ -132,6 +135,7 @@ internal sealed class HostGame : IHostGame
         _moverFailures = new Failures(log);
         _zombieFailures = new Failures(log);
         _poseFailures = new Failures(log);
+        _travelFailures = new Failures(log);
     }
 
     /// <summary>True when the host's screens are shared, so friends use screens and furniture the way the host does.</summary>
@@ -190,6 +194,9 @@ internal sealed class HostGame : IHostGame
 
         hooks.Patch(typeof(HostGame), typeof(UserComponent), nameof(UserComponent.SetMapConfigId), new[] { typeof(int), typeof(bool) },
             prefix: nameof(QuietFriendMapChange), done: "hooked UserComponent.SetMapConfigId", consequence: "a friend changing map may move the host's view");
+
+        hooks.Patch(typeof(HostGame), typeof(LeadingRole), nameof(LeadingRole.JumpMap), new[] { typeof(int), typeof(int) },
+            postfix: nameof(BringFriendsAlong), done: "hooked LeadingRole.JumpMap", consequence: "friends stay behind when the host goes to a store or home");
 
         foreach (var floorStep in new[] { typeof(AE_FloorMove), typeof(AE_FloorTeleport) })
         {
@@ -298,6 +305,8 @@ internal sealed class HostGame : IHostGame
         ShowRelay.Sink = isSending ? _addShow : null;
         ShareScreensWhileSending(isSending);
         LetGoOfFriends();
+        GoWhereAsked();
+        BringFriends();
         ReportOthers(session, now);
         WorldWatch.Frame(session);
         GroundWatch.Frame(session);
@@ -583,6 +592,7 @@ internal sealed class HostGame : IHostGame
     public void Left(long body)
     {
         _inUse.Remove(body);
+        _travel.Settled(body);
         _players.Left(body);
         // Clearing the queue doesn't go through the cancel hook, so the wait for furniture has to be dropped here.
         _turns.Left(body);
@@ -593,7 +603,8 @@ internal sealed class HostGame : IHostGame
     /// <summary>
     /// Clearing the queue leaves the action the character is doing now. Looking in a shelf or a shop has no end of its
     /// own and only stops when its window closes, so a friend who left with one open would keep it in use for good, and
-    /// everyone else who clicked it would wait. This stops it the way closing the window does.
+    /// everyone else who clicked it would wait. This stops it the way closing the window does. An action with a set
+    /// length, like a craft or a cook, ends by itself, so it is left to finish.
     /// </summary>
     private void StopCurrentAction(long body)
     {
@@ -602,9 +613,11 @@ internal sealed class HostGame : IHostGame
             if (!IsCurrent || Game.World?._AgentManager?.GetAgent(body)?.TryCast<LeadingRole>() is not { } role) return;
             if (role.GetAgentComponent<ActionComponent>() is not { } action || ActionOf(action) == IntPtr.Zero) return;
 
+            if (Game.World?._ActionManager is not { } actions || !actions.IsCurrentActionSafeToForceBreak(body)) return;
+
             var target = action._TargetId_k__BackingField;
 
-            role.CloseBtBag();
+            role.CloseBtBagIfIdle();
             _log($"Character {body} stopped what it was doing on {target}, since its player left");
         }
         catch (Exception ex)
@@ -623,6 +636,7 @@ internal sealed class HostGame : IHostGame
         foreach (var body in _justDied)
         {
             _inUse.Remove(body);
+            _travel.Settled(body);
             _turns.Left(body);
             RunOrder(body, new ClearQueued());
             _dead.Died(body, now);
@@ -656,6 +670,7 @@ internal sealed class HostGame : IHostGame
         if (!IsCurrent || Game.World is not { } world || world._AgentManager is not { } agents) return null;
 
         Bodies.Use(agents);
+        Packages.DropGone(agents, Bodies.SavedPlayer);
 
         var played = Bodies.Named(name) ?? 0;
         var pick = CharacterPicks.For(hasPlayed: played != 0, isInUse: _inUse.Contains(played), isAlive: IsAlive(agents, played));
@@ -663,6 +678,9 @@ internal sealed class HostGame : IHostGame
         if (pick == CharacterPick.Same)
         {
             _inUse.Add(played);
+            // The host may have gone somewhere else since. The next frame brings the character there.
+            _travel.HostArrived([played]);
+            Packages.DropGone(agents, played);
             GiveHostGold(agents, played);
             _log($"{name} gets back character {played}");
 
@@ -686,7 +704,7 @@ internal sealed class HostGame : IHostGame
 
         var spot = yourMove.Position;
         var facing = yourMove.Rotation;
-        var birth = Game.Ground(spot + facing * new Vector3(FriendStartMeters, 0, 0)) ?? spot;
+        var birth = Beside(spot, facing);
         var restored = pick == CharacterPick.FromSave ? KeptCharacters.Restore(agents, name, map, birth, facing, time.WorldStateType) : null;
         var made = restored ?? Bodies.Create(agents, Characters.FriendFor(you.AgentConfigId), map, birth, facing, time.WorldStateType);
 
@@ -694,6 +712,7 @@ internal sealed class HostGame : IHostGame
 
         Bodies.Name(name, made.InstanceId);
         _inUse.Add(made.InstanceId);
+        Packages.DropGone(agents, made.InstanceId);
         GiveHostGold(agents, made.InstanceId);
 
         if (restored == null) _log($"Made character {made.InstanceId} for {name} on map {map}");
@@ -871,9 +890,7 @@ internal sealed class HostGame : IHostGame
         switch (order)
         {
             case QueueAction queue when actions != null:
-                actions._PendingClickedFuncId_k__BackingField = queue.Func;
-                actions.AddAction(queue.ActionId, queue.Target, Game.SpotOf(queue.Spot), Game.FacingOf(queue.Spot), queue.JumpMap, 0,
-                    queue.Stairs.Furniture, new Vector3(queue.Stairs.GoalX, queue.Stairs.GoalY, queue.Stairs.GoalZ), queue.Stairs.GoalFloor);
+                Queue(role, actions, queue);
                 break;
 
             case StartQueued when actions != null:
@@ -885,7 +902,7 @@ internal sealed class HostGame : IHostGame
                 break;
 
             case GoToMap go when IsMap(go.Map):
-                JumpQuietly(role, go.Map);
+                Go(role, go.Map);
                 break;
 
             case GoToMap go:
@@ -896,8 +913,8 @@ internal sealed class HostGame : IHostGame
                 MovePlans.Plan(move.Furniture, move.Node, move.IsTurned);
                 break;
 
-            case PlanTurn turn:
-                MovePlans.Turn(turn.Package, turn.IsTurned);
+            case PlanInstall install:
+                MovePlans.PlanInstall(install.Package, install.Node, install.IsTurned);
                 break;
 
             case BuySlots buy:
@@ -909,6 +926,149 @@ internal sealed class HostGame : IHostGame
                 break;
         }
     }
+
+    private void Queue(LeadingRole role, ActionCacheComponent actions, QueueAction queue)
+    {
+        var target = queue.BagItem > 0 ? InBag(role.InstanceId, queue.BagItem) : queue.Target;
+
+        if (target is not { } on)
+        {
+            _log($"Character {role.InstanceId} has no item {queue.BagItem} in their bag, so action {queue.ActionId} was skipped");
+            return;
+        }
+
+        actions._PendingClickedFuncId_k__BackingField = queue.Func;
+        actions.AddAction(queue.ActionId, on, Game.SpotOf(queue.Spot), Game.FacingOf(queue.Spot), queue.JumpMap, 0,
+            queue.Stairs.Furniture, new Vector3(queue.Stairs.GoalX, queue.Stairs.GoalY, queue.Stairs.GoalZ), queue.Stairs.GoalFloor);
+    }
+
+    /// <summary>An item of this kind in the character's bag, one that no queued action uses yet when there is a choice.</summary>
+    private static long? InBag(long body, int kind)
+    {
+        if (Game.World is not { _ItemManager: { } items, _ActionManager: { } queued }) return null;
+
+        var bag = items.GetItemDataList(body);
+        long? used = null;
+
+        for (var i = 0; bag != null && i < bag.Count; i++)
+        {
+            if (bag[i] is not { ItemCount: > 0 } item || item.ItemConfigId != kind) continue;
+            if (!queued.HasActionWithTarget(body, item.InstanceId)) return item.InstanceId;
+
+            used ??= item.InstanceId;
+        }
+
+        return used;
+    }
+
+    /// <summary>
+    /// A friend goes to a map. Everyone travels together, so when the host is somewhere else, the host's character goes
+    /// first and the friends follow it (see <see cref="GoWhereAsked"/>).
+    /// </summary>
+    private void Go(LeadingRole role, int map)
+    {
+        if (Game.World?._AgentManager is { } agents && agents.GetAgent(Bodies.SavedPlayer) is { } host
+            && _travel.Asked(map, Game.MapOf(host), IsAlive(agents, Bodies.SavedPlayer)))
+        {
+            _log($"Character {role.InstanceId} is going to map {map}, so everyone goes");
+
+            return;
+        }
+
+        Jump(role, map);
+    }
+
+    /// <summary>
+    /// Sends the host's character where a friend asked to go, the way the game does when its player picks a place. Runs
+    /// between the friends' orders, with the host in the player's seat.
+    /// </summary>
+    private void GoWhereAsked()
+    {
+        if (_travel.TakeAsked() is not { } map || !IsCurrent) return;
+
+        try
+        {
+            EventDispatcherTools.NotifyGlobal<int>(EnumNotify_MapJump.MapJumpRequest, map);
+            Game.ShowPlaceOnHud(map);
+        }
+        catch (Exception ex)
+        {
+            _log($"Couldn't go to map {map}, where a friend asked to go: {ex}");
+        }
+    }
+
+    /// <summary>
+    /// Brings the friends who aren't where the host is. A friend in the middle of something with a set length, like a
+    /// craft or sleep, comes when it is done, the way the host's own trip waits for it. Anything else stops.
+    /// </summary>
+    private void BringFriends()
+    {
+        if (_travel.Behind.Count == 0) return;
+        if (!IsCurrent || Game.World is not { _AgentManager: { } agents, _ActionManager: { } actions } || agents.GetAgent(Bodies.SavedPlayer) is not { } host) return;
+
+        var map = Game.MapOf(host);
+
+        foreach (var body in _travel.Behind.ToArray())
+        {
+            try
+            {
+                if (IsAlive(agents, body) && agents.GetAgent(body)?.TryCast<LeadingRole>() is { } role && !_travel.IsWithHost(Game.MapOf(role), map))
+                {
+                    if (!actions.IsCurrentActionSafeToForceBreak(body)) continue;
+
+                    _turns.Left(body);
+                    RunOrder(body, new ClearQueued());
+                    role.CloseBtBagIfIdle();
+                    Jump(role, map);
+                    _log($"Character {body} went to map {map} with the host");
+                }
+
+                _travel.Settled(body);
+            }
+            catch (Exception ex)
+            {
+                // Not tried again every frame. The next trip brings them.
+                _travel.Settled(body);
+                _travelFailures.Note($"bring character {body} to map {map}", ex);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Puts a friend's character on <paramref name="map"/>, where the game has a traveler walk in to. The game's
+    /// jump leaves the character outside the door, and the walk in after it is only for the player in the seat. A map
+    /// with no such spot puts them next to the host.
+    /// </summary>
+    private static void Jump(LeadingRole role, int map)
+    {
+        JumpQuietly(role, map);
+
+        if (role._transformComponent is not { } move) return;
+
+        var (spot, facing) = Entrance(map) ?? HostSpot() ?? (move.Position, move.Rotation);
+
+        move.TeleportTo(Beside(spot, facing), facing);
+    }
+
+    /// <summary>A step to the side of <paramref name="spot"/>, so characters don't stand inside each other.</summary>
+    private static Vector3 Beside(Vector3 spot, Quaternion facing) => Game.Ground(spot + facing * new Vector3(FriendStartMeters, 0, 0)) ?? spot;
+
+    private static (Vector3 Spot, Quaternion Facing)? HostSpot() =>
+        Game.World?._AgentManager?.GetAgent(Bodies.SavedPlayer)?._transformComponent is { } host ? (host.Position, host.Rotation) : null;
+
+    private static (Vector3 Spot, Quaternion Facing)? Entrance(int map)
+    {
+        if (GameSingleton.Existing<ConfigManager>() is not { } configs) return null;
+        if (configs.Get_Config_MapPoint(map)?._PositionName_k__BackingField is not { Length: > 0 } node) return null;
+
+        var found = configs.GetMapPositionAndeRotation(node);
+
+        // The game gives the middle of the world for a spot it doesn't know.
+        return found.Item1 == Vector3.zero ? null : (found.Item1, found.Item2);
+    }
+
+    /// <summary>The same map, or two floors of one building.</summary>
+    private static bool IsSamePlace(int map, int other) => map == other || GameSingleton.Existing<ConfigManager>()?.IsSameFloorScope(map, other) == true;
 
     private static bool IsMap(int map) => map > 0 && GameSingleton.Existing<ConfigManager>()?._Config_MapPoint_Dict?.ContainsKey(map) == true;
 
@@ -1510,6 +1670,24 @@ internal sealed class HostGame : IHostGame
             _hooks?.Fail(QuietingMapChange, ex);
 
             return true;
+        }
+    }
+
+    /// <summary>
+    /// The game moved a character to another map. When it was the host's, friends come along from the next frame on,
+    /// once the game is done with the jump.
+    /// </summary>
+    private static void BringFriendsAlong(LeadingRole __instance)
+    {
+        if (_hosting is not { IsCurrent: true } hosting) return;
+
+        try
+        {
+            if (__instance.InstanceId == Bodies.SavedPlayer) hosting._travel.HostArrived(hosting._inUse);
+        }
+        catch (Exception ex)
+        {
+            _hooks?.Fail(BringingFriends, ex);
         }
     }
 

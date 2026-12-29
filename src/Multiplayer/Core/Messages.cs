@@ -404,8 +404,11 @@ public abstract record Order;
 /// <paramref name="Func"/> is the furniture menu entry that was clicked, and <paramref name="JumpMap"/> the map the
 /// action leads to, both zero when there is none. <paramref name="Stairs"/> is the staircase the player picked, so
 /// in a home with two between the same floors the host walks the character up the same one.
+/// <paramref name="BagItem"/> is the kind of item the action uses from the friend's own bag, or zero. It is sent when the
+/// friend's copy doesn't know the host's id for the item. Then <paramref name="Target"/> is zero and the host picks one of
+/// that kind from the friend's bag.
 /// </summary>
-public sealed record QueueAction(int ActionId, long Target, Pose Spot, int Func = 0, int JumpMap = 0, StairPick Stairs = default) : Order
+public sealed record QueueAction(int ActionId, long Target, Pose Spot, int Func = 0, int JumpMap = 0, StairPick Stairs = default, int BagItem = 0) : Order
 {
     /// <summary>
     /// The action that takes a character to another map. It always moves the host's character, whoever it was

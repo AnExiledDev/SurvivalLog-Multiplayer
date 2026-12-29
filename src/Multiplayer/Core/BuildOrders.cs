@@ -17,10 +17,11 @@ public sealed record PlanMove(long Furniture, string Node, bool IsTurned) : Orde
 }
 
 /// <summary>
-/// Which way a friend turned a package they are about to put in, sent just before the work goes in the queue. The game
-/// keeps the turn apart from the queued work, like a move's slot. <paramref name="Package"/> is in the host's ids.
+/// The slot a friend picked for a package they are about to put in, and which way they turned it, sent just before the
+/// work goes in the queue. The game keeps both apart from the queued work, like a move's slot.
+/// <paramref name="Package"/> is in the host's ids.
 /// </summary>
-public sealed record PlanTurn(long Package, bool IsTurned) : Order;
+public sealed record PlanInstall(long Package, string Node, bool IsTurned) : Order;
 
 /// <summary>
 /// The defense squares a friend picked and bought. The picks are kept on the friend's copy, so they go with the buy,

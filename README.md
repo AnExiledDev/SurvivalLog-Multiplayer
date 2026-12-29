@@ -45,7 +45,7 @@ How it works:
 - When the host's game unlocks something, like the map or power, it unlocks for everyone.
 - A talent a friend picks goes to their own character. Survival plan buffs, morale from a wave's kills, and insomnia from a raid on the house or from the loan shark reach every player.
 - Toasts from other mods that use Exiled's Toolkit show on the screen of the player whose action made them.
-- Anyone can start a trip or head home, and everyone goes. When the host goes on a trip, heads home or loads another save, friends go back to the title and join again by themselves once the new run has loaded.
+- Anyone can start a trip or head home, and everyone goes. Before the disaster, everyone moves between home and the stores right away. When a trip loads a new run, or the host loads another save, friends go back to the title and join again by themselves once it has loaded.
 - When a friend's character dies, they're told, and a few seconds later the character leaves the world on every screen. Joining again starts them with a new character.
 - Only one player can use a piece of furniture at a time. A player who goes to use furniture someone else is using gets a message, and their character waits until it's free.
 - Anyone can use the speed buttons and the pause key, and the speed changes for everyone. The host can turn this off with `FriendsChangeSpeed`.
@@ -71,6 +71,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 - The first time a friend opens a robot's screen, a few numbers on it can come from their copy of the world.
 - A friend's character stays in the host's world while they're away.
 - A friend who lost their connection and joins again by hand may have to wait a moment before their name is free. `Rejoin` waits for it by itself.
+- On a workbench, making several of an item at once stops after the first one for friends, and the button to craft the same thing again does nothing for them. They can start each craft by hand.
 - With `ShareScreens` off, a friend who uses furniture with a screen gets a message and their character moves on. A few screens still open on the host's game then, and the friend's character gets stuck: the workbench drawer, a vehicle's trunk, the pawn shop, the live stream and a few others.
 - With `ShareScreens` off on the host or the friend, the friend doesn't see the host's furniture at work, like cooking bars and plant growth, and doesn't hear the sounds of other players' actions.
 - With `ShareScreens` off on the host, toasts from other mods for a friend's action show on the host's screen.

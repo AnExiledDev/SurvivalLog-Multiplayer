@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.13.1
+
+- Fixed: when one player went to a store before the disaster, the others stayed behind. Now everyone goes to stores and home together, whoever picks the place.
+- Fixed: a friend's view could stay on the old place after a trip to a store or home, so their character looked off the map.
+- Fixed: after some cutscenes, friends couldn't click or see their screens until they joined again.
+- Fixed: a task or event window could keep coming back after it was answered, while another player had one open.
+- Fixed: a craft that finished on one workbench showed up in the window of a player at another one and got it stuck.
+- Fixed: when one player placed or moved furniture, the spot another player had picked was forgotten, and their piece didn't go in.
+- Fixed: with `ShareScreens` off, friends couldn't place furniture from their bag or from a package.
+- Fixed: a package another player opened or returned still counted for the player who bought it. After enough of them, that player couldn't buy or unpack more.
+- Fixed: a shelf could stay in use after its window failed to open for a friend.
+- Fixed: a craft or a cook stopped when the friend doing it left. Now it finishes.
+- Fixed: buying defense squares could say they were bought when they weren't.
+- If something goes wrong while a friend joins, they're told so and can try again. Before, they waited with no answer.
+- Everyone needs this version to play together.
+- Made for Survival Log 1.3.25706.
+
 ## 0.13.0
 
 - The Multiplayer window has a new look that matches Cooking Hub, Crafting Hub and Storage Hub.
