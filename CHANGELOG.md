@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.2
+
+- Works with Survival Log 1.3.26018. With 0.13.1 on that version, one player's screen could pause the game for everyone, and errors came up when characters finished an action.
+- Everyone needs this version to play together.
+- Made for Survival Log 1.3.26018.
+
 ## 0.13.1
 
 - Fixed: when one player went to a store before the disaster, the others stayed behind. Now everyone goes to stores and home together, whoever picks the place.

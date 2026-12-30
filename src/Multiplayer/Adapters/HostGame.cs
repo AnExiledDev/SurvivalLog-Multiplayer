@@ -213,8 +213,11 @@ internal sealed class HostGame : IHostGame
         hooks.Patch(typeof(HostGame), typeof(DailyLogScreen), nameof(DailyLogScreen.RA_Open), new[] { typeof(DailyLogOpen), typeof(DailyLogState), typeof(BuffState), typeof(PlayerData) },
             prefix: nameof(StartDayEnd), finalizer: nameof(EndDayEnd), done: "marked the Daily Log as a pause for everyone",
             consequence: "with friends playing, the Daily Log won't stop the world");
-        hooks.Patch(typeof(HostGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnPause), Type.EmptyTypes,
+        hooks.Patch(typeof(HostGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnPause), new[] { typeof(string) },
             prefix: nameof(KeepWorldGoing), done: "hooked BattleLogicWorld.OnPause",
+            consequence: "a screen the host or a friend opens freezes every player until it closes");
+        hooks.Patch(typeof(HostGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnPauseByEvent), Type.EmptyTypes,
+            prefix: nameof(KeepWorldGoing), done: "hooked BattleLogicWorld.OnPauseByEvent",
             consequence: "a screen the host or a friend opens freezes every player until it closes");
 
         hooks.Patch(typeof(HostGame), typeof(ActionManager), StartCheck, new[] { typeof(AgentActionSource), typeof(AgentAction) },

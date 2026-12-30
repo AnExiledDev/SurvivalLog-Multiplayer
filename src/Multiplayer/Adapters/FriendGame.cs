@@ -157,8 +157,10 @@ internal sealed class FriendGame : IFriendGame
             prefix: nameof(NeverMoveHere), done: "hooked InputPositionComponent.TryUpdateMoveTargetInPlace", consequence: "a friend's second click while walking may not reach the host");
         hooks.Patch(typeof(FriendGame), typeof(GameTimeManager), nameof(GameTimeManager.ChangeGameSpeed), new[] { typeof(int) },
             prefix: nameof(AskHostForSpeed), done: "hooked GameTimeManager.ChangeGameSpeed", consequence: "a friend's speed buttons only change their own copy");
-        hooks.Patch(typeof(FriendGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnPause), Type.EmptyTypes,
+        hooks.Patch(typeof(FriendGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnPause), new[] { typeof(string) },
             prefix: nameof(KeepHostsPause), done: "hooked BattleLogicWorld.OnPause", consequence: "a screen on a friend's copy can pause it while the host plays on");
+        hooks.Patch(typeof(FriendGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnPauseByEvent), Type.EmptyTypes,
+            prefix: nameof(KeepHostsPause), done: "hooked BattleLogicWorld.OnPauseByEvent", consequence: "a screen on a friend's copy can pause it while the host plays on");
         hooks.Patch(typeof(FriendGame), typeof(BattleLogicWorld), nameof(BattleLogicWorld.OnResume), Type.EmptyTypes,
             prefix: nameof(KeepHostsPause), done: "hooked BattleLogicWorld.OnResume", consequence: "a screen on a friend's copy can unpause it while the host is paused");
         hooks.Patch(typeof(FriendGame), typeof(LogicAdapter), nameof(LogicAdapter.OnSendInitialState),
@@ -839,7 +841,7 @@ internal sealed class FriendGame : IFriendGame
         if (steps.Press is { } level) time.ChangeGameSpeed(level);
         if (steps.Scale is { } scale) TimeScale.Hold(time, scale);
 
-        if (steps.IsWorldPaused == true) game.OnPause();
+        if (steps.IsWorldPaused == true) game.OnPause(nameof(Follow));
         else if (steps.IsWorldPaused == false) game.OnResume();
     }
 

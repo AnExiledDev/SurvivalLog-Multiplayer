@@ -122,7 +122,7 @@ internal static class ShowRelay
                 return true;
 
             case EndAction end when PlayedActions.Ended(end.ActionId) is { } played:
-                actions.RemoveAction(played);
+                actions.RemoveAction(played, false);
                 return true;
 
             case BreakAction stop when Model(models, localId, stop.Agent) is { } owner:
