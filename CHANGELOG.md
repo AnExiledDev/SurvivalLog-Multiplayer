@@ -3,6 +3,7 @@
 ## 0.13.2
 
 - Works with Survival Log 1.3.26018. With 0.13.1 on that version, one player's screen could pause the game for everyone, and errors came up when characters finished an action.
+- Friends can use what Survival Log 1.3.26018 added: Automatic Replanting for each Flowerpot, and Designated or Automatic Illumination on Searchlights.
 - Everyone needs this version to play together.
 - Made for Survival Log 1.3.26018.
 
