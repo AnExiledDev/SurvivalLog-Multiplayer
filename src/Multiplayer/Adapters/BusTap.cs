@@ -245,7 +245,7 @@ internal static unsafe class BusTap
 
         try
         {
-            var snapshot = CodeOf(typeof(EventDispatcher), "NativeMethodInfoPtr_GetSnapshotByKey_Public_Il2CppStructArray_1_Int64_Int32_0");
+            var snapshot = GameMethods.CodeOf(typeof(EventDispatcher), nameof(EventDispatcher.GetSnapshotByKey));
 
             if (snapshot == 0)
             {

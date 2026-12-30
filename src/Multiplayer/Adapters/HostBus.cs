@@ -27,7 +27,6 @@ internal sealed unsafe class HostBus : IBusListener
 
     private const int MostQueueListsMovedLogged = 10;
 
-    private const string RunNodeInfo = "NativeMethodInfoPtr_RunBtNode_Public_Virtual_Void_BtNode_EffectBtArgs_0";
     private const string NoWindow = "screens can't be shared";
     private const string GoldOnOneScreen = "a change to one player's gold can show on every player's screen";
     private const string ActionSoundsForOne = "each player hears only their own character's actions, like chopping wood";
@@ -848,7 +847,7 @@ internal sealed unsafe class HostBus : IBusListener
     {
         try
         {
-            var runNode = CodeOf(typeof(BTEffectManager), RunNodeInfo);
+            var runNode = GameMethods.CodeOf(typeof(BTEffectManager), nameof(BTEffectManager.RunBtNode));
 
             if (runNode == 0)
             {

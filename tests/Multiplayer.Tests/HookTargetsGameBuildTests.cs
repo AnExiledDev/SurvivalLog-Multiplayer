@@ -18,7 +18,7 @@ public class HookTargetsGameBuildTests
     /// <summary>Dobby copies this many bytes from a method's start, so none of them may be a jump or call counted from where it sits.</summary>
     private const int DobbyBytes = 14;
 
-    /// <summary>Each native hook: the mod file that names its field, the game class with its namespace, and the method.</summary>
+    /// <summary>Each native hook: the mod file that names it, the game class with its namespace, and the method.</summary>
     public static readonly TheoryData<string, string, string> Hooks = new()
     {
         { "BusTap.cs", "GameCore.HotUpdate.EventDispatcher", "GetSnapshotByKey" },
@@ -39,22 +39,25 @@ public class HookTargetsGameBuildTests
 
     [Theory]
     [MemberData(nameof(Hooks))]
-    public void The_field_the_mod_finds_the_method_by_is_in_the_game(string modFile, string fullClass, string method)
+    public void The_mod_finds_the_method_by_its_name_and_the_game_has_one_method_with_it(string modFile, string fullClass, string method)
     {
-        var field = FieldIn(modFile, method);
+        var source = File.ReadAllText(ScreenKeysGameBuildTests.Above("src", "Multiplayer", "Adapters", modFile));
+        var gameClass = fullClass[(fullClass.LastIndexOf('.') + 1)..];
 
-        using var interop = new PEReader(File.OpenRead(InteropDll()));
-        var reader = interop.GetMetadataReader();
-        var type = reader.GetTypeDefinition(TypeNamed(reader, fullClass));
-
-        Assert.Contains(field, type.GetFields().Select(handle => reader.GetString(reader.GetFieldDefinition(handle).Name)));
+        Assert.Contains($"CodeOf(typeof({gameClass}), nameof({gameClass}.{method}))", source);
+        Assert.Equal(1, MethodsNamed(fullClass, method));
     }
+
+    /// <summary>Making a friend's character calls this method on its base class, found the same way.</summary>
+    [Fact]
+    public void The_game_has_one_base_method_that_registers_a_characters_events() =>
+        Assert.Equal(1, MethodsNamed("GameCore.HotUpdate.Battle.Logic.BaseAgent", "OnEventRegister"));
 
     [Theory]
     [MemberData(nameof(Hooks))]
     public void The_methods_first_14_bytes_have_no_jump_or_call(string modFile, string fullClass, string method)
     {
-        var start = CodeStartOf(fullClass, FieldIn(modFile, method));
+        var start = CodeStartOf(fullClass, FieldOf(fullClass, method));
 
         Assert.Null(CodeStart.WhyCantHook(start));
         Assert.Null(WhyNotDobbySafe(start));
@@ -112,12 +115,24 @@ public class HookTargetsGameBuildTests
         return true;
     }
 
-    /// <summary>The field name the mod file uses for <paramref name="method"/>, read from the mod's source so the test checks what ships.</summary>
-    private static string FieldIn(string modFile, string method)
+    private static int MethodsNamed(string fullClass, string method)
     {
-        var source = File.ReadAllText(ScreenKeysGameBuildTests.Above("src", "Multiplayer", "Adapters", modFile));
+        using var interop = new PEReader(File.OpenRead(InteropDll()));
+        var reader = interop.GetMetadataReader();
 
-        return Assert.Single(Regex.Matches(source, $"\"(NativeMethodInfoPtr_{method}_[A-Za-z0-9_]+)\"").Cast<Match>()).Groups[1].Value;
+        return reader.GetTypeDefinition(TypeNamed(reader, fullClass)).GetMethods()
+            .Count(handle => reader.GetString(reader.GetMethodDefinition(handle).Name) == method);
+    }
+
+    /// <summary>The one interop field that holds <paramref name="method"/>. The rest of its name can change with the game, so only the start is matched.</summary>
+    private static string FieldOf(string fullClass, string method)
+    {
+        using var interop = new PEReader(File.OpenRead(InteropDll()));
+        var reader = interop.GetMetadataReader();
+
+        return Assert.Single(reader.GetTypeDefinition(TypeNamed(reader, fullClass)).GetFields()
+            .Select(handle => reader.GetString(reader.GetFieldDefinition(handle).Name)),
+            name => name.StartsWith($"NativeMethodInfoPtr_{method}_", StringComparison.Ordinal));
     }
 
     /// <summary>

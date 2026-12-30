@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using ExiledToolkit.Game;
 using GameCore.HotUpdate;
@@ -32,8 +31,7 @@ internal static class Game
     private const double CameraFixSeconds = 3;
     private const double CameraFixEvery = 0.5;
 
-    private static readonly FieldInfo? BaseRegister = typeof(BaseAgent).GetField(
-        "NativeMethodInfoPtr_OnEventRegister_Public_Virtual_New_Void_EventDispatcher_0", BindingFlags.NonPublic | BindingFlags.Static);
+    private static readonly IntPtr BaseRegister = GameMethods.MethodInfoOf(typeof(BaseAgent), nameof(BaseAgent.OnEventRegister));
 
     private static double _cameraFixUntil;
     private static double _nextCameraFix;
@@ -118,15 +116,13 @@ internal static class Game
     {
         RuntimeHelpers.RunClassConstructor(typeof(BaseAgent).TypeHandle);
 
-        var method = BaseRegister?.GetValue(null) is IntPtr found ? found : IntPtr.Zero;
-
-        if (method == IntPtr.Zero) throw new MissingFieldException(nameof(BaseAgent), "OnEventRegister method pointer");
+        if (BaseRegister == IntPtr.Zero) throw new MissingMethodException(nameof(BaseAgent), nameof(BaseAgent.OnEventRegister));
 
         var args = stackalloc IntPtr[1];
         var exception = IntPtr.Zero;
 
         args[0] = IL2CPP.Il2CppObjectBaseToPtr(dispatcher);
-        IL2CPP.il2cpp_runtime_invoke(method, IL2CPP.Il2CppObjectBaseToPtrNotNull(role), (void**)args, ref exception);
+        IL2CPP.il2cpp_runtime_invoke(BaseRegister, IL2CPP.Il2CppObjectBaseToPtrNotNull(role), (void**)args, ref exception);
         Il2CppException.RaiseExceptionIfNecessary(exception);
     }
 
