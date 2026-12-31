@@ -640,7 +640,7 @@
       "text": "相手のキャラクターは、あなたのキャラクターの隣にいます。"
     },
     "Multiplayer.Texts.Host.FriendLeft": {
-      "en": "{0} left",
+      "en": "{0} left the game",
       "zh": "{0} 已离开",
       "text": "残り{0}"
     },

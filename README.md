@@ -80,7 +80,7 @@ Windows may ask whether to let the game through the firewall. Either answer work
 - The day's survival points come only from the host's morale.
 - The defense experience for killing a zombie that wanders up between waves uses the host's talents, whoever killed it.
 
-Works in English, Chinese, Korean, Japanese, Russian and French. Korean, Japanese, Russian and French are machine translations. The game has no French pack, so to get French, pick it in the Toolkit's `Language` setting.
+Works in English, Chinese, Korean, Japanese, Russian, French and Spanish. Korean, Japanese, Russian, French and Spanish are machine translations. The game has no French pack, so to get French, pick it in the Toolkit's `Language` setting.
 
 ## Requirements
 

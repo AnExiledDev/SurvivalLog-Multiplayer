@@ -70,7 +70,7 @@ To try it by yourself, run a second copy of the game next to the Steam one:
 Both copies use the same saves. Use the second copy only for joining, not for runs of your own, and close it when you're done. When you update Multiplayer, put the new [font=Courier New]Multiplayer.dll[/font] in the second copy's [font=Courier New]BepInEx\plugins[/font] folder too, since both copies need the same version.
 Windows may ask whether to let the game through the firewall. Either answer works on one PC. Between two PCs, allow it on private networks.
 
-Works in English, Chinese, Korean, Japanese, Russian and French. Korean, Japanese, Russian and French are machine translations. The game has no French pack, so to get French, pick it in the Toolkit's Language setting.
+Works in English, Chinese, Korean, Japanese, Russian, French and Spanish. Korean, Japanese, Russian, French and Spanish are machine translations. The game has no French pack, so to get French, pick it in the Toolkit's Language setting.
 
 [size=5]What doesn't work yet[/size]
 [list]
@@ -203,7 +203,7 @@ Open source under MIT. The icons on the plates over each player are from Microso
 两个游戏共用同一份存档。第二个游戏只用来加入，不要用它玩自己的存档，用完就关掉。更新多人联机后，也要把新的 [font=Courier New]Multiplayer.dll[/font] 放进第二个游戏的 [font=Courier New]BepInEx\plugins[/font] 文件夹，因为两个游戏需要同一个版本。
 Windows 可能会询问是否允许游戏通过防火墙。在同一台电脑上怎么选都可以；两台电脑之间请允许专用网络。
 
-支持英文、中文、韩文、日文、俄文和法文。韩文、日文、俄文和法文是机器翻译。游戏没有法语翻译包，想用法语请在 Toolkit 的「Language」设置中选择。
+支持英文、中文、韩文、日文、俄文、法文和西班牙文。韩文、日文、俄文、法文和西班牙文是机器翻译。游戏没有法语翻译包，想用法语请在 Toolkit 的「Language」设置中选择。
 
 [size=5]还不能用的功能[/size]
 [list]

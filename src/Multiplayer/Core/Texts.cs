@@ -31,7 +31,7 @@ public static class Texts
         public static readonly Phrase FriendJoined = new("{0} joined", "{0} 已加入");
         public static readonly Phrase NextToYou = new("Their character is next to yours.", "他们的角色就在你旁边。");
         /// <summary>{0} the friend's name.</summary>
-        public static readonly Phrase FriendLeft = new("{0} left", "{0} 已离开");
+        public static readonly Phrase FriendLeft = new("{0} left the game", "{0} 已离开");
         public static readonly Phrase StaysPut = new("Their character stays where it is.", "他们的角色留在原地。");
         public static readonly Phrase FriendUsingIt = new("A friend is using that, so your character will start once they're done.", "朋友正在用它，等朋友用完你的角色就会开始。");
     }

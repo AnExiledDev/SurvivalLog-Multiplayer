@@ -643,7 +643,7 @@
       "text": "Son personnage est à côté du vôtre."
     },
     "Multiplayer.Texts.Host.FriendLeft": {
-      "en": "{0} left",
+      "en": "{0} left the game",
       "zh": "{0} 已离开",
       "text": "reste {0}"
     },

@@ -1,10 +1,12 @@
 # Changelog
 
-## 0.13.2
+## 0.13.3
 
 - Works with Survival Log 1.3.26018. With 0.13.1 on that version, one player's screen could pause the game for everyone, and errors came up when characters finished an action.
 - Friends can use what Survival Log 1.3.26018 added: Automatic Replanting for each Flowerpot, and Designated or Automatic Illumination on Searchlights.
 - Everyone needs this version to play together.
+- Now in Spanish too. This is a machine translation. For Spanish you need Exiled's Toolkit 0.53.1 or later.
+- Fixed: in French, Japanese, Korean and Russian, the message for a friend leaving the game could say how much was left instead.
 - Made for Survival Log 1.3.26018.
 
 ## 0.13.1
